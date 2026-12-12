@@ -1,0 +1,10 @@
+equilibre 0.619 0.625
+pompe 0.286 0.357
+assaut 0.526 0.647
+awp 0.526 0.667
+chiens 0.143 0.133
+double 0.632 0.500
+minigun 0.647 0.500
+roquettes 0.333 0.500
+blindage 0.800 0.714
+pistolets_et_grenades 0.308 0.368
