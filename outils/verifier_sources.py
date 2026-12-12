@@ -1,4 +1,4 @@
-"""Vérifie les 17 fichiers bruts extraits de l'archive Vercel."""
+"""Vérifie les fichiers bruts extraits de l'archive Vercel."""
 from pathlib import Path
 import hashlib
 import sys

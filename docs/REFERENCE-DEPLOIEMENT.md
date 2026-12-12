@@ -35,11 +35,21 @@ Les deux fichiers ci-dessous ont été téléchargés par URL HTTPS depuis le do
 
 | Copie du dépôt | SHA-256 |
 | --- | --- |
-| `site/public/index.html` | `a2f2add3d90526b41c9ec7db50fe5f0af9351249fa1839f7ffe78591c936d792` |
-| `site/public/omega-410-worker.js` | `673fbf402b786ee6d929470150e0cdc8d107be9ab6ce2f2477e841f4cdba9af2` |
+| `site/build-reference/index-8-decembre.html` | `a2f2add3d90526b41c9ec7db50fe5f0af9351249fa1839f7ffe78591c936d792` |
+| `site/build-reference/omega-410-worker-8-decembre.js` | `673fbf402b786ee6d929470150e0cdc8d107be9ab6ce2f2477e841f4cdba9af2` |
 
 Les empreintes SHA-256 décrivent les copies compilées locales. Les identifiants Vercel identifient les sources brutes. Ils ne sont pas interchangeables.
 
 ## Écart entre sources et build
 
 Le HTML servi inclut le jeu et ses styles/scripts. Le worker servi inclut la logique Oméga. Le build modifie le contenu de certains fichiers. Pour reconstruire le déploiement, il faut toutes les sources, notamment les deux API, les trois scripts de compilation/règles et le moteur serveur. Récupère-les avec `outils/exporter_sources_vercel.py`, puis utilise un projet Preview avec un stockage Blob de test.
+
+## Mise à jour du 12 décembre 2026 (règles du 12 décembre)
+
+Production : `dpl_9NReC2A3wGWf7KWudsB46KpmHPPn`, 18 sources (ajout de `src/regles1212.cjs` `2675728f0a64abeb5ebfffa3e9d04bf5c9461d16`; `src/vercel.json` devient `f803d9c4222b7fd0e75a2d31c8029449db04b8cd`). Les autres identifiants ci-dessus sont inchangés. Les sources brutes sont dans `site/`, la sortie du build dans `site/build-reference/` :
+
+| Sortie de build | SHA-256 |
+| --- | --- |
+| `site/build-reference/index.html` | `d55e981b96737f7932eb95a11fa8cb874cb07ad023e28c6e669b98dd71f2601f` |
+| `site/build-reference/omega-410-worker.js` | `da8222b0287950396647969b7be90969edc3294889654f14244b83e25a30dfae` |
+| `site/build-reference/engine.js` | `0bb2812fb0099c5709104cef52d45d3f5c142b4d77b3eb287f37cc829c8e694b` |

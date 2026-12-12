@@ -13,19 +13,11 @@ Dépôt public : https://github.com/gaborleb-sketch/Jerry-Barry
 - Les accès de projet, les variables à reconfigurer (noms seulement) et une procédure de transfert.
 - Un script d’export qui récupère les sources brutes depuis Vercel sous le compte autorisé.
 
-## À récupérer du compte ou du PC source
+## Sources Vercel
 
-Le dépôt Vercel de production liste 17 fichiers sous `src/`. Le HTML et le worker servis sont des sorties compilées. Les sources de compilation suivantes doivent être exportées pour permettre de reconstruire exactement le site :
+Fait le 12 décembre 2026 : les 18 sources brutes du déploiement de production `dpl_9NReC2A3wGWf7KWudsB46KpmHPPn` ont été téléchargées par l'API Vercel, vérifiées une par une (identifiant SHA-1) et copiées dans `site/`. Les fichiers compilés sont rangés dans `site/build-reference/`. `site/outils/verifier-build.cjs` vérifie que le build les reproduit à l'identique.
 
-- `api/realtime.js`
-- `api/room.js`
-- `balance.cjs`
-- `equilibrage.cjs`
-- `harmonise.cjs`
-- `lib/engine.js
-- Les autres fichiers sources présents dans l’archive exportée
-
-Le script d’export Vercel vérifie les 17 empreintes et signale tout fichier absent ou altéré. Après export, copier les sources brutes dans le dépôt et conserver le HTML compilé dans un dossier `build-reference/`.
+## À récupérer du PC source
 
 Le modèle courant V2.2, les checkpoints, `progression.csv` et les replays enregistrés sur le PC de l’utilisateur ne sont pas présents ici. Ils doivent être copiés séparément depuis `C:\\JerryBarryIA\\JerryBarry-V2.2\\` si la reprise de l’entraînement est souhaitée.
 

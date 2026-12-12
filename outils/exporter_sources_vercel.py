@@ -11,7 +11,7 @@ import urllib.request
 import zipfile
 
 TEAM_ID = "team_gwk2OtJqSRfR0LOTTYUTtSzA"
-DEPLOYMENT_ID = "dpl_EmdzfL5gmrCMt3u2Tdk4mZyH9QXx"
+DEPLOYMENT_ID = "dpl_9NReC2A3wGWf7KWudsB46KpmHPPn"
 PROJECT = "jerry-contre-barry-online"
 SOURCE_IDS = {
     "api/realtime.js": "4d8c7b0410e27499ed98386e0a310031fe053bac",
@@ -30,7 +30,8 @@ SOURCE_IDS = {
     "public/omega-410-worker.js": "a8cb162b6919593eccbebf857ef8753c71960159",
     "public/truck.svg": "51df8f8a820dae17bf015753758e960a4eff8842",
     "public/van.svg": "edb3cda740ab3ef855f1870fbb9f178b6f974399",
-    "vercel.json": "9a391b4d6328b561e194750f79b422d8befb44f3",
+    "regles1212.cjs": "2675728f0a64abeb5ebfffa3e9d04bf5c9461d16",
+    "vercel.json": "f803d9c4222b7fd0e75a2d31c8029449db04b8cd",
 }
 
 
@@ -86,7 +87,7 @@ def main() -> int:
             bundle.writestr("SHA256.txt", manifest)
             bundle.writestr("Deployment.json", json.dumps(metadata, indent=2))
         with zipfile.ZipFile(archive) as bundle:
-            if bundle.testzip() is not None or len(sources) != 17:
+            if bundle.testzip() is not None or len(sources) != len(SOURCE_IDS):
                 raise ValueError("Archive incomplète ou endommagée.")
             for path, content in sources.items():
                 if bundle.read("src/" + path) != content:
@@ -96,7 +97,7 @@ def main() -> int:
             f"{digest}  {archive.name}\n", encoding="ascii"
         )
         print(f"Archive vérifiée : {archive}")
-        print(f"Fichiers sources : {len(sources)}/17")
+        print(f"Fichiers sources : {len(sources)}/{len(SOURCE_IDS)}")
         print(f"SHA-256 : {digest}")
         print("Révoque maintenant le jeton temporaire dans Vercel.")
         return 0

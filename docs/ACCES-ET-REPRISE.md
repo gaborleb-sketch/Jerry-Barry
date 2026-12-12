@@ -50,7 +50,7 @@ Sans argument, le script vérifie le moteur et joue deux BO5 de contrôle en mé
 
 ## Export complet des sources Vercel
 
-`site/public/index.html` et `site/public/omega-410-worker.js` sont des copies du site compilé actuellement servi. Elles fournissent une référence fidèle de l’interface et de l’IA web. Elles ne remplacent pas les sources de compilation.
+Depuis le 12 décembre 2026, les sources brutes complètes sont dans `site/` et les fichiers compilés dans `site/build-reference/`. Le script ci-dessous ne sert plus qu’à refaire un export de contrôle.
 
 Le déploiement comprend 17 fichiers sources. L’API Vercel a permis de confirmer les noms et empreintes de ces fichiers, mais la lecture intégrée coupe les gros fichiers. Utiliser `outils/exporter_sources_vercel.py` pour faire le téléchargement complet depuis le compte Vercel autorisé. Le script demande localement un jeton de courte durée, sans l’écrire dans le dossier. Il vérifie les empreintes des fichiers avant de créer une archive distincte.
 
