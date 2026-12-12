@@ -25,7 +25,7 @@ Le propriétaire souhaite améliorer l'aspect visuel et les outils de création 
 
 0. Sources Vercel complètes dans le dépôt, build vérifié (fait, en PR).
 1. Relier le projet Vercel au dépôt GitHub (Root Directory `site`) pour une page d'essai par branche. Avant cela : variables Preview séparées de la production (Blob de test).
-2. Un seul moteur de règles partagé : tests de référence d'abord, puis extraction d'un module sans affichage, puis branchement du serveur, du worker et du site. L'IA Rust et le simulateur Python sont contrôlés par les mêmes tests.
+2. Un seul moteur de règles partagé : tests de référence d'abord, puis extraction d'un module sans affichage, puis branchement du serveur, du worker et du site. L'IA Rust et le simulateur Python sont contrôlés par les mêmes tests. Inventaire fait : `docs/INVENTAIRE-MOTEUR.md`. Parties de référence : `node site/tests/parties-reference.mjs verifier`.
 3. Nouvel affichage Phaser + TypeScript servi sur `/v2`, à côté de l'ancien site.
 
 ## Prochaine tranche proposée (ancienne)
