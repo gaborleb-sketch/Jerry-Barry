@@ -1,0 +1,732 @@
+// Moteur de Jerry contre Barry, recopié du moteur JavaScript (phase de combat).
+// Chaque fonction garde le nom et l'ordre des opérations de l'original.
+use std::sync::atomic::{AtomicI32, AtomicU8, Ordering::Relaxed};
+
+pub const N: i32 = 17;
+pub const DIRS: [(i32, i32); 8] = [(0,-1),(1,-1),(1,0),(1,1),(0,1),(-1,1),(-1,0),(-1,-1)];
+pub const ORTH: [(i32, i32); 4] = [(0,-1),(1,0),(0,1),(-1,0)];
+pub const CARDINAL: [i32; 4] = [0, 2, 4, 6];
+
+// objets : même ordre que `goods` côté JavaScript
+pub const PISTOLET: u8 = 0; pub const POMPE: u8 = 1; pub const ASSAUT: u8 = 2; pub const NONOS: u8 = 3;
+pub const ROQUETTES: u8 = 4; pub const AWP: u8 = 5; pub const DOUBLE: u8 = 6; pub const FLAMMES: u8 = 7;
+pub const BOUCLIER: u8 = 8; pub const MINIGUN: u8 = 9; pub const CHIEN: u8 = 10;
+pub const EXPLOSIVE: u8 = 11; pub const FUMI: u8 = 12; pub const FLASH: u8 = 13; pub const MOLOTOV: u8 = 14;
+pub const KIT: u8 = 15; pub const SHOES: u8 = 16; pub const BOMBE: u8 = 17; pub const LEGERE: u8 = 18; pub const LOURDE: u8 = 19;
+pub const ARMURE_RESTANTE: u8 = 20;
+pub const NAMES: [&str; 21] = ["Pistolet","Pompe","Assaut","Nonos","Roquettes","AWP","Double","Flammes","Bouclier","Minigun","Chien",
+  "Explosive","Fumigène","Flashbang","Molotov","Kit","Chaussures rapides","Bombe","Légère","Lourde","Armure restante"];
+
+pub struct Wp { pub d: i32, pub r: i32, pub m: i32, pub p: i32, pub reload: bool }
+const WS: [Wp; 11] = [
+  Wp{d:1,r:3,m:3,p:0,reload:false}, Wp{d:2,r:2,m:3,p:350,reload:false}, Wp{d:1,r:4,m:3,p:300,reload:false},
+  Wp{d:1,r:1,m:3,p:350,reload:false}, Wp{d:2,r:3,m:2,p:700,reload:true}, Wp{d:2,r:8,m:2,p:500,reload:true},
+  Wp{d:1,r:3,m:3,p:200,reload:false}, Wp{d:1,r:3,m:3,p:300,reload:false}, Wp{d:1,r:1,m:3,p:300,reload:false},
+  Wp{d:1,r:3,m:2,p:500,reload:false}, Wp{d:1,r:1,m:4,p:0,reload:false}];
+pub static ROCKET_PRICE: AtomicI32 = AtomicI32::new(500);
+pub static MOLOTOV_MODE: AtomicU8 = AtomicU8::new(2); // 0 actuel, 1 fin_de_tour, 2 4_cases
+pub fn w(k: u8) -> &'static Wp { &WS[k as usize] }
+pub fn price(k: u8) -> i32 {
+  match k { ROQUETTES => ROCKET_PRICE.load(Relaxed), 0..=10 => WS[k as usize].p,
+    EXPLOSIVE|FUMI|FLASH => 50, MOLOTOV => 100, KIT => 50, SHOES => 150, LEGERE => 100, LOURDE => 250, _ => 0 }
+}
+pub fn item_value(k: u8) -> i32 { match k { KIT|BOMBE => 0, _ => price(k) } }
+pub fn is_weapon(k: u8) -> bool { k <= CHIEN }
+pub fn is_grenade(k: u8) -> bool { (EXPLOSIVE..=MOLOTOV).contains(&k) }
+
+// ---------- carte ----------
+#[derive(Clone, Copy, Default, PartialEq, Eq, Hash, Debug)]
+pub struct Cells(pub [u64; 5]);
+impl Cells {
+  #[inline] pub fn has(&self, i: usize) -> bool { self.0[i >> 6] >> (i & 63) & 1 == 1 }
+  #[inline] pub fn set(&mut self, i: usize) { self.0[i >> 6] |= 1 << (i & 63) }
+  #[inline] pub fn clear(&mut self, i: usize) { self.0[i >> 6] &= !(1 << (i & 63)) }
+  pub fn iter(&self) -> impl Iterator<Item = usize> + '_ { (0..289).filter(move |&i| self.has(i)) }
+  pub fn count(&self) -> u32 { self.0.iter().map(|x| x.count_ones()).sum() }
+  pub fn or(&mut self, o: &Cells) { for i in 0..5 { self.0[i] |= o.0[i] } }
+  pub fn and(&self, o: &Cells) -> Cells { let mut r = *self; for i in 0..5 { r.0[i] &= o.0[i] } r }
+  pub fn any(&self) -> bool { self.0.iter().any(|&x| x != 0) }
+}
+#[inline] pub fn idx(x: i32, y: i32) -> usize { (y * N + x) as usize }
+#[inline] pub fn inside(x: i32, y: i32) -> bool { x >= 0 && y >= 0 && x < N && y < N }
+#[inline] pub fn dist(ax: i32, ay: i32, bx: i32, by: i32) -> i32 { (ax - bx).abs().max((ay - by).abs()) }
+#[inline] pub fn man(ax: i32, ay: i32, bx: i32, by: i32) -> i32 { (ax - bx).abs() + (ay - by).abs() }
+#[inline] pub fn aligned(ax: i32, ay: i32, bx: i32, by: i32) -> bool { ax == bx || ay == by || (ax - bx).abs() == (ay - by).abs() }
+pub fn direction(ax: i32, ay: i32, bx: i32, by: i32) -> i32 {
+  let (sx, sy) = ((bx - ax).signum(), (by - ay).signum());
+  DIRS.iter().position(|&(dx, dy)| dx == sx && dy == sy).map(|p| p as i32).unwrap_or(-1)
+}
+pub fn site(x: i32, y: i32) -> u8 { if (13..=15).contains(&x) && (3..=5).contains(&y) { b'A' } else if (1..=3).contains(&x) && (12..=14).contains(&y) { b'B' } else { 0 } }
+pub struct Zone { pub x: i32, pub y: i32, pub w: i32, pub h: i32, pub site: u8 }
+pub const ZONES_ATT: [Zone; 2] = [Zone{x:1,y:2,w:2,h:4,site:b'B'}, Zone{x:13,y:11,w:4,h:2,site:b'A'}];
+pub const ZONES_DEF: [Zone; 2] = [Zone{x:11,y:0,w:4,h:2,site:b'A'}, Zone{x:6,y:12,w:2,h:4,site:b'B'}];
+pub fn in_zone(z: &Zone, x: i32, y: i32) -> bool { x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h }
+pub fn spawn(attack: bool, x: i32, y: i32) -> bool { (if attack { &ZONES_ATT } else { &ZONES_DEF }).iter().any(|z| in_zone(z, x, y)) }
+pub const CASH: (i32, i32) = (9, 7);
+pub const VEHICLES: [&[(i32, i32)]; 3] = [&[(2,7),(3,7),(4,7)], &[(7,8),(7,9)], &[(12,9),(13,9),(14,9)]];
+
+pub struct Map { pub right: [bool; 289], pub down: [bool; 289], pub crates: Cells }
+pub fn map() -> &'static Map {
+  use std::sync::OnceLock;
+  static M: OnceLock<Map> = OnceLock::new();
+  M.get_or_init(|| {
+    let mut m = Map { right: [false; 289], down: [false; 289], crates: Cells::default() };
+    let segs = [[0,5,2,5],[3,5,6,5],[7,5,9,5],[10,5,11,5],[4,0,4,2],[4,3,4,5],[8,0,8,3],[8,4,8,5],[11,0,11,4],[11,5,11,7],[11,7,13,7],[15,7,17,7],[0,12,1,12],[4,12,6,12],[7,12,9,12],[10,12,13,12],[15,12,17,12],[4,12,4,13],[4,16,4,17],[8,12,8,14],[8,15,8,17],[12,12,12,15],[12,16,12,17]];
+    for [x, y, a, b] in segs {
+      if x == a { for j in y..b { m.right[idx(x - 1, j)] = true } } else { for i in x..a { m.down[idx(i, y - 1)] = true } }
+    }
+    for (x, y) in [(0,3),(6,1),(9,1),(16,2),(5,9),(15,10),(10,14),(0,16)] { m.crates.set(idx(x, y)) }
+    for v in VEHICLES { for &(x, y) in v.iter() { m.crates.set(idx(x, y)) } }
+    m
+  })
+}
+#[inline] pub fn blocked(x: i32, y: i32, a: i32, b: i32) -> bool {
+  if !inside(x, y) || !inside(a, b) { return false }
+  let m = map();
+  if a == x + 1 { m.right[idx(x, y)] } else if a == x - 1 { m.right[idx(a, b)] } else if b == y + 1 { m.down[idx(x, y)] } else if b == y - 1 { m.down[idx(a, b)] } else { false }
+}
+
+// ---------- état ----------
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub struct Ids { pub n: u8, pub v: [u16; 6] }
+impl Ids {
+  pub fn sl(&self) -> &[u16] { &self.v[..self.n as usize] }
+  pub fn push(&mut self, x: u16) { if (self.n as usize) < 6 { self.v[self.n as usize] = x; self.n += 1 } }
+  pub fn from(s: &[u16]) -> Ids { let mut r = Ids::default(); for &x in s { r.push(x) } r }
+}
+#[derive(Clone, Copy, Default, Debug)]
+pub struct Unit {
+  pub team: u8, pub n: u8, pub c: u8, pub x: i32, pub y: i32, pub hp: i32, pub armor: i32, pub w: u8,
+  pub loaded: bool, pub cad: i32, pub watch: i32, pub shield: i32, pub blind: i32,
+  pub inv: [u8; 2], pub ninv: u8, pub wids: Ids, pub cids: Ids,
+}
+impl Unit {
+  #[inline] pub fn alive(&self) -> bool { self.hp > 0 }
+  #[inline] pub fn dog(&self) -> bool { self.c > 0 }
+  pub fn inv(&self) -> &[u8] { &self.inv[..self.ninv as usize] }
+  pub fn has(&self, k: u8) -> bool { self.inv().contains(&k) }
+  pub fn free(&self) -> i32 { 2 - self.ninv as i32 }
+  pub fn push(&mut self, k: u8) { self.inv[self.ninv as usize] = k; self.ninv += 1 }
+  pub fn remove(&mut self, k: u8) { if let Some(i) = self.inv().iter().position(|&z| z == k) { self.remove_at(i) } }
+  pub fn remove_at(&mut self, i: usize) { for j in i..self.ninv as usize - 1 { self.inv[j] = self.inv[j + 1] } self.ninv -= 1 }
+  pub fn carry(&self) -> bool { self.has(BOMBE) }
+  pub fn mobility(&self) -> i32 { w(self.w).m + if !self.dog() && self.has(SHOES) { 1 } else { 0 } }
+  pub fn can_watch(&self) -> bool { !self.dog() && self.w != BOUCLIER && self.w != NONOS && self.loaded && self.blind == 0 }
+  pub fn key(&self) -> (u8, u8) { (self.n, self.c) }
+}
+#[derive(Clone, Copy, Debug)]
+pub struct Effect { pub fire: bool, pub molotov: bool, pub fd: i32, pub owner: u8, pub left: i32, pub src: i32, pub cells: Cells }
+#[derive(Clone, Copy, Debug)]
+pub struct Pending { pub explosive: bool, pub x: i32, pub y: i32, pub owner: u8, pub src: i32 }
+#[derive(Clone, Copy, Debug)]
+pub struct Drop { pub x: i32, pub y: i32, pub k: u8, pub ids: Ids }
+#[derive(Clone, Copy, Debug)]
+pub struct Lost { pub id: u16, pub t: u8, pub k: u8, pub value: i32, pub recovered: bool }
+
+pub const SHOP: u8 = 0; pub const DEPLOY: u8 = 1; pub const PLAY: u8 = 2; pub const ROUND_END: u8 = 3; pub const MATCH_END: u8 = 4;
+
+#[derive(Clone)]
+pub struct State {
+  pub round: i32, pub score: [i32; 2], pub money: [i32; 2], // argent en demi-euros
+  pub attack: u8, pub turn: u8, pub ap: i32, pub stage: u8, pub rwinner: i32, pub winner: i32,
+  pub clock: [i32; 2], pub brief: bool, pub bomb: Option<(i32, i32)>, pub crates: Cells,
+  pub units: Vec<Unit>, pub effects: Vec<Effect>, pub pending: Vec<Pending>, pub drops: Vec<Drop>,
+  pub lost: Vec<Lost>, pub seq: u16, pub settled: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Src { U(usize), T(u8) }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Act {
+  Move { u: u8, path: [u16; 6], len: u8 },
+  Attack { u: u8, p: u16, kind: u8 }, // 0 tir, 1 couteau, 2 rafale
+  Grenade { u: u8, p: u16, k: u8 },
+  Watch { u: u8, d: u8 }, Reload { u: u8 }, Rotate { u: u8, d: u8 }, Cash { u: u8 },
+  Pickup { u: u8, k: u8 }, Plant { u: u8 }, Defuse { u: u8 }, Hand { u: u8, to: u8, k: u8 }, End,
+}
+impl Act {
+  pub fn unit(&self) -> Option<usize> {
+    use Act::*;
+    match *self { Move{u,..}|Attack{u,..}|Grenade{u,..}|Watch{u,..}|Reload{u}|Rotate{u,..}|Cash{u}|Pickup{u,..}|Plant{u}|Defuse{u}|Hand{u,..} => Some(u as usize), End => None }
+  }
+  pub fn cost(&self) -> i32 { match *self { Act::Attack{kind:2,..}|Act::Cash{..}|Act::Plant{..}|Act::Defuse{..} => 2, Act::End => 0, _ => 1 } }
+}
+
+pub fn enemy(t: u8) -> u8 { 1 - t }
+
+impl State {
+  #[inline] pub fn solid(&self, x: i32, y: i32) -> bool { !inside(x, y) || self.crates.has(idx(x, y)) }
+  pub fn at(&self, x: i32, y: i32, except: Option<usize>) -> Option<usize> {
+    self.units.iter().enumerate().position(|(i, u)| u.alive() && Some(i) != except && u.x == x && u.y == y)
+  }
+  pub fn effect(&self, x: i32, y: i32, fire: bool) -> bool { let i = idx(x, y); self.effects.iter().any(|e| e.fire == fire && e.cells.has(i)) }
+  pub fn live(&self, t: u8) -> impl Iterator<Item = usize> + '_ { self.units.iter().enumerate().filter(move |(_, u)| u.team == t && u.alive()).map(|(i, _)| i) }
+  pub fn humans_alive(&self, t: u8) -> usize { self.units.iter().filter(|u| u.team == t && !u.dog() && u.alive()).count() }
+  fn src_team(&self, s: Src) -> u8 { match s { Src::U(i) => self.units[i].team, Src::T(t) => t } }
+
+  pub fn ray(&self, ax: i32, ay: i32, aid: Option<usize>, bx: i32, by: i32, range: i32, through: bool, smoke: bool, empty: bool) -> bool {
+    if !inside(bx, by) || !aligned(ax, ay, bx, by) || dist(ax, ay, bx, by) == 0 || dist(ax, ay, bx, by) > range { return false }
+    let (dx, dy) = ((bx - ax).signum(), (by - ay).signum());
+    let (mut x, mut y) = (ax, ay);
+    if !smoke && self.effect(x, y, false) { return false }
+    let d = dist(ax, ay, bx, by);
+    for i in 1..=d {
+      let (nx, ny) = (x + dx, y + dy);
+      if self.solid(nx, ny) && !(empty && i == d && inside(nx, ny) && self.crates.has(idx(nx, ny))) { return false }
+      if dx != 0 && dy != 0 {
+        if blocked(x, y, nx, y) || blocked(x, y, x, ny) || blocked(nx, y, nx, ny) || blocked(x, ny, nx, ny) || (self.solid(nx, y) && self.solid(x, ny)) { return false }
+      } else if blocked(x, y, nx, ny) { return false }
+      if !smoke && self.effect(nx, ny, false) { return false }
+      if !through && i < d { if let Some(w2) = self.at(nx, ny, aid) { if aid.map(|a| self.units[a].team) != Some(self.units[w2].team) { return false } } }
+      x = nx; y = ny;
+    }
+    true
+  }
+
+  /// Chemins les plus courts (ordre de parcours identique au JavaScript), destination -> chemin.
+  pub fn paths(&self, ui: usize, limit: i32, no_occupied: bool) -> Vec<(usize, Vec<u16>)> {
+    let u = &self.units[ui];
+    let mut seen = [false; 289];
+    let mut prev = [u16::MAX; 289];
+    let mut depth = [0i32; 289];
+    let start = idx(u.x, u.y);
+    seen[start] = true;
+    let mut q = vec![start];
+    let mut order = vec![];
+    let mut i = 0;
+    while i < q.len() {
+      let c = q[i]; i += 1;
+      if depth[c] >= limit { continue }
+      let (x, y) = ((c % 17) as i32, (c / 17) as i32);
+      for (dx, dy) in ORTH {
+        let (a, b) = (x + dx, y + dy);
+        if self.solid(a, b) || blocked(x, y, a, b) { continue }
+        let k = idx(a, b);
+        if seen[k] || no_occupied && self.at(a, b, Some(ui)).is_some() { continue }
+        seen[k] = true; prev[k] = c as u16; depth[k] = depth[c] + 1; q.push(k); order.push(k);
+      }
+    }
+    let mut out = vec![];
+    for k in order {
+      let (x, y) = ((k % 17) as i32, (k / 17) as i32);
+      if self.at(x, y, Some(ui)).is_some() { continue }
+      let mut p = vec![]; let mut c = k;
+      while c != start { p.push(c as u16); c = prev[c] as usize }
+      p.reverse(); out.push((k, p));
+    }
+    out
+  }
+
+  pub fn area(&self, px: i32, py: i32) -> Cells {
+    let mut out = Cells::default();
+    for y in py - 1..=py + 1 { for x in px - 1..=px + 1 {
+      if !inside(x, y) { continue }
+      if x == px && y == py || self.ray(px, py, None, x, y, 1, true, true, true) { out.set(idx(x, y)) }
+    }}
+    out
+  }
+  pub fn square(&self, px: i32, py: i32) -> Cells {
+    let mut out = Cells::default();
+    for (a, b) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+      let (x, y) = (px + a, py + b);
+      if inside(x, y) && (x == px && y == py || self.ray(px, py, None, x, y, 1, true, true, true)) { out.set(idx(x, y)) }
+    }
+    out
+  }
+
+  fn insure_loss(&mut self, t: u8, k: u8, value: i32) -> Option<u16> {
+    if value > 0 { self.seq += 1; self.lost.push(Lost { id: self.seq, t, k, value, recovered: false }); Some(self.seq) } else { None }
+  }
+  fn earn(&mut self, t: u8, kind: u8, euros2: i32) {
+    // kind : 0 résultat, 1 élimination (×1,5 dès le round 2), 2 autre
+    let n = if kind == 0 || kind == 1 && self.round >= 2 { euros2 * 3 / 2 } else { euros2 };
+    self.money[t as usize] += n;
+  }
+  fn drop_item(&mut self, ui: usize, k: u8) {
+    let u = self.units[ui];
+    let mut ids: Vec<u16> = if u.dog() { u.cids.sl().to_vec() } else { u.wids.sl().to_vec() };
+    let value = item_value(k);
+    let mut o = Drop { x: u.x, y: u.y, k, ids: Ids::default() };
+    if value > 0 {
+      let existing = ids.iter().any(|&id| self.lost.iter().find(|e| e.id == id).map_or(false, |r| r.t == u.team && !r.recovered));
+      if !existing { if let Some(id) = self.insure_loss(u.team, k, value) { ids.push(id) } }
+      o.ids = Ids::from(&ids);
+    }
+    if u.dog() { self.units[ui].cids = Ids::default() } else if is_weapon(k) { self.units[ui].wids = Ids::default() }
+    self.drops.push(o);
+  }
+  fn kill(&mut self, ui: usize, src: Src, knife: bool) {
+    if !self.units[ui].alive() { return }
+    self.units[ui].hp = 0; self.units[ui].watch = -1;
+    let u = self.units[ui];
+    if !u.dog() { self.drop_item(ui, u.w) }
+    for &k in u.inv() {
+      if k == BOMBE || k == KIT || u.dog() { self.drop_item(ui, k) } else { self.insure_loss(u.team, k, item_value(k)); }
+    }
+    if !u.dog() && u.armor > 0 { self.insure_loss(u.team, ARMURE_RESTANTE, u.armor * 100); }
+    self.units[ui].ninv = 0;
+    let st = self.src_team(src);
+    if st != u.team { self.earn(st, 1, if u.dog() { 0 } else if knife { 300 } else { 100 }) }
+  }
+  fn damage(&mut self, vi: usize, d: i32, src: Src, knife: bool, _ballistic: bool, from: Option<(i32, i32)>, pierce: bool) {
+    let u = self.units[vi];
+    if !u.alive() { return }
+    if u.w == BOUCLIER {
+      let pos = match from { Some(p) => Some(p), None => if let Src::U(si) = src { let s = &self.units[si]; Some((s.x, s.y)) } else { None } };
+      if let Some((fx, fy)) = pos {
+        let dr = direction(u.x, u.y, fx, fy);
+        if dr == u.shield || dr == (u.shield + 1) % 8 || dr == (u.shield + 7) % 8 { return }
+      }
+    }
+    let mut n = d;
+    if !knife && !pierce { let a = u.armor.min(n); self.units[vi].armor -= a; n -= a }
+    if n >= self.units[vi].hp { self.kill(vi, src, knife) } else { self.units[vi].hp -= n }
+  }
+  fn settle(&mut self) {
+    if self.settled { return }
+    self.settled = true;
+    for i in 0..self.units.len() {
+      let u = self.units[i];
+      if u.dog() && u.alive() { for &k in u.inv() { self.insure_loss(u.team, k, item_value(k)); } }
+    }
+    for t in 0..2u8 {
+      let value: i32 = self.lost.iter().filter(|e| e.t == t && !e.recovered).map(|e| e.value).sum();
+      self.money[t as usize] += value; // remboursement de moitié = value demi-euros
+    }
+  }
+  pub fn finish(&mut self, t: u8) {
+    if self.stage != PLAY { return }
+    self.settle();
+    self.score[t as usize] += 1;
+    self.earn(t, 0, 800); self.earn(enemy(t), 0, 1000);
+    self.rwinner = t as i32;
+    self.stage = if self.score[t as usize] >= 3 { MATCH_END } else { ROUND_END };
+    if self.stage == MATCH_END { self.winner = t as i32 }
+  }
+  pub fn check(&mut self) {
+    if self.stage != PLAY { return }
+    let def = enemy(self.attack);
+    let a = self.humans_alive(self.attack) > 0;
+    let d = self.humans_alive(def) > 0;
+    if !d { self.finish(self.attack); return }
+    if !a && self.bomb.is_none() { self.finish(def); return }
+    if self.bomb.is_some() && !self.live(def).any(|i| self.units[i].has(KIT)) && !self.drops.iter().any(|o| o.k == KIT) { self.finish(self.attack) }
+  }
+  pub fn can_attack(&self, ui: usize, px: i32, py: i32, kind: u8) -> bool {
+    let u = &self.units[ui];
+    if u.w == ROQUETTES && kind != 1 {
+      match self.at(px, py, Some(ui)) { Some(f) if self.units[f].team != u.team => {}, _ => return false }
+    }
+    if !u.alive() || !inside(px, py) || !aligned(u.x, u.y, px, py) || dist(u.x, u.y, px, py) == 0 { return false }
+    let v = self.at(px, py, Some(ui));
+    let melee = kind == 1 || u.dog() || u.w == NONOS || u.w == BOUCLIER;
+    if melee {
+      if kind == 1 && (u.w == BOUCLIER || u.dog()) { return false }
+      if u.blind > 0 && kind != 1 && !u.dog() { return false }
+      return v.is_some() && dist(u.x, u.y, px, py) == 1 && self.ray(u.x, u.y, Some(ui), px, py, 1, false, true, false);
+    }
+    if u.blind > 0 || !u.loaded { return false }
+    if u.w == AWP && self.live(enemy(u.team)).any(|e| dist(u.x, u.y, self.units[e].x, self.units[e].y) <= 1) { return false }
+    if u.w == FLAMMES { return dist(u.x, u.y, px, py) <= 3 && self.ray(u.x, u.y, Some(ui), px, py, 3, true, true, false) }
+    (u.w == ROQUETTES || v.is_some()) && self.ray(u.x, u.y, Some(ui), px, py, w(u.w).r, false, false, u.w == ROQUETTES)
+  }
+  fn explosion(&mut self, px: i32, py: i32, src: Src, d: i32) {
+    let cells = self.area(px, py);
+    for i in 0..self.units.len() {
+      let v = self.units[i];
+      if v.alive() && inside(v.x, v.y) && cells.has(idx(v.x, v.y)) { self.damage(i, d, src, false, false, if v.x == px && v.y == py { None } else { Some((px, py)) }, false) }
+    }
+    let mut destroyed = cells;
+    for v in VEHICLES { if v.iter().any(|&(x, y)| destroyed.has(idx(x, y))) { for &(x, y) in v.iter() { destroyed.set(idx(x, y)) } } }
+    for i in destroyed.iter().collect::<Vec<_>>() { self.crates.clear(i) }
+  }
+  fn fire_line(&mut self, ui: usize, px: i32, py: i32) {
+    let u = self.units[ui];
+    let (dx, dy) = ((px - u.x).signum(), (py - u.y).signum());
+    let mut cells = Cells::default();
+    for i in 1..=3 {
+      let (qx, qy) = (u.x + dx * i, u.y + dy * i);
+      if !self.ray(u.x, u.y, Some(ui), qx, qy, 3, true, true, false) { break }
+      cells.set(idx(qx, qy));
+      if let Some(v) = self.at(qx, qy, None) { self.damage(v, 1, Src::U(ui), false, false, None, true) }
+    }
+    self.effects.push(Effect { fire: true, molotov: false, fd: direction(u.x, u.y, px, py), owner: u.team, left: 2, src: ui as i32, cells });
+  }
+  pub fn attack(&mut self, ui: usize, px: i32, py: i32, kind: u8, reaction: Option<usize>) -> bool {
+    if !self.can_attack(ui, px, py, kind) { return false }
+    let v = if reaction.is_some() { reaction } else { self.at(px, py, Some(ui)) };
+    self.units[ui].watch = -1;
+    let u = self.units[ui];
+    if kind == 1 { self.damage(v.unwrap(), 1, Src::U(ui), true, false, None, false) }
+    else if u.w == ROQUETTES { self.units[ui].loaded = false; self.explosion(px, py, Src::U(ui), 2) }
+    else if u.w == FLAMMES { self.fire_line(ui, px, py) }
+    else if u.w == DOUBLE && reaction.is_none() {
+      let targets: Vec<usize> = match v { Some(v) if self.units[v].team == u.team => vec![v],
+        _ => self.live(enemy(u.team)).filter(|&e| self.can_attack(ui, self.units[e].x, self.units[e].y, 0)).collect() };
+      for e in targets { self.damage(e, 1, Src::U(ui), false, true, None, false) }
+    } else {
+      let d = if kind == 2 { 3 } else if u.w == MINIGUN { (u.cad + 1).min(3) } else if u.w == DOUBLE && reaction.is_some() { 2 } else { w(u.w).d };
+      if u.w == MINIGUN { self.units[ui].cad = (u.cad + 1).min(3) }
+      if w(u.w).reload { self.units[ui].loaded = false }
+      self.damage(v.unwrap(), d, Src::U(ui), false, !matches!(u.w, CHIEN | NONOS | BOUCLIER), None, false);
+    }
+    self.check();
+    true
+  }
+  pub fn watch_target(&self, ui: usize) -> Option<usize> {
+    let u = &self.units[ui];
+    let mut best: Option<usize> = None;
+    for v in self.live(enemy(u.team)) {
+      let e = &self.units[v];
+      if direction(u.x, u.y, e.x, e.y) != u.watch || !self.can_attack(ui, e.x, e.y, 0) { continue }
+      best = match best { None => Some(v), Some(b) => {
+        let (db, dv) = (dist(u.x, u.y, self.units[b].x, self.units[b].y), dist(u.x, u.y, e.x, e.y));
+        if dv < db || dv == db && e.key() < self.units[b].key() { Some(v) } else { Some(b) } } };
+    }
+    best
+  }
+  fn reactions(&mut self) {
+    let mut guard = 0;
+    while self.stage == PLAY && guard < 50 {
+      guard += 1;
+      let c = (0..self.units.len()).find(|&i| self.units[i].alive() && self.units[i].watch >= 0 && self.watch_target(i).is_some());
+      let Some(u) = c else { break };
+      let v = self.watch_target(u).unwrap();
+      let (x, y) = (self.units[v].x, self.units[v].y);
+      self.attack(u, x, y, 0, Some(v));
+    }
+  }
+  fn fire_src(&self, x: i32, y: i32, end_turn: bool) -> Option<(Src, bool, (i32, i32))> {
+    let i = idx(x, y);
+    let mode = MOLOTOV_MODE.load(Relaxed);
+    self.effects.iter().find(|e| e.fire && e.cells.has(i) && (end_turn || !(e.molotov && mode == 1)))
+      .map(|e| (if e.src >= 0 { Src::U(e.src as usize) } else { Src::T(e.owner) }, !e.molotov,
+        (x, y)))
+  }
+  fn movement_step(&mut self, ui: usize, x: i32, y: i32) {
+    let occupied = self.at(x, y, Some(ui)).is_some();
+    let (px, py) = (self.units[ui].x, self.units[ui].y);
+    self.units[ui].x = x; self.units[ui].y = y;
+    if let Some((s, fl, fr)) = self.fire_src(x, y, false) { self.damage(ui, 1, s, false, false, Some(fr), fl) }
+    self.reactions();
+    if !self.units[ui].alive() && occupied { self.units[ui].x = px; self.units[ui].y = py }
+    self.check();
+  }
+  pub fn throw_grenade(&mut self, ui: usize, px: i32, py: i32, k: u8) -> bool {
+    let u = self.units[ui];
+    if !u.has(k) || !is_grenade(k) || man(u.x, u.y, px, py) > 4 || man(u.x, u.y, px, py) == 0 || self.solid(px, py) { return false }
+    self.units[ui].remove(k); self.units[ui].watch = -1;
+    if k == FUMI || k == MOLOTOV {
+      let cells = if k == MOLOTOV && MOLOTOV_MODE.load(Relaxed) == 2 { self.square(px, py) } else { self.area(px, py) };
+      self.effects.push(Effect { fire: k == MOLOTOV, molotov: k == MOLOTOV, fd: -1, owner: u.team, left: 2, src: ui as i32, cells });
+    } else { self.pending.push(Pending { explosive: k == EXPLOSIVE, x: px, y: py, owner: u.team, src: ui as i32 }) }
+    self.reactions();
+    true
+  }
+  pub fn end_turn(&mut self) {
+    if self.stage != PLAY { return }
+    let t = self.turn;
+    for i in 0..self.units.len() {
+      let u = self.units[i];
+      if u.team != t || !u.alive() { continue }
+      if inside(u.x, u.y) { if let Some((s, fl, fr)) = self.fire_src(u.x, u.y, true) { self.damage(i, 1, s, false, false, Some(fr), fl) } }
+      if self.units[i].blind > 0 { self.units[i].blind -= 1 }
+    }
+    let det: Vec<Pending> = self.pending.iter().filter(|e| e.owner != t).copied().collect();
+    self.pending.retain(|e| e.owner == t);
+    for e in det {
+      let src = if e.src >= 0 { Src::U(e.src as usize) } else { Src::T(e.owner) };
+      if e.explosive { self.explosion(e.x, e.y, src, 2) } else {
+        for i in 0..self.units.len() {
+          let u = self.units[i];
+          if u.alive() && dist(u.x, u.y, e.x, e.y) <= 4 && man(u.x, u.y, e.x, e.y) <= 4 && (dist(u.x, u.y, e.x, e.y) == 0 || self.ray(u.x, u.y, Some(i), e.x, e.y, 4, false, false, false)) { self.units[i].blind = 2 }
+        }
+      }
+    }
+    for e in self.effects.iter_mut() { if e.owner != t { e.left -= 1 } }
+    self.effects.retain(|e| e.left > 0);
+    self.check();
+    if self.stage != PLAY { return }
+    self.turn = enemy(t); self.ap = 2;
+  }
+  fn spend(&mut self, n: i32) { if self.stage == PLAY { self.ap -= n; if self.ap <= 0 { self.end_turn() } } }
+
+  pub fn watch_cells(&self, ui: usize, d: i32) -> Vec<(i32, i32)> {
+    let u = &self.units[ui];
+    let mut out = vec![];
+    if !u.alive() || !u.can_watch() || d < 0 { return out }
+    let (dx, dy) = DIRS[d as usize];
+    let fl = u.w == FLAMMES;
+    for n in 1..=w(u.w).r {
+      let (qx, qy) = (u.x + dx * n, u.y + dy * n);
+      if !self.ray(u.x, u.y, Some(ui), qx, qy, w(u.w).r, fl, fl, false) { break }
+      out.push((qx, qy));
+      if !fl { if let Some(w2) = self.at(qx, qy, Some(ui)) { if self.units[w2].team != u.team { break } } }
+    }
+    if u.w == AWP && self.live(enemy(u.team)).any(|e| dist(u.x, u.y, self.units[e].x, self.units[e].y) <= 1) { return vec![] }
+    out
+  }
+  pub fn watched_cells(&self, t: u8) -> Cells {
+    let mut c = Cells::default();
+    for e in self.live(enemy(t)) { if self.units[e].watch >= 0 { for (x, y) in self.watch_cells(e, self.units[e].watch) { c.set(idx(x, y)) } } }
+    c
+  }
+  fn pickup(&mut self, ui: usize, k: u8) -> bool {
+    let u = self.units[ui];
+    let Some(di) = self.drops.iter().position(|o| o.x == u.x && o.y == u.y && o.k == k) else { return false };
+    if u.dog() { if u.ninv > 0 { return false } self.units[ui].push(k) }
+    else if is_weapon(k) { self.drop_item(ui, u.w); let m = &mut self.units[ui]; m.w = k; m.loaded = true; m.cad = 0 }
+    else { if u.free() <= 0 || k == SHOES && u.has(SHOES) { return false } self.units[ui].push(k) }
+    let ids = self.mark_recovery(di, u.team);
+    if u.dog() { self.units[ui].cids = ids } else if is_weapon(k) { self.units[ui].wids = ids }
+    self.drops.remove(di);
+    self.units[ui].watch = -1;
+    self.spend(1);
+    true
+  }
+  fn mark_recovery(&mut self, di: usize, t: u8) -> Ids {
+    let ids = self.drops[di].ids;
+    for &id in ids.sl() { if let Some(r) = self.lost.iter_mut().find(|e| e.id == id) { if r.t == t { r.recovered = true } } }
+    let keep: Vec<u16> = ids.sl().iter().copied().filter(|&id| !self.lost.iter().find(|e| e.id == id).map_or(false, |r| r.recovered)).collect();
+    Ids::from(&keep)
+  }
+  fn hand(&mut self, ui: usize, vi: usize, k: u8) -> bool {
+    let (u, v) = (self.units[ui], self.units[vi]);
+    if u.team != v.team || dist(u.x, u.y, v.x, v.y) != 1 || !u.has(k) { return false }
+    if v.dog() { if v.ninv > 0 { return false } self.units[vi].push(k) }
+    else if is_weapon(k) { self.drop_item(vi, v.w); let m = &mut self.units[vi]; m.w = k; m.loaded = true; m.cad = 0 }
+    else { if v.free() <= 0 || k == SHOES && v.has(SHOES) { return false } self.units[vi].push(k) }
+    if u.dog() && is_weapon(k) {
+      if self.units[vi].dog() { self.units[vi].cids = u.cids } else { self.units[vi].wids = u.cids }
+      self.units[ui].cids = Ids::default();
+    }
+    self.units[ui].remove(k); self.units[ui].watch = -1;
+    self.spend(1);
+    true
+  }
+  pub fn item_ok(v: &Unit, k: u8) -> bool { if v.dog() { v.ninv == 0 } else { is_weapon(k) || v.free() > 0 && !(k == SHOES && v.has(SHOES)) } }
+
+  fn tick(&mut self, actor: u8) {
+    if self.stage != PLAY { return }
+    let pressured = if self.bomb.is_some() { enemy(self.attack) } else { self.attack };
+    let k = if self.bomb.is_some() { 1 } else { 0 };
+    if actor == pressured {
+      self.clock[k] = (self.clock[k] - 8).max(0);
+      if self.clock[k] == 0 { let t = if self.bomb.is_some() { self.attack } else { enemy(self.attack) }; self.finish(t) }
+    }
+  }
+
+  /// Applique une action de combat ; faux si elle est refusée (l'état est alors à jeter).
+  pub fn apply(&mut self, a: &Act) -> bool {
+    let t = self.turn;
+    if self.stage != PLAY { return false }
+    if let Some(ui) = a.unit() { if ui >= self.units.len() || !self.units[ui].alive() || self.units[ui].team != t { return false } }
+    let ok = match *a {
+      Act::Move { u, path, len } => {
+        let ui = u as usize;
+        if len == 0 || self.ap <= 0 { false } else {
+          let mut walk: Option<i32> = None; let mut ok = true;
+          for &c in &path[..len as usize] {
+            if self.stage != PLAY || self.turn != t || !self.units[ui].alive() { break }
+            let (px, py) = ((c % 17) as i32, (c / 17) as i32);
+            let can = self.units[ui].alive() && self.turn == t && (walk.map_or(false, |l| l > 0) || self.ap > 0);
+            let uu = self.units[ui];
+            if !can || man(uu.x, uu.y, px, py) != 1 || self.solid(px, py) || blocked(uu.x, uu.y, px, py) || self.at(px, py, Some(ui)).is_some() { ok = false; break }
+            if walk.is_none() { self.ap -= 1; walk = Some(uu.mobility()); self.units[ui].watch = -1 }
+            let l = walk.unwrap() - 1; walk = Some(l);
+            self.movement_step(ui, px, py);
+            if self.stage != PLAY || !self.units[ui].alive() || l == 0 { walk = None; if self.stage == PLAY && self.ap == 0 { self.end_turn() } }
+          }
+          if ok && walk.is_some() { if self.stage == PLAY && self.ap == 0 { self.end_turn() } }
+          ok
+        }
+      }
+      Act::Attack { u, p, kind } => {
+        let cost = if kind == 2 { 2 } else { 1 };
+        if self.ap < cost || !self.attack(u as usize, (p % 17) as i32, (p / 17) as i32, kind, None) { false } else { self.spend(cost); true }
+      }
+      Act::Grenade { u, p, k } => if self.ap < 1 || !self.throw_grenade(u as usize, (p % 17) as i32, (p / 17) as i32, k) { false } else { self.spend(1); true },
+      Act::Watch { u, d } => {
+        let ui = u as usize;
+        if self.ap < 1 || !self.units[ui].can_watch() { false } else {
+          self.units[ui].watch = d as i32;
+          if let Some(v) = self.watch_target(ui) { let (x, y) = (self.units[v].x, self.units[v].y); self.attack(ui, x, y, 0, Some(v)); }
+          self.spend(1); true
+        }
+      }
+      Act::Reload { u } => { let ui = u as usize; let x = self.units[ui];
+        if self.ap < 1 || x.loaded || !w(x.w).reload { false } else { self.units[ui].loaded = true; self.units[ui].watch = -1; self.spend(1); true } }
+      Act::Rotate { u, d } => { let ui = u as usize; let x = self.units[ui];
+        if self.ap < 1 || x.w != BOUCLIER || x.shield == d as i32 { false } else { self.units[ui].shield = d as i32; self.units[ui].watch = -1; self.spend(1); true } }
+      Act::Cash { u } => { let ui = u as usize; let x = self.units[ui];
+        if self.ap < 2 || !self.brief || (x.x, x.y) != CASH { false } else { self.brief = false; self.earn(x.team, 2, 1000); self.units[ui].watch = -1; self.spend(2); true } }
+      Act::Pickup { u, k } => self.ap > 0 && self.pickup(u as usize, k),
+      Act::Plant { u } => { let ui = u as usize; let x = self.units[ui];
+        if t != self.attack || x.dog() || self.ap < 2 || !x.carry() || site(x.x, x.y) == 0 || self.bomb.is_some() { false } else {
+          self.units[ui].remove(BOMBE); self.units[ui].watch = -1; self.bomb = Some((x.x, x.y)); self.spend(2); true } }
+      Act::Defuse { u } => { let ui = u as usize; let x = self.units[ui];
+        if t == self.attack || x.dog() || self.ap < 2 || self.bomb != Some((x.x, x.y)) || !x.has(KIT) || self.effect(x.x, x.y, true) { false } else { self.finish(x.team); true } }
+      Act::Hand { u, to, k } => self.ap > 0 && (to as usize) < self.units.len() && self.units[to as usize].alive() && self.hand(u as usize, to as usize, k),
+      Act::End => { self.end_turn(); true }
+    };
+    if ok { self.tick(t) }
+    ok
+  }
+
+  /// Mêmes actions que `choices()` côté JavaScript (V2.3 corrigée).
+  pub fn detours(&self, ui: usize) -> Vec<Vec<u16>> {
+    let u = &self.units[ui];
+    let watched = self.watched_cells(u.team);
+    let bad = |c: usize| { let (x, y) = ((c % 17) as i32, (c / 17) as i32); self.effect(x, y, true) || watched.has(c) };
+    let risky: Vec<(usize, Vec<u16>)> = self.paths(ui, u.mobility(), true).into_iter().filter(|(_, p)| p.iter().any(|&c| bad(c as usize))).collect();
+    if risky.is_empty() { return vec![] }
+    let limit = u.mobility();
+    let start = idx(u.x, u.y);
+    let mut prev = [u16::MAX; 289]; let mut depth = [0; 289]; let mut seen = [false; 289];
+    seen[start] = true; let mut q = vec![start]; let mut i = 0;
+    while i < q.len() {
+      let c = q[i]; i += 1;
+      if depth[c] >= limit { continue }
+      let (x, y) = ((c % 17) as i32, (c / 17) as i32);
+      for (dx, dy) in ORTH {
+        let (a, b) = (x + dx, y + dy);
+        if self.solid(a, b) || blocked(x, y, a, b) { continue }
+        let k = idx(a, b);
+        if seen[k] || self.at(a, b, Some(ui)).is_some() || bad(k) { continue }
+        seen[k] = true; prev[k] = c as u16; depth[k] = depth[c] + 1; q.push(k);
+      }
+    }
+    risky.into_iter().filter(|(k, _)| seen[*k]).map(|(k, _)| { let mut p = vec![]; let mut c = k; while c != start { p.push(c as u16); c = prev[c] as usize } p.reverse(); p }).collect()
+  }
+  pub fn mk_move(ui: usize, p: &[u16]) -> Act { let mut path = [0u16; 6]; path[..p.len()].copy_from_slice(p); Act::Move { u: ui as u8, path, len: p.len() as u8 } }
+
+  pub fn choices(&self) -> Vec<Act> {
+    let t = self.turn; let mut out = vec![];
+    if self.stage != PLAY { return out }
+    for ui in 0..self.units.len() {
+      let u = self.units[ui];
+      if u.team != t || !u.alive() { continue }
+      let a = ui as u8;
+      if self.ap > 0 {
+        for (_, p) in self.paths(ui, u.mobility(), true) { out.push(Self::mk_move(ui, &p)) }
+        for p in self.detours(ui) { out.push(Self::mk_move(ui, &p)) }
+      }
+      if self.ap == 0 { continue }
+      if self.ap >= 2 && !u.dog() {
+        if t == self.attack && self.bomb.is_none() && u.carry() && site(u.x, u.y) != 0 { out.push(Act::Plant { u: a }) }
+        if t != self.attack && self.bomb == Some((u.x, u.y)) && u.has(KIT) && !self.effect(u.x, u.y, true) { out.push(Act::Defuse { u: a }) }
+      }
+      if self.brief && self.ap >= 2 && (u.x, u.y) == CASH { out.push(Act::Cash { u: a }) }
+      let mut ks: Vec<u8> = vec![];
+      for o in &self.drops { if o.x == u.x && o.y == u.y && !ks.contains(&o.k) { ks.push(o.k) } }
+      for k in ks { if Self::item_ok(&u, k) { out.push(Act::Pickup { u: a, k }) } }
+      let mut inv: Vec<u8> = vec![];
+      for &k in u.inv() { if !inv.contains(&k) { inv.push(k) } }
+      for k in inv {
+        for vi in self.live(t) { let v = &self.units[vi]; if dist(v.x, v.y, u.x, u.y) == 1 && Self::item_ok(v, k) { out.push(Act::Hand { u: a, to: vi as u8, k }) } }
+        if !u.dog() && is_grenade(k) {
+          for dx in -4..=4 { for dy in -4..=4 {
+            let (px, py) = (u.x + dx, u.y + dy);
+            if man(u.x, u.y, px, py) > 0 && man(u.x, u.y, px, py) <= 4 && !self.solid(px, py) { out.push(Act::Grenade { u: a, p: idx(px, py) as u16, k }) }
+          }}
+        }
+      }
+      if !u.loaded && w(u.w).reload { out.push(Act::Reload { u: a }) }
+      if u.w == BOUCLIER { for d in CARDINAL { if d != u.shield { out.push(Act::Rotate { u: a, d: d as u8 }) } } }
+      for (d, &(dx, dy)) in DIRS.iter().enumerate() {
+        if u.can_watch() && self.ray(u.x, u.y, Some(ui), u.x + dx, u.y + dy, 1, true, true, false) { out.push(Act::Watch { u: a, d: d as u8 }) }
+        for i in 1..=w(u.w).r.max(1) {
+          let (px, py) = (u.x + i * dx, u.y + i * dy);
+          if !inside(px, py) { break }
+          let p = idx(px, py) as u16;
+          if i == 1 && self.can_attack(ui, px, py, 1) { out.push(Act::Attack { u: a, p, kind: 1 }) }
+          if self.can_attack(ui, px, py, 0) {
+            out.push(Act::Attack { u: a, p, kind: 0 });
+            if u.w == ASSAUT && self.ap >= 2 { out.push(Act::Attack { u: a, p, kind: 2 }) }
+          }
+        }
+      }
+    }
+    out.push(Act::End);
+    out
+  }
+}
+
+// ---------- format texte partagé avec le JavaScript ----------
+pub fn act_text(a: &Act) -> String {
+  match *a {
+    Act::Move { u, path, len } => format!("mv {} {}", u, path[..len as usize].iter().map(|c| c.to_string()).collect::<Vec<_>>().join(" ")),
+    Act::Attack { u, p, kind } => format!("at {} {} {}", u, p, kind),
+    Act::Grenade { u, p, k } => format!("gr {} {} {}", u, p, k),
+    Act::Watch { u, d } => format!("wa {} {}", u, d), Act::Reload { u } => format!("rl {}", u),
+    Act::Rotate { u, d } => format!("ro {} {}", u, d), Act::Cash { u } => format!("ca {}", u),
+    Act::Pickup { u, k } => format!("pk {} {}", u, k), Act::Plant { u } => format!("pl {}", u),
+    Act::Defuse { u } => format!("df {}", u), Act::Hand { u, to, k } => format!("ha {} {} {}", u, to, k), Act::End => "en".into(),
+  }
+}
+pub fn parse_act(s: &str) -> Option<Act> {
+  let t: Vec<&str> = s.split_whitespace().collect();
+  let n = |i: usize| -> Option<u16> { t.get(i)?.parse().ok() };
+  Some(match *t.first()? {
+    "mv" => { let p: Vec<u16> = t[2..].iter().filter_map(|x| x.parse().ok()).collect(); if p.len() > 6 { return None } State::mk_move(n(1)? as usize, &p) }
+    "at" => Act::Attack { u: n(1)? as u8, p: n(2)?, kind: n(3)? as u8 },
+    "gr" => Act::Grenade { u: n(1)? as u8, p: n(2)?, k: n(3)? as u8 },
+    "wa" => Act::Watch { u: n(1)? as u8, d: n(2)? as u8 }, "rl" => Act::Reload { u: n(1)? as u8 },
+    "ro" => Act::Rotate { u: n(1)? as u8, d: n(2)? as u8 }, "ca" => Act::Cash { u: n(1)? as u8 },
+    "pk" => Act::Pickup { u: n(1)? as u8, k: n(2)? as u8 }, "pl" => Act::Plant { u: n(1)? as u8 },
+    "df" => Act::Defuse { u: n(1)? as u8 }, "ha" => Act::Hand { u: n(1)? as u8, to: n(2)? as u8, k: n(3)? as u8 },
+    "en" => Act::End, _ => return None,
+  })
+}
+
+pub fn ser(s: &State) -> String {
+  let mut o: Vec<String> = vec![];
+  let b = |x: bool| if x { "1" } else { "0" }.to_string();
+  let (bx, by) = s.bomb.unwrap_or((-1, -1));
+  o.extend([s.round, s.score[0], s.score[1], s.money[0], s.money[1], s.attack as i32, s.turn as i32, s.ap, s.stage as i32, s.rwinner, s.winner, s.clock[0], s.clock[1]].map(|x| x.to_string()));
+  o.push(b(s.brief)); o.push(bx.to_string()); o.push(by.to_string());
+  let cr: Vec<usize> = s.crates.iter().collect(); o.push(cr.len().to_string()); o.extend(cr.iter().map(|x| x.to_string()));
+  o.push(s.units.len().to_string());
+  for u in &s.units {
+    o.extend([u.team as i32, u.n as i32, u.c as i32, u.x, u.y, u.hp, u.armor, u.w as i32, u.loaded as i32, u.cad, u.watch, u.shield, u.blind, u.ninv as i32].map(|x| x.to_string()));
+    o.extend(u.inv().iter().map(|x| x.to_string()));
+    for ids in [u.wids, u.cids] { o.push(ids.n.to_string()); o.extend(ids.sl().iter().map(|x| x.to_string())) }
+  }
+  o.push(s.effects.len().to_string());
+  for e in &s.effects { let c: Vec<usize> = e.cells.iter().collect(); o.extend([e.fire as i32, if e.molotov { 1 } else if e.fire && e.fd >= 0 { 2 + e.fd } else { 0 }, e.owner as i32, e.left, e.src, c.len() as i32].map(|x| x.to_string())); o.extend(c.iter().map(|x| x.to_string())) }
+  o.push(s.pending.len().to_string());
+  for p in &s.pending { o.extend([p.explosive as i32, p.x, p.y, p.owner as i32, p.src].map(|x| x.to_string())) }
+  o.push(s.drops.len().to_string());
+  for d in &s.drops { o.extend([d.x, d.y, d.k as i32, d.ids.n as i32].map(|x| x.to_string())); o.extend(d.ids.sl().iter().map(|x| x.to_string())) }
+  o.push(s.seq.to_string()); o.push(b(s.settled)); o.push(s.lost.len().to_string());
+  for l in &s.lost { o.extend([l.id as i32, l.t as i32, l.k as i32, l.value, l.recovered as i32].map(|x| x.to_string())) }
+  o.join(" ")
+}
+pub fn parse_state(text: &str) -> Option<State> {
+  let mut it = text.split_whitespace().map(|x| x.parse::<i32>().ok());
+  let mut g = || -> Option<i32> { it.next()? };
+  let mut s = State { round: g()?, score: [g()?, g()?], money: [g()?, g()?], attack: g()? as u8, turn: g()? as u8, ap: g()?, stage: g()? as u8,
+    rwinner: g()?, winner: g()?, clock: [g()?, g()?], brief: g()? == 1, bomb: None, crates: Cells::default(),
+    units: vec![], effects: vec![], pending: vec![], drops: vec![], lost: vec![], seq: 0, settled: false };
+  let (bx, by) = (g()?, g()?); if bx >= 0 { s.bomb = Some((bx, by)) }
+  for _ in 0..g()? { s.crates.set(g()? as usize) }
+  for _ in 0..g()? {
+    let mut u = Unit { team: g()? as u8, n: g()? as u8, c: g()? as u8, x: g()?, y: g()?, hp: g()?, armor: g()?, w: g()? as u8, loaded: g()? == 1, cad: g()?, watch: g()?, shield: g()?, blind: g()?, ..Default::default() };
+    for _ in 0..g()? { let k = g()? as u8; if u.ninv < 2 { u.push(k) } }
+    for _ in 0..g()? { u.wids.push(g()? as u16) }
+    for _ in 0..g()? { u.cids.push(g()? as u16) }
+    s.units.push(u);
+  }
+  for _ in 0..g()? {
+    let fire = g()? == 1; let m = g()?;
+    let mut e = Effect { fire, molotov: m == 1, fd: if m >= 2 { m - 2 } else { -1 }, owner: g()? as u8, left: g()?, src: g()?, cells: Cells::default() };
+    for _ in 0..g()? { e.cells.set(g()? as usize) }
+    s.effects.push(e);
+  }
+  for _ in 0..g()? { s.pending.push(Pending { explosive: g()? == 1, x: g()?, y: g()?, owner: g()? as u8, src: g()? }) }
+  for _ in 0..g()? { let mut d = Drop { x: g()?, y: g()?, k: g()? as u8, ids: Ids::default() }; for _ in 0..g()? { d.ids.push(g()? as u16) } s.drops.push(d) }
+  s.seq = g()? as u16; s.settled = g()? == 1;
+  for _ in 0..g()? { s.lost.push(Lost { id: g()? as u16, t: g()? as u8, k: g()? as u8, value: g()?, recovered: g()? == 1 }) }
+  Some(s)
+}

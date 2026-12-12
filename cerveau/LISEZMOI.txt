@@ -1,0 +1,86 @@
+CERVEAU DE JERRY CONTRE BARRY (IA en Rust)
+==========================================
+
+Ce qu'il contient
+- src/engine.rs : les règles du jeu, recopiées du moteur JavaScript (vérifiées coup par coup).
+- src/ai.rs     : l'évaluation d'une position, la recherche du tour et de la riposte, le plan de round.
+- src/econ.rs   : les achats (économiser ou dépenser) et le placement.
+- js/           : le moteur JavaScript du jeu et les scripts de match contre Omega.
+
+Installation (une seule fois)
+1. Installer Rust : https://rustup.rs  (accepter l'installation des outils C++ de Visual Studio si demandé).
+2. Node.js est déjà installé (il sert à l'entraînement actuel).
+
+Compiler (dans PowerShell)
+  cd C:\JerryBarryIA\cerveau
+  cargo build --release
+
+Vérifier que le moteur Rust = le moteur du jeu
+  node js\verifier.cjs
+  → chaque ligne doit finir par « choix différents 0 · résultats différents 0 ».
+
+Jouer contre Omega (20 BO5, moitié en Jerry, moitié en Barry)
+  node js\match.cjs 20
+
+Voir les explications de l'IA pendant un match
+  $env:WHY="1"; node js\match.cjs 1
+  (pour arrêter les explications : $env:WHY="")
+
+Réglage de la réflexion : 4e paramètre « largeur,candidats,riposte,coeurs », par exemple
+  node js\match.cjs 20 80,40,40,16 1
+  Plus grand = plus fort mais plus lent.
+
+Règles utilisées : celles du script d'entraînement (Molotov 4 cases, roquettes 500 €, 8 s de chrono par action).
+
+
+JOUER CONTRE CERVEAU (dans ton navigateur)
+  1. cargo build --release      (une seule fois, ou après chaque mise à jour)
+  2. Double-clic sur JOUER.bat  (ou : node js\jouer.cjs)
+  3. Le navigateur s'ouvre sur http://localhost:8787 : c'est le site, avec Barry joué par cerveau.
+  - Menu : « Adversaire (Barry) » permet de choisir CERVEAU ou OMEGA (l'ancienne IA).
+  - En bas à gauche, la boîte « CERVEAU — pourquoi » explique chaque achat et chaque tour (clique pour l'ouvrir).
+  - Cerveau ne voit pas tes achats ni ton placement avant le combat : seulement ton argent et ton équipement de départ du round.
+  - Plus de réflexion : node js\jouer.cjs 120,60,60,16   (largeur,candidats,riposte,coeurs)
+  - Le site en ligne n'est pas modifié. Les images sont téléchargées une fois depuis le site en ligne (internet nécessaire la première fois).
+
+ANALYSE DES PARTIES
+  Chaque partie jouée via JOUER.bat est enregistrée dans le dossier parties\ (un fichier .jsonl par partie : positions + choix + explications de cerveau).
+  Pour la faire analyser : envoie le fichier le plus récent de ce dossier.
+  (L'enregistrement contient aussi chaque changement du plateau : tes achats, placements, déplacements, tirs, grenades, et le journal de la partie.)
+
+STYLES D'ARMES (nouveau)
+- Barry ne suit plus une seule liste d'achats : il tire un STYLE au hasard (équilibre, pompe, assaut, awp, chiens, double, minigun, roquettes, blindage, pistolets et grenades), plus souvent ceux qui gagnent.
+- Les poids viennent de styles.txt (« nom poids_attaque poids_défense », 0,5 = neutre). Fichier produit par le banc d'essai :
+    node js\styles.cjs 2 8 24,12,12 2      (parties par paire, parties en parallèle, largeur,candidats,riposte, coeurs par cerveau)
+  Il reprend où il s'est arrêté (dossier bench\) et réécrit styles.txt. Rejoue-le après chaque changement d'équilibrage des armes.
+- Face à un adversaire bien armuré (équipement connu au départ du round), les armes qui font mal ou touchent plusieurs cibles sont favorisées.
+- Chrono virtuel : l'IA voit un chrono qui baisse d'au moins 8 s par action de son camp (CHRONO_ACTION=12 pour changer), pour ressentir l'urgence même si tu joues vite.
+- Kit : au premier round, le porteur du kit se place au centre ; ensuite du côté où ton attaque va le plus souvent.
+
+
+=====================================================================
+RÈGLES DU 12 DÉCEMBRE (appliquées partout : site, Omega, entraînement, cerveau)
+=====================================================================
+- Bouclier : bloque ABSOLUMENT tous les dégâts qui viennent des 3 directions protégées
+  (tirs, couteau, explosions et roquettes, lance-flammes, morsures de Nonos et de chiens).
+  Pour une explosion on regarde la case du centre ; si le centre est sur le bouclier
+  lui-même, on regarde le tireur. Le tir du lance-flammes est bloqué de face, mais le feu
+  qui reste SOUS ses pieds le brûle toujours (comme une grenade posée derrière son bouclier).
+- Chiens : tuer un chien ne rapporte plus rien (0 €). Un Nonos amène 3 chiens (au lieu de 2).
+- Minigun : 500 €. Dégâts 1, 2 puis 3 au fil des tirs, sans retomber quand l'unité bouge.
+  Le palier repart de 1 à chaque début de manche, à l'achat ou quand l'arme change de main.
+- Double pistolet : 2 dégâts quand il tire en surveillance (réaction). Tir normal inchangé.
+- Lance-flammes : le feu (le tir et la traînée) ignore l'armure.
+- AWP : elle ne tire plus que si aucun ennemi n'est ADJACENT (les 8 cases autour d'elle).
+- Tir à travers les alliés : un allié (humain ou chien) ne bloque plus la ligne de tir et
+  n'est jamais touché. Un ennemi bloque toujours la ligne : le tir s'arrête sur lui.
+- Texte des règles, patch notes et indications à l'écran mis à jour sur le site.
+
+Fichiers :
+- site\index.html + site\omega-410-worker.js : version locale (JOUER.bat), avec Barry = cerveau.
+- site_en_ligne\ : les 2 fichiers prêts à remplacer ceux de ton site en ligne
+  (index.html -> src/public/index.html et omega-410-worker.js -> src/public/omega-410-worker.js) : mêmes règles, avec Omega, SANS cerveau.
+- js\regles.cjs : 23 tests des nouvelles règles (node js\regles.cjs).
+- bench_ancien_regles\ et styles_ancien_regles.txt : ancien bench (anciennes règles), pour mémoire.
+- styles.txt : recalculé avec les nouvelles règles.
+Vérification du moteur Rust contre le JavaScript : node js\verifier.cjs (0 différence).
