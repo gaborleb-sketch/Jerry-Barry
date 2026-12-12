@@ -20,3 +20,6 @@ Transmission-*
 Export_Jerry_Barry.py
 *.pem
 *.key
+
+# Sortie du build Vercel
+site/public/balance-version.txt

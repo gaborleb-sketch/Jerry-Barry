@@ -40,7 +40,7 @@ La première entraîne et écrit des fichiers localement. La seconde évalue le 
 
 ## Site web et Vercel
 
-`site/public/index.html` et `site/public/omega-410-worker.js` sont des copies du contenu **servi par le déploiement de production** du 12 décembre 2026. La compilation Vercel transforme les sources. Ces deux copies sont une référence de l’interface publiée, pas les entrées brutes de compilation.
+`site/` contient les sources brutes du déploiement de production du 12 décembre 2026. Le build Vercel les transforme. La sortie compilée de référence est dans `site/build-reference/` (voir `site/README.md`).
 
 Le déploiement a 17 fichiers sources. L’export complet depuis le compte Vercel nécessite un jeton temporaire saisi localement. Exécuter :
 
