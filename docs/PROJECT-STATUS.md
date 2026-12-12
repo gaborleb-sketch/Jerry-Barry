@@ -7,7 +7,7 @@ Mis à jour le 12 décembre 2026.
 - Le site web est publié sur Vercel et son code/documentation sont dans le dépôt GitHub public.
 - L'interface actuelle est une page web monolithique qui dessine la grille 17 × 17 en HTML/CSS.
 - L'IA PyTorch est un projet local distinct. Les poids entraînés ne sont pas dans GitHub.
-- Les 18 sources brutes du déploiement de production sont dans `site/` (branche `claude/sources-vercel`). `node site/outils/verifier-build.cjs` reconstruit le site et vérifie qu'il est identique octet pour octet à `site/build-reference/`.
+- Les 18 sources brutes du déploiement de production sont dans `site/` . `node site/outils/verifier-build.cjs` reconstruit le site et vérifie qu'il est identique octet pour octet à `site/build-reference/`.
 
 ## Règles du 12 décembre (déployées en production)
 
@@ -23,8 +23,8 @@ Le propriétaire souhaite améliorer l'aspect visuel et les outils de création 
 
 ## Plan validé en cours (12 décembre)
 
-0. Sources Vercel complètes dans le dépôt, build vérifié (fait, en PR).
-1. Relier le projet Vercel au dépôt GitHub (Root Directory `site`) pour une page d'essai par branche. Avant cela : variables Preview séparées de la production (Blob de test).
+0. Sources Vercel complètes dans le dépôt, build vérifié (fait, fusionné dans `main`).
+1. Projet Vercel relié au dépôt GitHub (fait le 12 décembre) : branche de production `main`, Root Directory `site`. Chaque branche poussée obtient une page d'essai (Preview). **Toute fusion dans `main` part en production.** Les Previews utilisent le stockage Blob `jb-online-salons-test`; la production garde `jb-online-salons`.
 2. Un seul moteur de règles partagé : tests de référence d'abord, puis extraction d'un module sans affichage, puis branchement du serveur, du worker et du site. L'IA Rust et le simulateur Python sont contrôlés par les mêmes tests.
 3. Nouvel affichage Phaser + TypeScript servi sur `/v2`, à côté de l'ancien site.
 
