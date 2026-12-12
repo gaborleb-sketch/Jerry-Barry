@@ -1,1 +1,1 @@
-{"framework":null,"outputDirectory":"public","buildCommand":"node harmonise.cjs","functions":{"api/room.js":{"maxDuration":30},"api/realtime.js":{"maxDuration":300}},"regions":["cdg1"]}
+{"framework":null,"outputDirectory":"public","buildCommand":"node harmonise.cjs && node equilibrage.cjs","functions":{"api/room.js":{"maxDuration":30},"api/realtime.js":{"maxDuration":300}},"regions":["cdg1"]}
