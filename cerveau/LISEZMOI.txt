@@ -5,14 +5,19 @@ Ce qu'il contient
 - src/engine.rs : les règles du jeu, recopiées du moteur JavaScript (vérifiées coup par coup).
 - src/ai.rs     : l'évaluation d'une position, la recherche du tour et de la riposte, le plan de round.
 - src/econ.rs   : les achats (économiser ou dépenser) et le placement.
-- js/           : le moteur JavaScript du jeu et les scripts de match contre Omega.
+- js/           : le moteur JavaScript du jeu (construit depuis ../site/regles/regles.js) et les scripts de match contre Omega.
+
+IMPORTANT : le dossier cerveau doit rester dans le dépôt, à côté du dossier site
+(les règles sont lues dans site\regles\regles.js). Récupérer le dépôt entier :
+  git clone https://github.com/gaborleb-sketch/Jerry-Barry
+  (ou sur GitHub : Code > Download ZIP), puis travailler dans Jerry-Barry\cerveau.
 
 Installation (une seule fois)
 1. Installer Rust : https://rustup.rs  (accepter l'installation des outils C++ de Visual Studio si demandé).
 2. Node.js est déjà installé (il sert à l'entraînement actuel).
 
 Compiler (dans PowerShell)
-  cd C:\JerryBarryIA\cerveau
+  cd Jerry-Barry\cerveau
   cargo build --release
 
 Vérifier que le moteur Rust = le moteur du jeu
@@ -30,7 +35,7 @@ Réglage de la réflexion : 4e paramètre « largeur,candidats,riposte,coeurs »
   node js\match.cjs 20 80,40,40,16 1
   Plus grand = plus fort mais plus lent.
 
-Règles utilisées : celles du script d'entraînement (Molotov 4 cases, roquettes 500 €, 8 s de chrono par action).
+Règles utilisées : celles de site\regles\regles.js, les mêmes que le site (tables Rust générées à la compilation).
 
 
 JOUER CONTRE CERVEAU (dans ton navigateur)
@@ -41,7 +46,7 @@ JOUER CONTRE CERVEAU (dans ton navigateur)
   - En bas à gauche, la boîte « CERVEAU — pourquoi » explique chaque achat et chaque tour (clique pour l'ouvrir).
   - Cerveau ne voit pas tes achats ni ton placement avant le combat : seulement ton argent et ton équipement de départ du round.
   - Plus de réflexion : node js\jouer.cjs 120,60,60,16   (largeur,candidats,riposte,coeurs)
-  - Le site en ligne n'est pas modifié. Les images sont téléchargées une fois depuis le site en ligne (internet nécessaire la première fois).
+  - La page est construite depuis site\gabarits et site\regles. Le site en ligne n'est pas modifié. Les images viennent de site\public.
 
 ANALYSE DES PARTIES
   Chaque partie jouée via JOUER.bat est enregistrée dans le dossier parties\ (un fichier .jsonl par partie : positions + choix + explications de cerveau).

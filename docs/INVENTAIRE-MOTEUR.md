@@ -45,7 +45,7 @@ Contrôle : passer le prix du Minigun de 500 € à 450 € fait échouer 37 par
 
 ## Découpage proposé
 
-### Étape A — une seule source, sans changer l'architecture
+### Étape A — une seule source, sans changer l'architecture (faite le 12 décembre 2026)
 
 1. `site/regles/regles.js` : **le seul endroit** où les règles sont écrites (les 62 variables et les 61 fonctions communes), avec les équilibrages des 8 et 12 décembre déjà intégrés.
 2. Les copies 1, 2 et 3 deviennent des gabarits avec un marqueur. Le build y insère `regles.js`. Chaque copie garde seulement ce qui lui est propre : l'affichage pour la page web, l'IA pour le worker, l'API `apply` pour le serveur.
@@ -60,4 +60,5 @@ Contrôle : passer le prix du Minigun de 500 € à 450 € fait échouer 37 par
 ### IA Rust et simulateur Python
 
 - **Rust** : le générateur exporte aussi un jeu de vecteurs de conformité (état initial, actions, états complets attendus). `cargo test` les rejoue dans le cerveau. Il faut que le dossier `cerveau` soit accessible : dans le dépôt, ou via Remote Control.
-- **Python V22** : il lance déjà Node. Il suffit de lui faire charger le moteur commun au lieu de sa copie intégrée. Attention, cela **change les règles de son entraînement**, qui deviennent celles du 12 décembre. Sinon, on l'archive.
+- **Fait :** le cerveau lit `regles.js` (tables Rust générées, moteur JS d'entraînement chargé depuis la source) et `js/verifier.cjs` contrôle le moteur Rust coup par coup. Le Python V22 est archivé.
+- **Python V22** (ancienne analyse) : il lance déjà Node. Il suffit de lui faire charger le moteur commun au lieu de sa copie intégrée. Attention, cela **change les règles de son entraînement**, qui deviennent celles du 12 décembre. Sinon, on l'archive.

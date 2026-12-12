@@ -1,25 +1,31 @@
-# Sources du site
+# Site Jerry contre Barry
 
-Ce dossier contient les 18 sources brutes du déploiement de production `dpl_9NReC2A3wGWf7KWudsB46KpmHPPn` (règles du 12 décembre). Chaque fichier a été téléchargé par l'API Vercel et vérifié contre son identifiant Vercel (SHA-1).
+Ce dossier est celui que Vercel déploie (Root Directory `site`).
+
+## Les règles
+
+Les règles du jeu sont écrites **une seule fois**, dans `regles/regles.js`. Mode d'emploi : `regles/LISEZMOI.md`.
 
 ## Build
 
-Vercel lance `buildCommand` de `vercel.json` :
+Vercel lance `node construire.cjs` (voir `vercel.json`). Ce script insère `regles/regles.js` dans les gabarits de `gabarits/` et produit :
 
-1. `harmonise.cjs` (appelle `balance.cjs`) : chronos, économie, mallette, équilibrage du 8 décembre.
-2. `equilibrage.cjs` : lance-roquettes 500 €, Molotov sur 4 cases.
-3. `regles1212.cjs` : règles du 12 décembre.
+- `public/index.html` : la page de jeu ;
+- `public/omega-410-worker.js` : l'IA Omega du navigateur ;
+- `lib/engine.js` : le moteur du serveur des salons en ligne (`api/room.js`).
 
-Ces scripts **modifient sur place** `public/index.html`, `public/omega-410-worker.js` et `lib/engine.js`, par remplacement de texte. Il ne faut donc jamais les lancer sur une copie déjà compilée, ni enregistrer dans Git des fichiers déjà passés par le build.
+Ces trois fichiers sont générés et ne sont pas enregistrés dans Git.
 
-## Vérifier le build
+## Tester
 
 ```bash
-node outils/verifier-build.cjs
+npm test
 ```
 
-Le script copie `site/` dans un dossier temporaire, lance le build et compare le résultat à `build-reference/` (`index.html`, `omega-410-worker.js`, `engine.js`). Les copies `*-8-decembre.*` sont les fichiers servis avant les règles du 12 décembre.
+Reconstruit le site puis rejoue 80 parties de référence (`tests/parties-reference.mjs`) et signale tout écart de règles.
+
+`build-reference/` contient la sortie exacte de l'ancienne production (12 décembre 2026), avant la centralisation. Les anciens scripts de build sont dans `../archives/build-avant-centralisation/`.
 
 ## Lancer en local
 
-L'interface seule peut être examinée avec un serveur HTTP sur `build-reference/` ou sur la sortie d'un build. Les salons en ligne demandent les API, `BLOB_READ_WRITE_TOKEN` et Vercel Blob : utiliser une page d'essai (Preview) avec un stockage Blob de test, jamais celui de la production.
+Après `node construire.cjs`, servir `public/` avec un serveur HTTP pour jouer en local. Les salons en ligne demandent les API, `BLOB_READ_WRITE_TOKEN` et Vercel Blob : utiliser une page d'essai (Preview), qui a son propre stockage Blob de test, jamais celui de la production.

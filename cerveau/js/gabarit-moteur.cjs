@@ -1,80 +1,16 @@
+// Moteur d'entraînement du cerveau : SANS les règles du jeu.
+// Les règles viennent de site/regles/regles.js, insérées à la place du marqueur par js/engine.cjs.
+const self = {};
 
-const N=17, teams=['J','B'], names={J:'Jerry',B:'Barry'}, enemy=t=>t==='J'?'B':'J', dirs=[[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]], orth=[dirs[0],dirs[2],dirs[4],dirs[6]], dn=['N','NE','E','SE','S','SO','O','NO'];
-const W={Pistolet:{d:1,r:3,m:3,p:0},Pompe:{d:2,r:2,m:3,p:350},Assaut:{d:1,r:4,m:3,p:300},Nonos:{d:1,r:1,m:3,p:350},Roquettes:{d:2,r:3,m:2,p:500,reload:1},AWP:{d:2,r:8,m:2,p:500,reload:1},Double:{d:1,r:3,m:3,p:200},Flammes:{d:1,r:3,m:3,p:300},Bouclier:{d:1,r:1,m:3,p:300},Minigun:{d:1,r:3,m:2,p:500},Chien:{d:1,r:1,m:4,p:0}};
-const SHOES='Chaussures rapides';const accessories={Explosive:50,Fumigène:50,Flashbang:50,Molotov:100,Kit:50,[SHOES]:150}; const inside=(x,y)=>x>=0&&y>=0&&x<N&&y<N, key=(x,y)=>`${x},${y}`, edge=(x,y,a,b)=>[key(x,y),key(a,b)].sort().join('|'), dist=(a,b)=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y)), man=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y), aligned=(a,b)=>a.x===b.x||a.y===b.y||Math.abs(a.x-b.x)===Math.abs(a.y-b.y), direction=(a,b)=>dirs.findIndex(d=>d[0]===Math.sign(b.x-a.x)&&d[1]===Math.sign(b.y-a.y));
-const baseWalls=[];function wall(x,y,a,b){baseWalls.push(edge(x,y,a,b))}const hallSegments=[[0,5,2,5],[3,5,6,5],[7,5,9,5],[10,5,11,5],[4,0,4,2],[4,3,4,5],[8,0,8,3],[8,4,8,5],[11,0,11,4],[11,5,11,7],[11,7,13,7],[15,7,17,7],[0,12,1,12],[4,12,6,12],[7,12,9,12],[10,12,13,12],[15,12,17,12],[4,12,4,13],[4,16,4,17],[8,12,8,14],[8,15,8,17],[12,12,12,15],[12,16,12,17]];for(let [x,y,a,b] of hallSegments){if(x===a){for(let j=y;j<b;j++)wall(x-1,j,x,j)}else{for(let i=x;i<a;i++)wall(i,y-1,i,y)}}const vehicles=[{"x":2,"y":7,"w":3,"h":1,"asset":"truck.svg","name":"Camionnette de livraison","cells":["2,7","3,7","4,7"]},{"x":7,"y":8,"w":1,"h":2,"asset":"car.svg","name":"Voiture de service","cells":["7,8","7,9"]},{"x":12,"y":9,"w":3,"h":1,"asset":"van.svg","name":"Fourgon de maintenance","cells":["12,9","13,9","14,9"]}];const vehicleCells=vehicles.flatMap(v=>v.cells);const baseCrates=[...["0,3","6,1","9,1","16,2","5,9","15,10","10,14","0,16"],...vehicleCells];
-const site=(x,y)=>x>=13&&x<=15&&y>=3&&y<=5?'A':x>=1&&x<=3&&y>=12&&y<=14?'B':''; const deployZones={"attack":[{"x":1,"y":2,"w":2,"h":4,"site":"B"},{"x":13,"y":11,"w":4,"h":2,"site":"A"}],"defense":[{"x":11,"y":0,"w":4,"h":2,"site":"A"},{"x":6,"y":12,"w":2,"h":4,"site":"B"}]};const inZone=(z,x,y)=>x>=z.x&&x<z.x+z.w&&y>=z.y&&y<z.y+z.h;const spawn=(attack,x,y)=>deployZones[attack?'attack':'defense'].some(z=>inZone(z,x,y));const slots=attack=>Array.from({length:289},(_,i)=>({x:i%17,y:Math.floor(i/17)})).filter(p=>spawn(attack,p.x,p.y));
-let fx=[],inspected=null,ecoOpen=false;const icons={Pistolet:'M2 5H15V8H9L7 14H3L5 8H2Z',Pompe:'M1 6H21V8H13L11 12H7L8 9H1Z',Assaut:'M1 5H22V7H14L16 13H12L10 8H8L6 12H3L4 8H1Z',AWP:'M1 6H23V8H13L11 12H7L8 9H1Z M9 3H16V5H9Z',Double:'M1 2H11V5H6L4 9H1L3 5H1Z M12 7H23V10H18L16 15H13L15 10H12Z',Roquettes:'M1 4H21L24 7L21 10H1Z M8 10H12V14H8Z',Flammes:'M1 5H17V9H1Z M19 2Q25 7 19 13Q16 10 19 7Z',Bouclier:'M6 1H18V10L12 15L6 10Z',Minigun:'M1 4H23V6H1Z M1 7H23V9H1Z M1 10H23V12H1Z M5 2H10V14H5Z',Nonos:'M4 3Q0 0 0 5Q0 8 4 8L19 8Q24 12 24 7Q24 3 19 4L4 4Z',Chien:'M2 5L5 2L8 5H18L21 2L23 3L20 9V14H17V10H8V14H5V9H2Z'};
-function svgIcon(w){let e=document.createElementNS('http://www.w3.org/2000/svg','svg');e.setAttribute('viewBox','0 0 24 16');e.setAttribute('aria-label',w);let p=document.createElementNS(e.namespaceURI,'path');p.setAttribute('d',icons[w]||icons.Pistolet);p.setAttribute('fill','currentColor');e.append(p);return e}
-function animate(a,b,kind='shot',txt=''){fx.push({a:{x:a.x,y:a.y},b:{x:b.x,y:b.y},kind,txt,time:Date.now()});fx=fx.filter(e=>Date.now()-e.time<1000)}
-function cashIcon(){let ns='http://www.w3.org/2000/svg',e=document.createElementNS(ns,'svg');e.setAttribute('viewBox','0 0 32 28');e.setAttribute('aria-label','Mallette argent');let add=(tag,attrs,txt)=>{let a=document.createElementNS(ns,tag);for(let [k,v] of Object.entries(attrs))a.setAttribute(k,v);if(txt)a.textContent=txt;e.append(a)};add('rect',{x:11,y:2,width:10,height:7,rx:2,fill:'none',stroke:'#27392c','stroke-width':2.5});add('rect',{x:2,y:7,width:28,height:19,rx:3,fill:'#245b40',stroke:'#142f24','stroke-width':1.5});add('path',{d:'M3 13H29',stroke:'#b8d5a5','stroke-width':1.2});add('rect',{x:6,y:11,width:3,height:5,rx:1,fill:'#ffde85'});add('rect',{x:23,y:11,width:3,height:5,rx:1,fill:'#ffde85'});add('text',{x:16,y:23,'text-anchor':'middle','font-size':15,'font-weight':900,fill:'#fff2a3'},'€');return e}
-function groundIcon(k){if(W[k])return svgIcon(k);let e=el('span',k==='Bombe'?'●':k==='Kit'?'K':'◇');e.style.fontWeight='900';return e}
+/*@@REGLES@@*/
+// Les variantes d'essai (Molotov « fin de tour », prix des roquettes) ont été retirées : les règles
+// viennent toutes de site/regles/regles.js. Pour essayer une variante, la changer là, sur une branche.
+const REGLAGES={molotov:'4_cases',prix_roquettes:W.Roquettes.p};
+let CAUSE='';
 function groundPanel(parent,p){let stuff=s.drops.filter(o=>o.x===p.x&&o.y===p.y),cash=s.brief&&p.x===CASH.x&&p.y===CASH.y;if(!stuff.length&&!cash)return;let a=panel(parent,'Objets au sol · '+String.fromCharCode(65+p.x)+(p.y+1)),list=el('div','','lootList');if(cash){let rr=el('div','','lootRow');rr.append(cashIcon(),el('span','Mallette : +'+CASH.reward+' €'));list.append(rr)}for(let o of stuff){let rr=el('div','','lootRow');rr.append(groundIcon(o.k),el('span',o.k));list.append(rr)}a.append(list);label(a,'Place une unité sur cette case puis utilise une action pour ramasser.');return a}
-function flameIcon(){let ns='http://www.w3.org/2000/svg',e=document.createElementNS(ns,'svg');e.setAttribute('viewBox','0 0 24 24');e.setAttribute('class','flameFX');e.setAttribute('aria-hidden','true');for(let [d,c] of [['M12 1C14 7 20 8 20 15A8 8 0 0 1 4 15C4 11 7 8 8 6C8 10 10 11 11 8Z','#ff6b22'],['M13 8C14 12 17 13 17 17A5 5 0 0 1 7 17C7 14 10 12 10 10L11 14Z','#ffbe38'],['M12 14C14 17 15 18 13 21H11C9 19 10 17 12 14Z','#fff2ab']]){let p=document.createElementNS(ns,'path');p.setAttribute('d',d);p.setAttribute('fill',c);e.append(p)}return e}
 function shotRange(u,p,kind){if(!alive(u)||!aligned(u,p)||dist(u,p)===0)return false;let melee=kind==='knife'||u.dog||['Nonos','Bouclier'].includes(u.w);if(melee){if(u.blind&&kind!=='knife'&&!u.dog)return false;return dist(u,p)===1&&ray(u,p,{range:1,smoke:true})}if(u.blind||!u.loaded)return false;if(u.w==='AWP'&&live(enemy(u.t)).some(e=>dist(u,e)<=1))return false;return ray(u,p,{range:W[u.w].r,through:u.w==='Flammes',smoke:u.w==='Flammes',empty:u.w==='Roquettes'})}
-function drawFX(board){let ns='http://www.w3.org/2000/svg',g=document.createElementNS(ns,'svg');g.setAttribute('viewBox','0 0 17 17');g.setAttribute('class','fxlayer');let add=(tag,attrs,txt)=>{let e=document.createElementNS(ns,tag);for(let [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(txt)e.textContent=txt;g.append(e)};for(let f of fx.filter(e=>Date.now()-e.time<850)){let c=f.kind==='blocked'?'#86ceff':f.kind==='move'?'#91dfb4':f.kind==='fire'?'#ff8b38':'#ffe19a';if(f.kind==='knife'){let x=f.b.x+.5,y=f.b.y+.5;add('path',{d:'M'+(x-.48)+' '+(y+.36)+' Q'+(x-.12)+' '+(y-.55)+' '+(x+.5)+' '+(y-.25),fill:'none',stroke:'#fff8e9','stroke-width':'.14','stroke-dasharray':'1.6','class':'slash'});add('path',{d:'M'+(x-.38)+' '+(y+.44)+' L'+(x+.38)+' '+(y-.35),stroke:'#ff795a','stroke-width':'.07','class':'slash'});}else if(f.kind==='flameJet'){for(let [width,col] of [[.65,'#ef4e16'],[.40,'#ff9b2b'],[.15,'#fff0a0']])add('line',{x1:f.a.x+.5,y1:f.a.y+.5,x2:f.b.x+.5,y2:f.b.y+.5,stroke:col,'stroke-width':width,'class':'flameJet'});}else if(f.kind!=='damage'&&f.kind!=='blocked')add('line',{x1:f.a.x+.5,y1:f.a.y+.5,x2:f.b.x+.5,y2:f.b.y+.5,stroke:c,'stroke-width':'.11','stroke-linecap':'round'});if(!['move','knife','flameJet'].includes(f.kind))add('circle',{cx:f.b.x+.5,cy:f.b.y+.5,r:'.22',fill:c});if(f.txt)add('text',{x:f.b.x+.5,y:f.b.y+.18,'text-anchor':'middle','font-size':'.37',fill:c},f.txt)}board.append(g)}
-
-function insurance(){return s.insurance||(s.insurance={seq:0,lost:[],settled:false})}
-function insureLoss(t,k,value){if(value>0){let a=insurance();let r={id:++a.seq,t,k,value,recovered:false};a.lost.push(r);return r.id}return null}
-function itemValue(k){return W[k]?.p||(k==='Kit'||k==='Bombe'?0:accessories[k]||0)}
-function markRecovery(o,t){if(!o?.insuranceIds)return [];let ids=o.insuranceIds;for(let id of ids){let r=insurance().lost.find(e=>e.id===id);if(r&&r.t===t)r.recovered=true}return ids.filter(id=>!insurance().lost.find(e=>e.id===id)?.recovered)}
-function settleInsurance(){let a=insurance();if(a.settled)return;a.settled=true;for(let u of s.units)if(u.dog&&alive(u))for(let k of u.inv)insureLoss(u.t,k,itemValue(k));for(let t of teams){let value=a.lost.filter(e=>e.t===t&&!e.recovered).reduce((n,e)=>n+e.value,0);let refund=value/2;earn(t,'insurance',refund);if(refund)log(names[t]+' : indemnité équipement +'+refund+' € (50 % de '+value+' €).')}}
-
-function ledger(){if(!s.ledger)s.ledger={J:{start:s.money.J,shop:0,kills:0,knife:0,dogs:0,brief:0,result:0,insurance:0},B:{start:s.money.B,shop:0,kills:0,knife:0,dogs:0,brief:0,result:0,insurance:0}};return s.ledger}
-function earn(t,k,n){if(k==='result'||(s.round>=2&&['kills','knife','dogs'].includes(k)))n*=1.5;ledger()[t][k]=(ledger()[t][k]||0)+n;s.money[t]+=n}function pay(t,n){ledger()[t].shop+=n;s.money[t]-=n}function showLedger(parent){let p=panel(parent,'Détail économique du round');for(let t of teams){let a=ledger()[t],q=el('div','','ledger');q.append(el('strong',names[t]));for(let [k,l] of [['start','Solde initial'],['shop','Achats'],['kills','Éliminations classiques'],['knife','Éliminations au couteau'],['dogs','Chiens éliminés'],['brief','Mallette'],['result','Résultat du round'],['insurance','Indemnité équipement (50 %)']]){let d=el('div');d.append(el('span',l),el('b',(k==='shop'?'-':k==='start'?'':'+')+(a[k]||0)+' €'));q.append(d)}let d=el('div');d.append(el('strong','Solde'),el('strong',s.money[t]+' €'));q.append(d);p.append(q,el('hr'))}label(p,'Budget de départ 750 €. Victoire +600 € · défaite +750 € pour le round suivant. Round 1 : élimination +50 € · couteau +150 €. Dès le round 2 : +75 € · +225 €. Mallette +500 € (2 actions). Les survivants gardent leur équipement. Indemnité : 50 % du matériel perdu, hors consommables utilisés et armure détruite.')}
-const CASH={x:9,y:7,reward:500,cost:2};let inspectedGround=null;let moving=false;let previewWatch=null;const arrows=['↑','↗','→','↘','↓','↙','←','↖'];let s,selected=null,mode='move',item='',aiBusy=false,epoch=0,paused=false; const $=id=>document.getElementById(id); const log=t=>{s.logs.unshift(t);s.logs=s.logs.slice(0,30)}; const unit=id=>s.units.find(u=>u.id===id); const alive=u=>u&&u.hp>0; const humans=t=>s.units.filter(u=>u.t===t&&!u.dog);const live=t=>s.units.filter(u=>u.t===t&&alive(u)); const at=(x,y,except)=>s.units.find(u=>alive(u)&&u.id!==except&&u.x===x&&u.y===y);const solid=(x,y)=>!inside(x,y)||s.crates.includes(key(x,y)); const blocked=(x,y,a,b)=>s.walls.includes(edge(x,y,a,b)); const effect=(x,y,type)=>s.effects.some(e=>e.type===type&&e.cells.includes(key(x,y))); const current=()=>unit(selected);const mobility=u=>W[u.w].m+(!u.dog&&u.inv.includes(SHOES)?1:0);const free=u=>2-u.inv.length;const carry=u=>u.inv.includes('Bombe');
-function fresh(ai=true){moving=false;epoch++;aiBusy=false;paused=false;s={ai,round:1,score:{J:0,B:0},money:{J:750,B:750},attack:'J',turn:'B',ap:2,stage:'shop',shopTeam:'J',units:[],walls:[...baseWalls],crates:[...baseCrates],effects:[],pending:[],drops:[],brief:true,bomb:null,clock:{attack:600,defuse:600},turnTime:40,logs:[],winner:null,roundWinner:null};for(const t of teams)for(let i=1;i<=5;i++)s.units.push({id:t+i,t,dog:false,x:-1,y:-1,hp:2,armor:0,w:'Pistolet',inv:[],loaded:true,cad:0,watch:null,shield:0,blind:0});prepareRound(true);}
-function prepareRound(first=false){s.insurance={seq:0,lost:[],settled:false};s.walk=null;inspectedGround=null;s.ledger=null;ledger();fx=[];inspected=null;s.attack=s.round%2?'J':'B';s.turn=enemy(s.attack);s.ap=2;s.stage='shop';s.shopTeam='J';s.roundWinner=null;s.walls=[...baseWalls];s.crates=[...baseCrates];s.effects=[];s.pending=[];s.drops=[];s.brief=true;s.bomb=null;s.clock={attack:600,defuse:600};s.turnTime=40;s.units=s.units.filter(u=>!u.dog);for(const u of s.units){delete u.weaponInsuranceIds;delete u.cargoInsuranceIds;if(!alive(u)){u.w='Pistolet';u.armor=0;u.inv=[]}u.inv=u.inv.filter(v=>v!=='Bombe');Object.assign(u,{hp:2,x:-1,y:-1,loaded:true,cad:0,watch:null,blind:0});}const def=humans(enemy(s.attack));let kit=def.find(u=>free(u)>0);if(kit)kit.inv.push('Kit');else if(!def.some(u=>u.inv.includes('Kit'))){def[0].inv.pop();def[0].inv.push('Kit');log('Kit gratuit : un accessoire a été remplacé (prototype).')}let carrier=humans(s.attack).find(u=>free(u)>0);if(!carrier){carrier=humans(s.attack)[0];carrier.inv.pop()}carrier.inv.push('Bombe');selected=humans('J')[0].id;mode='move';log(`Round ${s.round} : ${names[s.attack]} attaquent.`);render();}
-function shopBuy(u,k){if(!u||s.stage!=='shop'||u.t!==s.shopTeam)return;let cost=0;if(W[k]&&k!=='Chien'){if(u.w===k)return;cost=W[k].p;if(s.money[u.t]<cost)return;u.w=k;u.loaded=true;u.cad=0;}else if(k==='Légère'||k==='Lourde'){let target=k==='Légère'?1:2;if(u.armor>=target)return;cost=(target===2?250:100);if(s.money[u.t]<cost)return;u.armor=target;}else if(k in accessories){cost=accessories[k];if(free(u)<=0||s.money[u.t]<cost||k===SHOES&&u.inv.includes(SHOES))return;u.inv.push(k)}else return;pay(u.t,cost);render();}
-function transferShop(u,v,kind,i){if(u===v)return;if(kind==='weapon'){[u.w,v.w]=[v.w,u.w]}else if(kind==='armor'){[u.armor,v.armor]=[v.armor,u.armor]}else if(free(v)>0&&!(u.inv[i]===SHOES&&v.inv.includes(SHOES))){v.inv.push(u.inv.splice(i,1)[0])}render();}
-function deployDefaults(t){const list=humans(t), a=slots(t===s.attack);s.units=s.units.filter(u=>!u.dog||u.t!==t);let dogs=[];for(const u of list)if(u.w==='Nonos')for(let i=1;i<=3;i++)dogs.push({id:u.id+'c'+i,t,dog:true,hp:1,armor:0,w:'Chien',inv:[],loaded:true,cad:0,watch:null,blind:0,shield:0});s.units.push(...dogs);const zs=deployZones[t===s.attack?'attack':'defense'];const groups=zs.map(z=>{let goals=Array.from({length:N*N},(_,i)=>({x:i%N,y:Math.floor(i/N)})).filter(p=>site(p.x,p.y)===z.site);let d=routeDistances(goals);return a.filter(p=>inZone(z,p.x,p.y)).sort((p,q)=>(d.get(key(p.x,p.y))??999)-(d.get(key(q.x,q.y))??999)||p.y-q.y||p.x-q.x)});const preferred=[];for(let i=0;i<8;i++)for(let g of groups)if(g[i])preferred.push(g[i]);[...list,...dogs].forEach((u,i)=>Object.assign(u,preferred[i]));for(const u of list)u.shield=t===s.attack?0:4;}
-function aiShop(t){for(const u of humans(t)){if(u.w!=='Pistolet')continue;let choices=['Pompe','Assaut','Double','AWP'];let k=choices[(Number(u.id[1])-1+s.round)%choices.length];if(s.money[t]>=W[k].p){u.w=k;pay(t,W[k].p);break}}if(s.money[t]>=150){let u=humans(t).find(u=>free(u)>0&&!u.inv.includes(SHOES)&&(carry(u)||u.w==='Bouclier'||u.w==='AWP'||u.w==='Minigun'))||humans(t).find(u=>free(u)>0&&!u.inv.includes(SHOES));if(u){u.inv.push(SHOES);pay(t,150)}}if(s.money[t]>=50){let u=humans(t).find(u=>free(u)>0);if(u){u.inv.push('Fumigène');pay(t,50)}}}
-function nextShop(){let t=s.shopTeam;deployDefaults(t);if(t==='J'&&s.ai){s.shopTeam='B';aiShop('B');deployDefaults('B');s.stage='deploy';s.shopTeam='J';selected=humans('J')[0].id;}else if(t==='J'){s.stage='handoff';s.nextStage='shop';s.shopTeam='B'}else{s.stage='handoff';s.nextStage='deploy';s.shopTeam='J'}render();}
-function nextDeploy(){if(s.shopTeam==='J'&&!s.ai){s.stage='handoff';s.nextStage='deploy';s.shopTeam='B'}else{s.stage='play';selected=null;mode='move';log(`${names[s.turn]} commencent.`)}render();schedule();}
-function ray(a,b,{range=99,through=false,smoke=false,empty=false}={}){if(!inside(b.x,b.y)||!aligned(a,b)||dist(a,b)===0||dist(a,b)>range)return false;let dx=Math.sign(b.x-a.x),dy=Math.sign(b.y-a.y),x=a.x,y=a.y;if(!smoke&&effect(x,y,'smoke'))return false;for(let i=1;i<=dist(a,b);i++){let nx=x+dx,ny=y+dy;if(solid(nx,ny)&&!(empty&&i===dist(a,b)&&s.crates.includes(key(nx,ny))))return false;if(dx&&dy){if(blocked(x,y,nx,y)||blocked(x,y,x,ny)||blocked(nx,y,nx,ny)||blocked(x,ny,nx,ny)||(solid(nx,y)&&solid(x,ny)))return false}else if(blocked(x,y,nx,ny))return false;if(!smoke&&effect(nx,ny,'smoke'))return false;if(!through&&i<dist(a,b)){let w2=at(nx,ny,a.id);if(w2&&w2.t!==a.t)return false}x=nx;y=ny;}return true;}
-function paths(u,limit=mobility(u),noOccupied=false){let q=[{x:u.x,y:u.y,p:[]}],seen=new Map([[key(u.x,u.y),[]]]);for(let i=0;i<q.length;i++){let {x,y,p}=q[i];if(p.length>=limit)continue;for(let [dx,dy] of orth){let a=x+dx,b=y+dy,k=key(a,b);if(solid(a,b)||blocked(x,y,a,b)||seen.has(k)||noOccupied&&at(a,b,u.id))continue;let np=[...p,{x:a,y:b}];seen.set(k,np);q.push({x:a,y:b,p:np})}}seen.delete(key(u.x,u.y));for(let k of [...seen.keys()]){let [x,y]=k.split(',').map(Number);if(at(x,y,u.id))seen.delete(k)}return seen;}
-
-function movementLeft(u){return s.walk?.id===u.id?s.walk.left:mobility(u)}
-function walkPaths(u){return paths(u,movementLeft(u),true)}
-function walkClose(){s.walk=null}
-function canStartWalk(u){return s.stage==='play'&&alive(u)&&u.t===s.turn&&(s.walk?.id===u.id&&s.walk.left>0||s.ap>0)}
-function walkStep(u,p,hook=()=>{}){if(!canStartWalk(u)||man(u,p)!==1||solid(p.x,p.y)||blocked(u.x,u.y,p.x,p.y)||at(p.x,p.y,u.id))return false;
-if(s.walk?.id!==u.id){walkClose();s.ap--;s.walk={id:u.id,left:mobility(u),total:mobility(u)};u.watch=null}
-s.walk.left--;movementStep(u,p);hook(u,p);if(s.stage!=='play'||!alive(u)||s.walk.left===0){walkClose();if(s.stage==='play'&&s.ap===0)endTurn()}return true}
-function finishWalk(){if(!s.walk)return false;walkClose();if(s.stage==='play'&&s.ap===0)endTurn();else render();return true}
-
-function area(p){let out=[];for(let y=p.y-1;y<=p.y+1;y++)for(let x=p.x-1;x<=p.x+1;x++){if(!inside(x,y))continue;if(x===p.x&&y===p.y||ray(p,{x,y},{range:1,through:true,smoke:true,empty:true}))out.push(key(x,y))}return out;}
-function drop(u,k){let o={x:u.x,y:u.y,k};let ids=(u.dog?u.cargoInsuranceIds:u.weaponInsuranceIds)||[];let value=itemValue(k);if(value>0){let existing=ids.find(id=>{let r=insurance().lost.find(e=>e.id===id);return r&&r.t===u.t&&!r.recovered});if(!existing)ids=[...ids,insureLoss(u.t,k,value)];o.insuranceIds=ids.filter(Boolean)}if(u.dog)delete u.cargoInsuranceIds;else if(W[k])delete u.weaponInsuranceIds;s.drops.push(o);if(W[k]&&k!=='Chien')log(u.id+' laisse '+k+' au sol en '+String.fromCharCode(65+u.x)+(u.y+1)+'.');}function kill(u,source,knife=false){if(!alive(u))return;u.hp=0;u.watch=null;if(!u.dog)drop(u,u.w);for(const k of u.inv){if(k==='Bombe'||k==='Kit'||u.dog)drop(u,k);else insureLoss(u.t,k,itemValue(k))}if(!u.dog&&u.armor>0)insureLoss(u.t,'Armure restante',u.armor*100);u.inv=[];if(source&&source.t!==u.t)earn(source.t,u.dog?'dogs':knife?'knife':'kills',u.dog?0:knife?150:50);log(`${u.id} éliminé.`);}
-function damage(u,d,source,{knife=false,ballistic=false,from=null,pierce=false}={}){if(!alive(u))return;if(u.w==='Bouclier'&&(from||source)){let dr=direction(u,from||source);if([u.shield,(u.shield+1)%8,(u.shield+7)%8].includes(dr)){animate(source,u,'blocked','BLOQUÉ');log(`${u.id} bloque ${knife?'le couteau':'le tir'}.`);return}}animate(u,u,'damage','−'+Math.min(d,knife||pierce?u.hp:u.hp+u.armor));let n=d;if(!knife&&!pierce){let a=Math.min(u.armor,n);u.armor-=a;n-=a}if(n>=u.hp){kill(u,source,knife)}else u.hp-=n;log(`${u.id} : ${d} dégât(s).`);}
-function finish(t,why){if(s.stage!=='play')return;settleInsurance();s.score[t]++;earn(t,'result',400);earn(enemy(t),'result',500);s.roundWinner=t;s.stage=s.score[t]>=3?'matchEnd':'roundEnd';if(s.stage==='matchEnd')s.winner=t;log(`${names[t]} gagnent : ${why}.`);selected=null;}
-function check(){if(s.stage!=='play')return;let def=enemy(s.attack),a=humans(s.attack).some(alive),d=humans(def).some(alive);if(!d){finish(s.attack,'défense éliminée');return}if(!a&&!s.bomb){finish(def,'attaque éliminée');return}if(s.bomb&&!live(def).some(u=>u.inv.includes('Kit'))&&!s.drops.some(o=>o.k==='Kit'))finish(s.attack,'aucun kit disponible');}
-function canAttack(u,p,kind='shoot'){if(u?.w==='Roquettes'&&kind!=='knife'){const foe=at(p.x,p.y,u.id);if(!foe||!alive(foe)||foe.t===u.t)return false;}if(!alive(u)||!inside(p.x,p.y)||!aligned(u,p)||dist(u,p)===0)return false;let v=at(p.x,p.y,u.id),melee=kind==='knife'||u.dog||u.w==='Nonos'||u.w==='Bouclier';if(melee){if(kind==='knife'&&(u.w==='Bouclier'||u.dog))return false;if(u.blind&&kind!=='knife'&&!u.dog)return false;return !!v&&dist(u,p)===1&&ray(u,p,{range:1,smoke:true});}if(u.blind||!u.loaded)return false;if(u.w==='AWP'&&live(enemy(u.t)).some(e=>dist(u,e)<=1))return false;if(u.w==='Flammes')return dist(u,p)<=3&&ray(u,p,{range:3,through:true,smoke:true});return (u.w==='Roquettes'||!!v)&&ray(u,p,{range:W[u.w].r,empty:u.w==='Roquettes'});}
-function explosion(p,source,d=2){const cells=area(p);animate(p,p,'fire','BOUM');for(const v of s.units)if(alive(v)&&cells.includes(key(v.x,v.y)))damage(v,d,source,{from:(v.x===p.x&&v.y===p.y)?null:p});const destroyed=new Set(cells);for(let v of vehicles)if(v.cells.some(k=>destroyed.has(k)))for(let k of v.cells)destroyed.add(k);s.crates=s.crates.filter(k=>!destroyed.has(k));log('Explosion : zone résolue.');}
-function fireLine(u,p){let dx=Math.sign(p.x-u.x),dy=Math.sign(p.y-u.y),cells=[];for(let i=1;i<=3;i++){let q={x:u.x+dx*i,y:u.y+dy*i};if(!ray(u,q,{range:3,through:true,smoke:true}))break;cells.push(key(q.x,q.y));let v=at(q.x,q.y);if(v)damage(v,1,u,{pierce:true})}s.effects.push({type:'fire',cells,owner:u.t,left:2,source:u.id,flame:true,fd:direction(u,p)});}
-function attack(u,p,kind='shoot',reaction=false){if(!canAttack(u,p,kind))return false;let v=reaction&&p.id?unit(p.id):at(p.x,p.y,u.id);u.watch=null;animate(u,p,kind==='knife'?'knife':u.w==='Flammes'?'flameJet':'shot');if(kind==='knife'){damage(v,1,u,{knife:true})}else if(u.w==='Roquettes'){u.loaded=false;explosion(p,u)}else if(u.w==='Flammes'){fireLine(u,p)}else if(u.w==='Double'&&!reaction){let targets=v&&v.t===u.t?[v]:live(enemy(u.t)).filter(e=>canAttack(u,e));for(let e of targets){animate(u,e);damage(e,1,u,{ballistic:true});}}else{let d=kind==='burst'?3:u.w==='Minigun'?Math.min(u.cad+1,3):(u.w==='Double'&&reaction?2:W[u.w].d);if(u.w==='Minigun')u.cad=Math.min(u.cad+1,3);if(W[u.w].reload)u.loaded=false;damage(v,d,u,{ballistic:!['Chien','Nonos','Bouclier'].includes(u.w)})}check();return true;}
-function watchTarget(u){return live(enemy(u.t)).filter(v=>direction(u,v)===u.watch&&canAttack(u,v)).sort((a,b)=>dist(u,a)-dist(u,b)||a.id.localeCompare(b.id))[0];}
-function reactions(){let guard=0;while(s.stage==='play'&&guard++<50){const candidates=s.units.filter(u=>alive(u)&&u.watch!==null&&watchTarget(u));if(!candidates.length)break;let u=candidates[0],v=watchTarget(u);attack(u,v,'shoot',true);}}
-function movementStep(u,q){let occupied=at(q.x,q.y,u.id),prev={x:u.x,y:u.y};u.x=q.x;u.y=q.y;let e=s.effects.find(e=>e.type==='fire'&&e.cells.includes(key(q.x,q.y)));if(e)damage(u,1,unit(e.source)||{t:e.owner},{pierce:!!e.flame,from:{x:u.x,y:u.y}});reactions();if(!alive(u)&&occupied){u.x=prev.x;u.y=prev.y}check();}
-const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-async function moveAnimated(u,path){if(moving||!path.length||s.stage!=='play')return;moving=true;let serial=epoch;u.watch=null;try{for(let q of path){if(serial!==epoch||!alive(u)||s.stage!=='play')break;render();let board=document.querySelector('.board'),from=board?.querySelector('[data-pos="'+key(u.x,u.y)+'"]'),to=board?.querySelector('[data-pos="'+key(q.x,q.y)+'"]'),pawn=from?.querySelector('.pawn');if(board&&from&&to&&pawn){let a=pawn.getBoundingClientRect(),b=board.getBoundingClientRect(),f=from.getBoundingClientRect(),z=to.getBoundingClientRect(),ghost=pawn.cloneNode(true);ghost.classList.add('movingPawn');Object.assign(ghost.style,{left:(a.left-b.left-board.clientLeft)+'px',top:(a.top-b.top-board.clientTop)+'px',width:a.width+'px',height:a.height+'px'});pawn.style.visibility='hidden';board.append(ghost);ghost.getBoundingClientRect();ghost.style.transform='translate('+(z.left-f.left)+'px,'+(z.top-f.top)+'px)';await wait(170)}else await wait(170);if(serial!==epoch)return;let before=u.hp+u.armor,oldFx=fx.length;movementStep(u,q);render();if(before!==u.hp+u.armor||fx.length!==oldFx){await wait(420);if(serial!==epoch)return}}if(serial===epoch)log(u.id+' se déplace.')}finally{if(serial===epoch){moving=false;spend()}}}
-function move(u,p){u.watch=null;for(let q of p){if(!alive(u)||s.stage!=='play')break;movementStep(u,q)}log(u.id+' se déplace.');}
-function molotovArea(p){return [[0,0],[1,0],[0,1],[1,1]].map(([a,b])=>({x:p.x+a,y:p.y+b})).filter(q=>inside(q.x,q.y)&&(q.x===p.x&&q.y===p.y||ray(p,q,{range:1,through:true,smoke:true,empty:true}))).map(q=>key(q.x,q.y))}function throwGrenade(u,p,k){if(!u.inv.includes(k)||!['Explosive','Fumigène','Flashbang','Molotov'].includes(k)||man(u,p)>4||man(u,p)===0||solid(p.x,p.y))return false;u.inv.splice(u.inv.indexOf(k),1);u.watch=null;if(k==='Fumigène'||k==='Molotov'){s.effects.push({type:k==='Fumigène'?'smoke':'fire',cells:k==='Molotov'?molotovArea(p):area(p),owner:u.t,left:2,source:u.id})}else s.pending.push({type:k,x:p.x,y:p.y,owner:u.t,source:u.id});log(`${u.id} lance ${k}.`);reactions();return true;}
-function endTurn(){if(moving||s.stage!=='play')return;walkClose();let t=s.turn;for(let u of live(t)){let e=s.effects.find(e=>e.type==='fire'&&e.cells.includes(key(u.x,u.y)));if(e)damage(u,1,unit(e.source)||{t:e.owner},{pierce:!!e.flame,from:{x:u.x,y:u.y}});if(u.blind>0)u.blind--;}let detonating=s.pending.filter(e=>e.owner!==t);s.pending=s.pending.filter(e=>e.owner===t);for(let e of detonating){let source=unit(e.source)||{t:e.owner};if(e.type==='Explosive')explosion(e,source);else for(let u of s.units)if(alive(u)&&dist(u,e)<=4&&man(u,e)<=4&&(dist(u,e)===0||ray(u,e,{range:4}))){u.blind=2;log(`${u.id} aveuglé pour 2 de ses tours.`)}}for(let e of s.effects)if(e.owner!==t)e.left--;s.effects=s.effects.filter(e=>e.left>0);check();if(s.stage!=='play'){render();return}s.turn=enemy(t);s.ap=2;s.turnTime=40;selected=null;mode='move';render();schedule();}
-function collectCash(u){if(s.ap<CASH.cost||!s.brief||u.x!==CASH.x||u.y!==CASH.y)return false;s.brief=false;earn(u.t,'brief',CASH.reward);u.watch=null;log(u.id+' récupère la mallette +'+CASH.reward+' €');spend(CASH.cost);return true;}
-function spend(n=1){if(s.stage==='play'){walkClose();s.ap-=n;if(s.ap<=0)endTurn();else {render();schedule()}}else render();}
-function pickup(u,k){let idx=s.drops.findIndex(o=>o.x===u.x&&o.y===u.y&&o.k===k);if(idx<0)return false;if(u.dog){if(u.inv.length)return false;u.inv.push(k)}else if(W[k]){drop(u,u.w);u.w=k;u.loaded=true;u.cad=0}else{if(free(u)<=0||k===SHOES&&u.inv.includes(SHOES))return false;u.inv.push(k)}let ids=markRecovery(s.drops[idx],u.t);if(u.dog)u.cargoInsuranceIds=ids;else if(W[k])u.weaponInsuranceIds=ids;s.drops.splice(idx,1);u.watch=null;log(u.id+' récupère '+k+'.');spend();return true;}
-function hand(u,v,k){if(!u||!v||u.t!==v.t||dist(u,v)!==1||!u.inv.includes(k))return false;if(v.dog){if(v.inv.length)return false;v.inv.push(k)}else if(W[k]){drop(v,v.w);v.w=k;v.loaded=true;v.cad=0}else{if(free(v)<=0||k===SHOES&&v.inv.includes(SHOES))return false;v.inv.push(k)}if(u.dog&&W[k]){if(v.dog)v.cargoInsuranceIds=u.cargoInsuranceIds||[];else v.weaponInsuranceIds=u.cargoInsuranceIds||[];delete u.cargoInsuranceIds}u.inv.splice(u.inv.indexOf(k),1);u.watch=null;spend();return true;}
-function plant(u){if(u.dog||!carry(u)||!site(u.x,u.y)||s.bomb||s.ap<2)return;u.inv.splice(u.inv.indexOf('Bombe'),1);u.watch=null;s.bomb={x:u.x,y:u.y};log('Bombe posée.');spend(2)}function defuse(u){if(!s.bomb||u.dog||u.t===s.attack||!u.inv.includes('Kit')||s.ap<2||dist(u,s.bomb)!==0||effect(s.bomb.x,s.bomb.y,'fire'))return;finish(u.t,'bombe désamorcée');render();}
-function actionCell(x,y){if(moving)return;let u=current(),v=at(x,y),p={x,y};if(s.stage==='deploy'){if(v&&v.t===s.shopTeam){selected=v.id;render();return}if(u&&u.t===s.shopTeam&&!v&&spawn(u.t===s.attack,x,y)){u.x=x;u.y=y;render()}return}if(s.stage!=='play'||paused||s.ai&&s.turn==='B')return;inspectedGround=p;if(s.ap===0&&mode!=='move')return;if(u&&mode==='hand'&&v&&hand(u,v,item))return;if(u&&mode==='grenade'&&throwGrenade(u,p,item)){spend();return}if(u&&mode==='watch'&&canWatch(u)&&dist(u,p)>0&&aligned(u,p)){previewWatch=direction(u,p);render();return}if(u&&['shoot','burst','knife'].includes(mode)&&s.ap>=(mode==='burst'?2:1)&&attack(u,p,mode)){spend(mode==='burst'?2:1);return}if(v&&v.t!==s.turn){inspected=v.id;render();return}if(v&&v.t===s.turn){selected=v.id;inspected=null;mode='move';render();return}if(u&&mode==='move'&&man(u,p)===1&&walkPaths(u).has(key(x,y))){localWalk(u,p);return}render()}
-function watchCells(u,d){let out=[];if(!alive(u)||!canWatch(u)||d===null||d===undefined)return out;let [dx,dy]=dirs[d];for(let n=1;n<=W[u.w].r;n++){let q={x:u.x+dx*n,y:u.y+dy*n};if(!ray(u,q,{range:W[u.w].r,through:u.w==='Flammes',smoke:u.w==='Flammes'}))break;out.push(key(q.x,q.y));if(u.w!=='Flammes'){let w2=at(q.x,q.y,u.id);if(w2&&w2.t!==u.t)break}}if(u.w==='AWP'&&live(enemy(u.t)).some(e=>dist(u,e)<=1))return [];return out}
-function activateWatch(u,d){if(!canWatch(u)||s.ap<1)return;u.watch=d;previewWatch=null;mode='move';log(u.id+' surveille '+dn[d]+'.');let v=watchTarget(u);if(v)attack(u,v,'shoot',true);spend()}
-function canWatch(u){return !u.dog&&!['Bouclier','Nonos'].includes(u.w)&&u.loaded&&!u.blind;}
-function schedule(){if(!s.ai||s.stage!=='play'||s.turn!=='B'||paused||aiBusy||moving)return;aiBusy=true;let e=epoch;setTimeout(()=>{if(e!==epoch)return;aiBusy=false;if(!paused&&s.stage==='play'&&s.turn==='B')aiStep()},850)}
-function shieldBlocks(u,v){return v.w==='Bouclier'&&[v.shield,(v.shield+1)%8,(v.shield+7)%8].includes(direction(v,u))}
-function impact(u,v,d,knife=false,ballistic=false){if(shieldBlocks(u,v))return 0;let effective=knife?v.hp:v.hp+v.armor;return Math.min(d,effective)*2+(d>=effective?(v.dog?2:6):0)+(v.inv.includes('Bombe')||v.inv.includes('Kit')?Math.min(d,effective):0)}
-function attackValue(u,p,k='shoot'){if(!canAttack(u,p,k))return 0;let v=at(p.x,p.y,u.id),targets=[],d=k==='burst'?3:u.w==='Minigun'?Math.min(u.cad+1,3):W[u.w].d,knife=k==='knife',ballistic=!knife&&!['Chien','Nonos','Bouclier','Flammes','Roquettes'].includes(u.w);if(knife){targets=v?[v]:[];d=1}else if(u.w==='Roquettes'){let cells=area(p);targets=s.units.filter(e=>alive(e)&&cells.includes(key(e.x,e.y)))}else if(u.w==='Double'){targets=live(enemy(u.t)).filter(e=>canAttack(u,e))}else if(u.w==='Flammes'){targets=s.units.filter(e=>alive(e)&&e!==u&&direction(u,e)===direction(u,p)&&ray(u,e,{range:3,through:true,smoke:true}))}else if(v)targets=[v];return targets.reduce((n,e)=>n+(e.t===u.t?-1.65:1)*impact(u,e,d,knife,ballistic),0)}
-function tactical(u){let best={value:0};for(let v of live(enemy(u.t)))for(let k of ['shoot','knife','burst']){if(k==='burst'&&(u.w!=='Assaut'||s.ap<2))continue;let value=attackValue(u,v,k)/(k==='burst'?1.5:1);if(value>best.value)best={value,u,p:v,k}}if(u.w==='Roquettes'&&u.loaded){for(let [dx,dy] of dirs)for(let n=1;n<=3;n++){let p={x:u.x+dx*n,y:u.y+dy*n},value=attackValue(u,p);if(value>best.value)best={value,u,p,k:'shoot'}}}return best}
-function routeDistances(goals){let m=new Map(),q=[];for(let p of goals){if(solid(p.x,p.y))continue;let k=key(p.x,p.y);if(!m.has(k)){m.set(k,0);q.push(p)}}for(let i=0;i<q.length;i++){let p=q[i],d=m.get(key(p.x,p.y));for(let [dx,dy] of orth){let x=p.x+dx,y=p.y+dy,k=key(x,y);if(solid(x,y)||blocked(p.x,p.y,x,y)||m.has(k))continue;m.set(k,d+1);q.push({x,y})}}return m}
+function showLedger(parent){let p=panel(parent,'Détail économique du round');for(let t of teams){let a=ledger()[t],q=el('div','','ledger');q.append(el('strong',names[t]));for(let [k,l] of [['start','Solde initial'],['shop','Achats'],['kills','Éliminations classiques'],['knife','Éliminations au couteau'],['dogs','Chiens éliminés'],['brief','Mallette'],['result','Résultat du round'],['insurance','Indemnité équipement (50 %)']]){let d=el('div');d.append(el('span',l),el('b',(k==='shop'?'-':k==='start'?'':'+')+(a[k]||0)+' €'));q.append(d)}let d=el('div');d.append(el('strong','Solde'),el('strong',s.money[t]+' €'));q.append(d);p.append(q,el('hr'))}label(p,'Budget de départ 750 €. Victoire +600 € · défaite +750 € pour le round suivant. Round 1 : élimination +50 € · couteau +150 €. Dès le round 2 : +75 € · +225 €. Mallette +500 € (2 actions). Les survivants gardent leur équipement. Indemnité : 50 % du matériel perdu, hors consommables utilisés et armure détruite.')}
+function noteCause(c){CAUSE=c}function onKill(u){if(!u.dog&&stats?.kills)stats.kills[CAUSE]=(stats.kills[CAUSE]||0)+1}function onToss(){}
 function aiStep(){let own=live('B'),foes=live('J');if(s.bomb&&s.attack!=='B'&&s.ap===2){let u=own.find(u=>!u.dog&&u.inv.includes('Kit')&&dist(u,s.bomb)===0&&!effect(s.bomb.x,s.bomb.y,'fire'));if(u){defuse(u);return}}if(!s.bomb&&s.attack==='B'&&s.ap===2){let u=own.find(u=>!u.dog&&carry(u)&&site(u.x,u.y));if(u){plant(u);return}}let b=s.ap>=CASH.cost&&own.find(u=>u.x===CASH.x&&u.y===CASH.y&&s.brief);if(b){collectCash(b);return}
 let best={value:0};for(let u of own){let t=tactical(u);if(t.value>best.value)best={...t,do:'attack'};if(!u.dog){for(let k of new Set(u.inv)){if(!['Explosive','Molotov','Flashbang'].includes(k))continue;for(let x=Math.max(0,u.x-4);x<=Math.min(16,u.x+4);x++)for(let y=Math.max(0,u.y-4);y<=Math.min(16,u.y+4);y++){let p={x,y};if(man(u,p)>4||man(u,p)===0||solid(x,y))continue;let cells=area(p),v=0;for(let e of s.units.filter(alive)){let affected=k==='Flashbang'?man(e,p)<=4&&(dist(e,p)===0||ray(e,p,{range:4})):cells.includes(key(e.x,e.y));if(!affected)continue;let n=k==='Explosive'?impact(u,e,2)*.65:k==='Molotov'?impact(u,e,1)*.7:(!e.dog&&!e.blind?2:0);v+=(e.t==='B'?-1.6:1)*n}if(v>best.value)best={value:v,u,p,k,do:'grenade'}}}}
 if(!u.loaded&&!u.blind){let val=foes.some(e=>dist(u,e)<=W[u.w].r&&ray(u,e,{range:W[u.w].r})&&!shieldBlocks(u,e))?4:1.2;if(val>best.value)best={value:val,u,do:'reload'}}
@@ -765,3 +701,383 @@ function om410Shop(t,p){let own=humans(t),att=t===s.attack,buy=(u,k)=>{if(!u)ret
 const OM410_PROFILE={"shop":true,"hybrid":true,"att":1,"def":4,"div":0.05,"reserve":50,"material":15,"id":"F","armKit":true};
 
 self.onmessage=e=>{let m=e.data;try{if(m.rules){for(let k of Object.keys(W))if(m.rules.W[k])Object.assign(W[k],m.rules.W[k]);Object.assign(accessories,m.rules.accessories)}let z=om410Choose(m.state,OM410_PROFILE,m.history||[]);self.postMessage({id:m.id,result:z})}catch(err){self.postMessage({id:m.id,error:String(err.message||err)})}};
+
+
+// Adaptateur V2. Le réseau choisit exclusivement un indice parmi les actions publiques.
+const assert=require('node:assert/strict'), io=require('node:readline');
+const kinds=['Explosive','Fumigène','Flashbang','Molotov'], goods=[...Object.keys(W),...Object.keys(accessories),'Bombe','Légère','Lourde'];
+const price={...Object.fromEntries(Object.entries(W).map(([k,v])=>[k,v.p])),...accessories,Bombe:0,...ARMURES};
+const ops=['buy','transfer','shopReset','finishShop','deploy','deployShield','deployDone','move','step','walkDone','attack','grenade','hand','pickup','reload','watch','rotate','plant','defuse','cash','end'];
+const cardinal=[0,2,4,6], teamNow=()=>s.stage==='play'?s.turn:s.shopTeam;
+let origin, known, options, frames, omega, history, plan, nsteps;
+const itemOK=(v,k)=>v.dog?!v.inv.length:!!W[k]||free(v)>0&&!(k===SHOES&&v.inv.includes(k));
+let shopSeen,shopCount,rounds,stats;
+const shopKey=t=>JSON.stringify([s.money[t],humans(t).map(v=>[v.w,v.armor,[...v.inv].sort()])]);
+function shopAllowed(a,t){
+ if(a.op==='finishShop')return true;
+ if(shopCount[t]>=48)return false;
+ if(a.op==='shopReset')return shopKey(t)!==shopSeen[t][0];
+ if(a.op==='buy'&&price[a.k]>0)return true;
+ const u=unit(a.id),v=unit(a.to),prev=[u.w,u.armor,u.inv.slice()],other=v&&[v.w,v.armor,v.inv.slice()];
+ if(a.op==='buy')u.w=a.k;else transferShop(u,v,a.kind,u.inv.indexOf(a.k));
+ const key=shopKey(t);
+ [u.w,u.armor,u.inv]=prev;if(v)[v.w,v.armor,v.inv]=other;
+ return !shopSeen[t].includes(key)
+}
+function openShop(){
+ // etat public du debut de round, AVANT tout achat (survivants, argent)
+ known=aiCopy({units:s.units.filter(u=>!u.dog),money:s.money});
+ if(forced&&s.stage==='shop'){
+  const t=forced.team,turn=s.shopTeam;s.shopTeam=t;let n=1+rnd(3);
+  for(const u of humans(t)){if(n>0&&u.w==='Pistolet'&&s.money[t]>=W[forced.weapon].p){shopBuy(u,forced.weapon);n--}}
+  s.shopTeam=turn
+ }
+ shopSeen={J:[shopKey('J')],B:[shopKey('B')]};shopCount={J:0,B:0};
+
+ origin=aiCopy({units:s.units,money:s.money,ledger:s.ledger});history=[];plan=[];
+}
+
+// ---- V2.3 : exercices et recompenses ----
+let drill=null,forced=null,rw=[0,0];
+const sign=t=>t==='J'?1:-1;
+const rnd=n=>Math.floor(Math.random()*n), pick=a=>a[rnd(a.length)];
+const aliveHumans=t=>humans(t).filter(alive).length;
+// Potentiel, vu par Jerry : porteur vers un site, puis kit vers la bombe (max 0,1).
+function potential(){
+ if(s.stage!=='play')return 0;
+ const att=s.attack,near=(list,goals)=>{if(!list.length)return 0;const m=expRoute(goals);return .1*(1-Math.min(20,...list.map(u=>m.get(key(u.x,u.y))??20))/20)};
+ return s.bomb?sign(enemy(att))*near(live(enemy(att)).filter(u=>!u.dog&&u.inv.includes('Kit')),[s.bomb]):sign(att)*near(live(att).filter(u=>!u.dog&&carry(u)),AI_SITES)
+}
+function setupDrill(type,level,q={}){
+ s.round=q.round||1+rnd(2);prepareRound(true);
+ const att=s.attack,def=enemy(att);
+ s.units=s.units.filter(u=>!u.dog);s.drops=[];s.brief=false;s.money={J:500,B:500};
+ const weapons=Object.keys(W).filter(k=>k!=='Chien');
+ for(const u of s.units){
+  Object.assign(u,{hp:0,x:-1,y:-1,w:Math.random()<.35?'Pistolet':pick(weapons),armor:pick([0,0,1,2]),inv:[],shield:pick([0,2,4,6]),loaded:true})
+ }
+ const free_=AI_ALL.filter(p=>!solid(p.x,p.y));
+ const siteName=pick(['A','B']),sitePts=AI_SITES.filter(p=>site(p.x,p.y)===siteName&&!solid(p.x,p.y));
+ const goals=type==='retake'?[pick(sitePts)]:sitePts;
+ const map=routeDistances(goals);
+ const place=(u,lo,hi)=>{
+  let c=free_.filter(p=>!at(p.x,p.y)&&map.has(key(p.x,p.y))&&map.get(key(p.x,p.y))>=lo&&map.get(key(p.x,p.y))<=hi);
+  if(!c.length)c=free_.filter(p=>!at(p.x,p.y)&&map.has(key(p.x,p.y)));
+  Object.assign(u,pick(c),{hp:2})
+ };
+ const near=Math.round(level*14),far=near+3,A=humans(att),D=humans(def);
+ let na,nd;
+ if(type==='arme'){na=3+rnd(2);nd=na}
+ else if(type==='combat'){na=2+rnd(2+Math.round(level*2));nd=na}
+ else if(type==='plant'){na=2+rnd(2);nd=1+rnd(1+Math.round(level*3))}
+ else{nd=2+rnd(2);na=1+rnd(1+Math.round(level*3))}
+ const give=(u,k)=>{if(u.inv.length>=2)u.inv.shift();u.inv.push(k)};
+ for(const u of A.concat(D))for(let i=0;i<2;i++)if(Math.random()<.25){const k=pick([...kinds,SHOES]);if(u.inv.length<2&&!u.inv.includes(k))u.inv.push(k)}
+ give(A[0],'Bombe');give(D[0],'Kit');
+ if(type==='retake'){
+  s.bomb={...goals[0]};A[0].inv=A[0].inv.filter(k=>k!=='Bombe');
+  for(let i=0;i<na;i++)place(A[i],2,8);
+  place(D[0],0,near);for(let i=1;i<nd;i++)place(D[i],1,far)
+ }else if(type==='plant'){
+  place(A[0],0,near);for(let i=1;i<na;i++)place(A[i],0,far);
+  for(let i=0;i<nd;i++)place(D[i],Math.round(8-level*6),18)
+ }else{
+  const reach=type==='arme'?pick([8,11,14]):10;
+  for(let i=0;i<na;i++)place(A[i],2,reach);
+  for(let i=0;i<nd;i++)place(D[i],2,reach)
+ }
+ if(type==='arme'){
+  // un camp a l'arme testee, l'autre des Molotovs et de l'armure pour un prix proche
+  const armed=q.armed||pick(['J','B']),value=W[q.weapon].p;
+  for(const u of s.units.filter(alive)){
+   u.inv=u.inv.filter(k=>k==='Bombe'||k==='Kit');
+   if(u.t===armed){u.w=q.weapon;u.armor=0;continue}
+   const m=Math.max(0,Math.min(Math.floor(value/100),2-u.inv.length));
+   for(let i=0;i<m;i++)u.inv.push('Molotov');
+   u.w='Pistolet';u.armor=value-100*m>=250?2:value-100*m>=100?1:0
+  }
+ }
+ for(const u of s.units.filter(u=>alive(u)&&u.w==='Nonos'))for(let i=1;i<=3;i++){
+  const d={id:u.id+'c'+i,t:u.t,dog:true,x:-1,y:-1,hp:0,armor:0,w:'Chien',inv:[],loaded:true,cad:0,watch:null,blind:0,shield:0};
+  s.units.push(d);place(d,0,18);d.hp=1
+ }
+ for(const u of s.units)if(!alive(u))u.inv=[];
+ s.stage='play';s.ap=2;s.turn=type==='retake'?def:type==='plant'?att:pick([att,def])
+}
+const AI_ALL=Array.from({length:289},(_,i)=>({x:i%17,y:Math.floor(i/17)}));
+function init(q){
+ rounds=[];stats={shop:0,deploy:0,play:0,plants:0,limits:0,buys:{},kills:{}};fresh(false);s.money={J:q.budget,B:q.budget};s.units.forEach(u=>u.inv=[]);prepareRound(true);
+ drill=q.drill||null;forced=drill?null:q.forced||null;rw=[0,0];if(drill)setupDrill(drill,q.level,q);
+ openShop();frames=q.record?[{state:aiCopy(s)}]:null;omega=q.omega;nsteps=0
+}
+function watchedCells(t){const out=new Set();for(const e of live(enemy(t)))if(e.watch!=null)for(const k of watchCells(e,e.watch))out.add(k);return out}
+function detours(u){
+ const watched=watchedCells(u.t),bad=p=>effect(p.x,p.y,'fire')||watched.has(key(p.x,p.y));
+ const risky=[...walkPaths(u)].filter(([,path])=>path.some(bad));
+ if(!risky.length)return [];
+ const limit=movementLeft(u),safe=new Map([[key(u.x,u.y),[]]]),queue=[{x:u.x,y:u.y,path:[]}];
+ for(let i=0;i<queue.length;i++){
+  const {x,y,path}=queue[i];if(path.length>=limit)continue;
+  for(const [dx,dy] of orth){
+   const q={x:x+dx,y:y+dy},k=key(q.x,q.y);
+   if(solid(q.x,q.y)||blocked(x,y,q.x,q.y)||safe.has(k)||at(q.x,q.y,u.id)||bad(q))continue;
+   safe.set(k,[...path,q]);queue.push({...q,path:[...path,q]})
+  }
+ }
+ return risky.filter(([k])=>safe.has(k)).map(([k])=>safe.get(k))
+}
+function choices(){
+ const t=teamNow(),out=[],add=(op,u,extra={})=>out.push({op,...(u?{id:u.id}:{}),...extra});
+ if(s.stage==='shop'){
+  for(const u of humans(t)){
+   for(const k of goods){
+    if(['Chien','Bombe'].includes(k)||price[k]>s.money[t]||forced?.team===t&&W[k]&&u.w!=='Pistolet')continue;
+    if(W[k]?k!==u.w:k==='Légère'?u.armor<1:k==='Lourde'?u.armor<2:itemOK(u,k))add('buy',u,{k});
+   }
+  }
+  add('finishShop');return out.filter(a=>shopAllowed(a,t))
+ }
+ if(s.stage==='deploy'){
+  // The unconfirmed pieces are placeholders. Swapping them preserves every final permutation.
+  const u=live(t).find(v=>!v.placed);
+  if(u){
+   for(const p of slots(t===s.attack))if(!at(p.x,p.y)?.placed)add('deploy',u,{p});
+   return out
+  }
+  const b=live(t).find(v=>v.w==='Bouclier'&&!v.faced);
+  if(b){for(const d of cardinal)add('deployShield',b,{d});return out}
+  add('deployDone');return out
+ }
+ assert.equal(s.stage,'play');
+ for(const u of live(t)){
+  if(canStartWalk(u)){
+   for(const path of walkPaths(u).values())add('move',u,{path});
+   for(const path of detours(u))add('move',u,{path})
+  }
+  if(!s.ap)continue;
+  if(s.ap>=2&&!u.dog){
+   if(t===s.attack&&!s.bomb&&carry(u)&&site(u.x,u.y))add('plant',u);
+   if(t!==s.attack&&s.bomb&&u.inv.includes('Kit')&&!dist(u,s.bomb)&&!effect(u.x,u.y,'fire'))add('defuse',u)
+  }
+  if(s.brief&&s.ap>=CASH.cost&&!dist(u,CASH))add('cash',u);
+  for(const k of new Set(s.drops.filter(o=>!dist(o,u)).map(o=>o.k)))if(itemOK(u,k))add('pickup',u,{k});
+  for(const k of new Set(u.inv)){
+   for(const v of live(t))if(dist(v,u)===1&&itemOK(v,k))add('hand',u,{to:v.id,k});
+   if(!u.dog&&kinds.includes(k))for(let dx=-4;dx<=4;dx++)for(let dy=-4;dy<=4;dy++){
+    let p={x:u.x+dx,y:u.y+dy};if(man(u,p)>0&&man(u,p)<=4&&!solid(p.x,p.y))add('grenade',u,{p,k})
+   }
+  }
+  if(!u.loaded&&W[u.w].reload)add('reload',u);
+  if(u.w==='Bouclier')for(const d of cardinal)if(d!==u.shield)add('rotate',u,{d});
+  for(const [d,[dx,dy]] of dirs.entries()){
+   // inutile de proposer une surveillance collee a un mur, une caisse ou au bord
+   if(canWatch(u)&&ray(u,{x:u.x+dx,y:u.y+dy},{range:1,through:true,smoke:true}))add('watch',u,{d});
+   for(let i=1;i<=Math.max(W[u.w].r,1);i++){
+    let p={x:u.x+i*dx,y:u.y+i*dy};if(!inside(p.x,p.y))break;
+    if(i===1&&canAttack(u,p,'knife'))add('attack',u,{p,k:'knife'});
+    if(canAttack(u,p,'shoot')){
+     add('attack',u,{p,k:'shoot'});
+     if(u.w==='Assaut'&&s.ap>=2)add('attack',u,{p,k:'burst'})
+    }
+   }
+  }
+ }
+ add('end');return out
+}
+function playAction(a){
+ const t=teamNow(),u=unit(a.id),phase=s.stage;
+ let ok=true,charge=phase==='play';
+ const before={J:aliveHumans('J'),B:aliveHumans('B')},planted=!!s.bomb,pot=potential(),att=s.attack;
+ if(phase==='play'&&s.walk&&!(a.op==='step'||a.op==='move'||a.op==='walkDone'||a.op==='end'))walkClose();
+ switch(a.op){
+  case 'buy':{stats.buys[a.k]=(stats.buys[a.k]||0)+1;let old=JSON.stringify(u);shopBuy(u,a.k);ok=old!==JSON.stringify(u);break}
+  case 'transfer':transferShop(u,unit(a.to),a.kind,u.inv.indexOf(a.k));break;
+  case 'shopReset':for(const v of humans(t))Object.assign(v,aiCopy(origin.units.find(z=>z.id===v.id)));
+   s.money[t]=origin.money[t];s.ledger[t]=aiCopy(origin.ledger[t]);break;
+  case 'finishShop':if(t==='J')s.shopTeam='B';else{deployDefaults('J');deployDefaults('B');s.stage='deploy';s.shopTeam='J'}break;
+  case 'deploy':{
+   const v=at(a.p.x,a.p.y);assert(!u.placed&&!v?.placed);
+   if(v)Object.assign(v,{x:u.x,y:u.y});Object.assign(u,a.p,{placed:true});break}
+  case 'deployShield':u.shield=a.d;u.faced=true;break;
+  case 'deployDone':for(const v of live(t)){delete v.placed;delete v.faced}if(t==='J')s.shopTeam='B';else{s.stage='play';s.ap=2;s.turn=enemy(s.attack)}break;
+  case 'hand':ok=hand(u,unit(a.to),a.k);break;
+  case 'walkDone':ok=finishWalk();charge=false;break;
+  case 'step':case 'move':charge=s.walk?.id!==a.id;
+   for(const p of a.path){if(s.turn!==t||!alive(u)||s.stage!=='play')break;if(!walkStep(u,p)){ok=false;break}}
+   if(a.op==='move'&&s.walk)finishWalk();break;
+  default:ok=aiApply(a)
+ }
+ if(!ok)throw Error('Action refusée '+JSON.stringify(a));
+ if(charge)s=aiLabTick(s,t,8);
+ stats[phase]++;if(a.op==='plant')stats.plants++;
+ if(phase==='play'){
+  rw[1]+=.1*((before.B-aliveHumans('B'))-(before.J-aliveHumans('J')));
+  if(a.op==='plant')rw[1]+=.2*sign(att);
+  if(s.stage==='play'&&planted===!!s.bomb)rw[1]+=potential()-pot;
+  if(s.stage==='roundEnd'||s.stage==='matchEnd'){rw[0]+=sign(s.roundWinner);if(s.stage==='matchEnd'&&!drill)rw[0]+=2*sign(s.winner)}
+ }
+ if(phase==='shop'&&a.op!=='finishShop'){
+  shopCount[t]++;if(shopCount[t]===48)stats.limits++;
+  shopSeen[t].push(shopKey(t))
+ }
+ if(s.stage==='roundEnd'||s.stage==='matchEnd'){
+  rounds.push({attack:s.attack,winner:s.roundWinner,timer:s.clock.attack===0||s.clock.defuse===0,reason:s.logs[0]})
+ }
+ nsteps++;
+ if(frames)frames.push({team:t,action:a,state:aiCopy(s)});
+ if(s.stage==='roundEnd'&&!drill){s.round++;prepareRound();openShop();if(frames)frames.push({state:aiCopy(s)})}
+ if(nsteps>6000)throw Error('Boucle de plus de 6000 décisions. Lot abandonné sans attribuer de victoire.')
+}
+function autoOmega(){
+ while(s.stage!=='matchEnd'&&s.stage!=='roundEnd'&&teamNow()===omega){
+  if(s.stage==='shop'){om410Shop(omega,OM410_PROFILE);playAction({op:'finishShop'});continue}
+  if(s.stage==='deploy'){playAction({op:'deployDone'});continue}
+  if(!plan.length)plan=om410Choose(s,OM410_PROFILE,history.slice(-20)).plan;
+  history.push(v2Position(s));playAction(plan.shift()||{op:'end'});
+  if(s.stage!=='play'||s.turn!==omega)plan=[]
+ }
+}
+const ix=p=>p&&p.x>=0&&p.y>=0?p.y*17+p.x:289;
+const slot=(id,t)=>{if(!id)return 30;let [n,c]=id.slice(1).split('c');return (id[0]===t?0:15)+(c?5+(+n-1)*2+(+c-1):+n-1)};
+const pack=a=>Buffer.from(a.buffer,a.byteOffset,a.byteLength).toString('base64');
+const coords=Array.from({length:289},(_,i)=>({x:i%17,y:Math.floor(i/17)}));
+const xy=k=>{let [x,y]=k.split(',').map(Number);return{x,y}};
+const one=(set,k)=>set.map(v=>+(v===k));
+const rules=goods.flatMap(k=>[price[k]/1000,(W[k]?.r||0)/8,(W[k]?.m||0)/5,(W[k]?.d||0)/3,W[k]?.reload||0]);
+const G=64,U=80;
+function observe(acts){
+ const t=teamNow(),foe=enemy(t),publicPlay=s.stage==='play',grid=new Uint8Array(290*G),units=new Float32Array(31*U);
+ const cell=(p,c,v=1)=>{if(ix(p)<289)grid[ix(p)*G+c]+=v};
+ const visible=publicPlay?s.units:s.units.filter(u=>u.t===t).concat(known.units.filter(u=>u.t===foe));
+ for(const p of coords){
+  if(site(p.x,p.y))cell(p,site(p.x,p.y)==='A'?0:1);
+  if(spawn(true,p.x,p.y))cell(p,2);if(spawn(false,p.x,p.y))cell(p,3);
+  cell(p,60,p.x);cell(p,61,p.y)
+ }
+ for(const edge of s.walls){let [a,b]=edge.split('|').map(xy);for(const [p,q] of [[a,b],[b,a]])if(inside(p.x,p.y))cell(p,4+direction(p,q)/2)}
+ for(const k of s.crates)cell(xy(k),8);
+ vehicles.forEach((v,i)=>v.cells.forEach(k=>{if(s.crates.includes(k))cell(xy(k),9,i+1)}));
+ if(s.brief)cell(CASH,10);if(s.bomb)cell(s.bomb,11);
+ for(const e of s.effects)for(const k of e.cells)cell(xy(k),12+(e.type==='fire'?0:4)+(e.owner===t?0:2)+(e.left===1?0:1));
+ for(const e of s.pending){
+  let b=20+(e.type==='Explosive'?0:4)+(e.owner===t?0:2);cell(e,b);
+  let cells=e.type==='Explosive'?area(e).map(xy):coords.filter(p=>dist(p,e)<=4&&man(p,e)<=4&&(!dist(p,e)||ray(p,e,{range:4})));
+  for(const p of cells)cell(p,b+1)
+ }
+ for(const o of s.drops){cell(o,28+goods.indexOf(o.k));for(const id of o.insuranceIds||[]){
+  let z=s.insurance.lost.find(l=>l.id===id);if(z&&!z.recovered)cell(o,z.t===t?56:57)
+ }}
+ for(const u of visible){
+  let i=slot(u.id,t),prev=origin.units.find(z=>z.id===u.id),w=W[u.w];
+  if(alive(u)&&ix(u)<289){
+   cell(u,48+(u.t===t?0:1),u.hp);cell(u,50+(u.t===t?0:1),u.armor);
+   cell(u,52+(u.t===t?0:1),i+1);
+   if(u.watch!=null)for(const k of watchCells(u,u.watch))cell(xy(k),54+(u.t===t?0:1));
+   if(carry(u))cell(u,58);if(u.inv.includes('Kit'))cell(u,59)
+  }
+  let old=!publicPlay&&u.t===t&&prev?prev:null;
+  let row=[1,+!!u.placed,+!!u.faced,+alive(u),+(u.t===t),+u.dog,(u.x+1)/17,(u.y+1)/17,u.hp/2,u.armor/2,+u.loaded,u.cad/3,u.blind/2,
+    mobility(u)/5,(u.dog?1-u.inv.length:free(u))/2,+(s.walk?.id===u.id),movementLeft(u)/5,
+    w.p/1000,w.r/8,w.d/3,w.reload||0,...one(Object.keys(W),u.w),...one([0,2,4,6],u.shield),...one(dirs.map((_,j)=>j),u.watch),
+    ...goods.map(k=>u.inv.filter(x=>x===k).length),old?old.armor/2:0,old?(goods.indexOf(old.w)+1)/20:0,
+    ...[0,1].map(j=>old?(goods.indexOf(old.inv[j])+1)/20:0),
+    ...[0,1].map(j=>(goods.indexOf(u.inv[j])+1)/20),
+    ...[t,foe].map(side=>s.insurance.lost.filter(z=>z.t===side&&!z.recovered&&[...(u.weaponInsuranceIds||[]),...(u.cargoInsuranceIds||[])].includes(z.id)).length)];
+  assert(row.length<=U);units.set(row,i*U)
+ }
+ let gl=[s.stage==='shop'?shopCount[t]/48:0,...one(['shop','deploy','play'],s.stage),+(t===s.attack),s.ap/2,s.round/5,s.score[t]/3,s.score[foe]/3,
+ s.clock.attack/600,s.clock.defuse/600,s.turnTime/40,+s.brief,+!!s.bomb,s.walk?.left||0,s.walk?.total||0,
+ CASH.cost/2,CASH.reward/1000,0.6,0.75,0.5,s.round>1?1.5:1,0.05,0.15,0.025,8/40,3/5,...rules];
+ for(const side of [t,foe]){
+  let hide=side===foe&&!publicPlay;
+  gl.push(...[s.money[side],...['start','shop','kills','knife','dogs','brief','result','insurance'].map(k=>s.ledger[side][k]),
+   ...goods.concat('Armure restante').map(k=>s.insurance.lost.filter(z=>z.t===side&&z.k===k&&!z.recovered).reduce((a,z)=>a+z.value,0))].map((x,i)=>hide?(i?0:known.money[side]/1000):x/1000))
+ }
+ // Une ligne par événement ou objet, sans plafond. La source et l'ordre sont conservés.
+ const events=[];
+ function event(kind,owner,source,p,cells=[],left=0,k='',value=0,recovered=false,id=0){
+  const vec=new Float32Array(384);
+  vec.set([1,(events.length+1)/32,+(owner===t),+(owner===foe),left/2,value/1000,+recovered,id/32,
+    p?(p.x+1)/17:0,p?(p.y+1)/17:0,...one(['Explosive','Flashbang','smoke','fire','watch','drop','loss','equipment','cargo'],kind),
+    ...one(Array.from({length:31},(_,i)=>i),slot(source,t)),...one(goods.concat('Armure restante'),k)]);
+  for(const key of cells)vec[95+ix(xy(key))]=1;
+  events.push(vec)
+ }
+ for(const z of s.pending){
+  let cells=z.type==='Explosive'?area(z):coords.filter(p=>dist(p,z)<=4&&man(p,z)<=4&&(!dist(p,z)||ray(p,z,{range:4}))).map(p=>key(p.x,p.y));
+  event(z.type,z.owner,z.source,z,cells,z.owner===t?2:1)
+ }
+ for(const z of s.effects)event(z.type,z.owner,z.source,null,z.cells,z.left);
+ for(const u of visible){
+  if(u.watch!=null&&alive(u))event('watch',u.t,u.id,u,watchCells(u,u.watch));
+  for(const id of u.weaponInsuranceIds||[])event('equipment',u.t,u.id,u,[],0,u.w,0,false,id);
+  for(const id of u.cargoInsuranceIds||[])event('cargo',u.t,u.id,u,[],0,u.inv[0],0,false,id)
+ }
+ for(const o of s.drops)for(const id of o.insuranceIds?.length?o.insuranceIds:[0])event('drop',null,null,o,[],0,o.k,itemValue(o.k),false,id);
+ for(const z of s.insurance.lost)if(publicPlay||z.t===t)event('loss',z.t,null,null,[],0,z.k,z.value,z.recovered,z.id);
+ const extra=new Float32Array(Math.max(1,events.length)*384);events.forEach((v,i)=>extra.set(v,384*i));
+ const counts={};for(const a of acts)counts[a.op]=(counts[a.op]||0)+1;
+ const data=[],watched=publicPlay?watchedCells(t):new Set();
+ for(const a of acts){
+  let u=unit(a.id),p=a.p||a.path?.at(-1)||unit(a.to),cover=null,extra=null;
+  if(a.op==='watch'){
+   cover=watchCells(u,a.d);
+   if(cover.length)p=xy(cover.at(-1));                     // bout de la ligne surveillee
+   const cells=cover.map(xy),foes=live(enemy(u.t));
+   extra=[foes.filter(f=>cells.some(c=>man(f,c)<=mobility(f))).length/5,   // ennemis pouvant y entrer
+     +cells.some(c=>foes.some(f=>f.x===c.x&&f.y===c.y)),0,0,0]               // tir immediat
+  }
+  let v=a.to||((p&&at(p.x,p.y))?.id);
+  const risk=a.path?[a.path.filter(q=>effect(q.x,q.y,'fire')).length/5,a.path.filter(q=>watched.has(key(q.x,q.y))).length/5,0,0,0,0,0,0]:null;
+  let row=[slot(a.id,t),slot(v,t),ix(u),ix(p),...one(ops,a.op),...one([...goods,'shoot','knife','burst'],a.k),
+   ...one(['weapon','armor','item'],a.kind),...(risk||one([0,1,2,3,4,5,6,7],a.d)), (price[a.k]||0)/1000,
+   cover?cover.length/8:(a.path?.length||0)/5, p?p.x/16:0,p?p.y/16:0,...(extra||Array.from({length:5},(_,i)=>a.path?.[i]?(direction(i?a.path[i-1]:u,a.path[i])+1)/8:0)),
+   s.stage==='shop'?(a.op==='finishShop'?-Math.log(6):-Math.log(counts[a.op])):-Math.log(counts[a.op])*(publicPlay?.33:.88)];
+  data.push(row)
+ }
+ const flat=new Float32Array(data.length*data[0].length);data.forEach((r,i)=>flat.set(r,i*r.length));
+ return {round:s.round,team:t,events:pack(extra),g:pack(grid),u:pack(units),x:pack(new Float32Array(gl)),a:pack(flat),n:acts.length}
+}
+function respond(q){
+ if(q.init)init(q);else{assert(options[q.i]);playAction(options[q.i])}
+ if(omega)autoOmega();
+ const reward=()=>{const r=rw;rw=[0,0];return r};
+ if(s.stage==='matchEnd'||drill&&s.stage==='roundEnd')return {winner:s.roundWinner,score:s.score,steps:nsteps,frames,stats,rounds,rw:reward()};
+ options=choices();return {...observe(options),rw:reward()}
+}
+
+function verifyClocks(){
+ init({budget:750});
+ for(let i=0;i<2;i++){
+  assert.deepEqual(s.clock,{attack:600,defuse:600});
+  deployDefaults('J');deployDefaults('B');s.stage='play';
+  for(const planted of [false,true]){
+   const actor=planted?enemy(s.attack):s.attack, k=planted?'defuse':'attack';
+   let test=aiCopy(s);if(planted)test.bomb={x:13,y:4};
+   test=aiLabTick(test,enemy(actor),8);assert.equal(test.clock[k],600);
+   for(let j=0;j<74;j++)test=aiLabTick(test,actor,8);
+   assert.equal(test.stage,'play');assert.equal(test.clock[k],8);
+   test=aiLabTick(test,actor,8);assert.equal(test.clock[k],0);assert.equal(test.roundWinner,enemy(actor))
+  }
+  s.round++;s.clock.attack=0;s.clock.defuse=0;prepareRound()
+ }
+ init({budget:750});let list=choices(),ob=observe(list),buf=Buffer.from(ob.a,'base64'),width=buf.length/list.length;
+ assert(list.every((a,i)=>Number.isFinite(buf.readFloatLE((i+1)*width-4))))
+}
+function verify(){
+ verifyClocks();
+ let trials=0,max=0;const tested=new Set();
+ for(const type of [null,'combat','plant','retake','arme'])for(let n=0;n<(type==='arme'?9:type?8:2);n++){
+  const weapon=Object.keys(W).filter(k=>!['Pistolet','Chien'].includes(k))[n%9];
+  init({budget:750,drill:type,level:n/7,weapon,forced:{team:n%2?'J':'B',weapon}});
+  for(let k=0;k<60&&s.stage!=='matchEnd'&&!(drill&&s.stage==='roundEnd');k++){
+   const list=choices();assert(list.length>0);max=Math.max(max,list.length);
+   assert(!list.some(a=>['transfer','shopReset','step','walkDone'].includes(a.op)));
+   observe(list);const a=list[rnd(list.length)];tested.add(a.op);playAction(a);trials++;
+   assert(!s.walk&&rw.every(Number.isFinite))
+  }
+ }
+ rw=[0,0];return {trials,max,ops:tested.size}
+}
+
+module.exports={get rounds(){return rounds},get s(){return s},set s(v){s=v},init,choices,playAction,aiApply,aiLabTick,hand,unit,goods,W,kinds,openShop,prepareRound,om410Choose,om410Shop,OM410_PROFILE,v2Position,deployDefaults,shopBuy,slots,spawn,site,humans,live,alive,enemy,aiCopy,price,accessories,deployZones,inZone,routeDistances,dist,man,key,fresh,check,get known(){return known},get origin(){return origin},setDrill(d){drill=d},setForced(f){forced=f},setOmega(o){omega=o},get history(){return history},setHistory(h){history=h},get plan(){return plan},setPlan(p){plan=p},REGLAGES};

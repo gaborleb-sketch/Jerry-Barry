@@ -5,7 +5,8 @@
 //   node tests/parties-reference.mjs generer [moteur.js]   -> écrit tests/parties-reference.json
 //   node tests/parties-reference.mjs verifier [moteur.js]  -> compare au fichier enregistré
 //
-// Le moteur par défaut est build-reference/engine.js (sortie du build de production).
+// Le moteur par défaut est lib/engine.js, construit depuis regles/regles.js par construire.cjs.
+// La référence a été enregistrée sur la production du 12 décembre (build-reference/engine.js).
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -13,7 +14,7 @@ import path from 'node:path';
 
 const ici = path.dirname(fileURLToPath(import.meta.url));
 const [mode = 'verifier', moteurArg] = process.argv.slice(2);
-const moteur = path.resolve(moteurArg ?? path.join(ici, '../build-reference/engine.js'));
+const moteur = path.resolve(moteurArg ?? path.join(ici, '../lib/engine.js'));
 const { game } = await import(pathToFileURL(moteur).href);
 const FICHIER = path.join(ici, 'parties-reference.json');
 const PARTIES = 80, ACTIONS_MAX = 2500;

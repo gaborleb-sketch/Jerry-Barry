@@ -23,3 +23,12 @@ Export_Jerry_Barry.py
 
 # Sortie du build Vercel
 site/public/balance-version.txt
+
+# Fichiers générés par site/construire.cjs à partir de site/regles/regles.js
+site/public/index.html
+site/public/omega-410-worker.js
+site/lib/engine.js
+
+# Cerveau : compilation et parties enregistrées
+cerveau/target/
+cerveau/parties/

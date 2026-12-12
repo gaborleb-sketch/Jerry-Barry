@@ -1,0 +1,38 @@
+// Génère les tableaux de règles du moteur Rust depuis site/regles/regles.js.
+// Appelé automatiquement par build.rs à chaque « cargo build » : ne rien recopier à la main dans engine.rs.
+//   node js/regles-rust.cjs <fichier de sortie .rs>
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+const REGLES = path.join(__dirname, '..', '..', 'site', 'regles', 'regles.js');
+const ctx = vm.createContext({});
+// Les règles appellent quelques fonctions d'affichage ou d'accroche : elles ne sont pas exécutées ici.
+vm.runInContext(fs.readFileSync(REGLES, 'utf8') + '\n;globalThis.__r={W,accessories,ARMURES,CASH,SHOES,hallSegments,baseCrates,vehicles,vehicleCells,deployZones};', ctx);
+const R = ctx.__r;
+
+const ARMES = ['Pistolet', 'Pompe', 'Assaut', 'Nonos', 'Roquettes', 'AWP', 'Double', 'Flammes', 'Bouclier', 'Minigun', 'Chien'];
+const OBJETS = { EXPLOSIVE: 'Explosive', FUMI: 'Fumigène', FLASH: 'Flashbang', MOLOTOV: 'Molotov', KIT: 'Kit', SHOES: R.SHOES };
+const erreur = m => { throw new Error('regles-rust : ' + m + '\nLe moteur Rust (cerveau/src/engine.rs) doit être adapté à ce changement de règles.'); };
+if (JSON.stringify(Object.keys(R.W)) !== JSON.stringify(ARMES)) erreur('la liste des armes a changé : ' + Object.keys(R.W).join(', '));
+for (const k of Object.values(OBJETS)) if (!(k in R.accessories)) erreur('accessoire absent : ' + k);
+if (Object.keys(R.accessories).length !== 6) erreur('la liste des accessoires a changé : ' + Object.keys(R.accessories).join(', '));
+if (JSON.stringify(Object.keys(R.ARMURES)) !== '["Légère","Lourde"]') erreur('la liste des armures a changé');
+for (const [k, a] of Object.entries(R.W)) for (const c of Object.keys(a)) if (!['d', 'r', 'm', 'p', 'reload'].includes(c)) erreur(`propriété d'arme inconnue ${k}.${c}`);
+
+const cellules = l => l.map(k => k.split(',').map(Number));
+const caisses = R.baseCrates.filter(k => !R.vehicleCells.includes(k));
+const zone = z => `Zone{x:${z.x},y:${z.y},w:${z.w},h:${z.h},site:b'${z.site}'}`;
+const rs = `// FICHIER GÉNÉRÉ depuis site/regles/regles.js par cerveau/js/regles-rust.cjs : ne pas modifier.
+pub const WS: [Wp; 11] = [${ARMES.map(k => { const a = R.W[k]; return `Wp{d:${a.d},r:${a.r},m:${a.m},p:${a.p},reload:${!!a.reload}}`; }).join(', ')}];
+${Object.entries(OBJETS).map(([c, k]) => `pub const PRIX_${c}: i32 = ${R.accessories[k]};`).join('\n')}
+pub const PRIX_LEGERE: i32 = ${R.ARMURES['Légère']};
+pub const PRIX_LOURDE: i32 = ${R.ARMURES['Lourde']};
+pub const CASH: (i32, i32) = (${R.CASH.x}, ${R.CASH.y});
+pub const CASH_GAIN: i32 = ${R.CASH.reward};
+pub const CASH_COUT: i32 = ${R.CASH.cost};
+pub const ZONES_ATT: [Zone; ${R.deployZones.attack.length}] = [${R.deployZones.attack.map(zone).join(', ')}];
+pub const ZONES_DEF: [Zone; ${R.deployZones.defense.length}] = [${R.deployZones.defense.map(zone).join(', ')}];
+pub const VEHICLES: [&[(i32, i32)]; ${R.vehicles.length}] = [${R.vehicles.map(v => '&[' + cellules(v.cells).map(([x, y]) => `(${x},${y})`).join(',') + ']').join(', ')}];
+pub const SEGMENTS: [[i32; 4]; ${R.hallSegments.length}] = [${R.hallSegments.map(s => '[' + s.join(',') + ']').join(',')}];
+pub const CAISSES: [(i32, i32); ${caisses.length}] = [${cellules(caisses).map(([x, y]) => `(${x},${y})`).join(',')}];
+`;
+const sortie = process.argv[2];
+if (sortie) fs.writeFileSync(sortie, rs); else process.stdout.write(rs);
