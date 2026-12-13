@@ -56,3 +56,7 @@
 - **Où :** règle dans `site/regles/regles.js` (seule source) ; le mode est stocké dans l'état de la partie, donc suivi par le serveur des salons, les reconnexions, le spectateur et les manches suivantes. Les conditions de victoire existantes gardent leur priorité : une pose, un désamorçage ou une élimination pendant le dernier tour passe avant l'expiration.
 - **Limite :** le cerveau Rust n'a pas de mode « tours » à lui ; il reçoit le compteur traduit en secondes (16 s par tour), cohérent avec sa simulation.
 
+
+## 13 décembre — Effets de combat côté navigateur
+
+La vue consomme une seule fois chaque objet événement. Elle regroupe les pertes par case et par lot de rendu, avec le détail armure et PV si les deux états existent. Les minuteries d'affichage restent indépendantes du moteur.
