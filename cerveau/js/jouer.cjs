@@ -15,7 +15,7 @@ function pages(){
  return {'/index.html':html.slice(0,i)+'\n'+cv+html.slice(i),'/omega-410-worker.js':construire.gabarit('omega-410-worker.js')}}
 const NIVEAU=process.env.NIVEAU||'normal';
 // réflexion par défaut : celle du niveau normal (référence) ; le difficile réfléchit plus loin
-const REFLEXION={normal:`60,32,30,${os.cpus().length}`,difficile:`60,32,30,${os.cpus().length},8,4,12`};
+const REFLEXION={normal:`60,32,30,${os.cpus().length}`,difficile:`120,64,60,${os.cpus().length}`};
 const bud=(process.argv[2]||REFLEXION[NIVEAU]||REFLEXION.normal).split(',').join(' ');
 const exe=path.join(__dirname,'..','target','release','cerveau'+(process.platform==='win32'?'.exe':''));
 if(!fs.existsSync(exe)){console.error("cerveau n'est pas compilé. Lance d'abord : cargo build --release");process.exit(1)}
