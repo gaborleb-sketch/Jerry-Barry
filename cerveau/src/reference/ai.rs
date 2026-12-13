@@ -1,0 +1,459 @@
+// Cerveau : évaluation d'une position et recherche du meilleur tour face à la meilleure riposte.
+use crate::engine::*;
+use std::cell::RefCell;
+use std::collections::HashMap;
+
+pub const SITES: [u8; 2] = [b'A', b'B'];
+pub const FAR: i32 = 40;
+
+// ---------- distances par les couloirs (sans tenir compte des pions) ----------
+fn bfs(s: &State, goals: &[usize]) -> Box<[u8; 289]> {
+  let mut d = Box::new([255u8; 289]);
+  let mut q: Vec<usize> = vec![];
+  for &g in goals { let (x, y) = ((g % 17) as i32, (g / 17) as i32); if !s.solid(x, y) && d[g] == 255 { d[g] = 0; q.push(g) } }
+  let mut i = 0;
+  while i < q.len() {
+    let c = q[i]; i += 1;
+    let (x, y) = ((c % 17) as i32, (c / 17) as i32);
+    for (dx, dy) in ORTH {
+      let (a, b) = (x + dx, y + dy);
+      if s.solid(a, b) || blocked(x, y, a, b) { continue }
+      let k = idx(a, b);
+      if d[k] == 255 { d[k] = d[c] + 1; q.push(k) }
+    }
+  }
+  d
+}
+thread_local! { static ROUTES: RefCell<HashMap<([u64; 5], u16), std::rc::Rc<[u8; 289]>>> = RefCell::new(HashMap::new()); }
+/// Distances vers un site (goal 1000 = A, 1001 = B) ou vers une case.
+pub fn route(s: &State, goal: u16) -> std::rc::Rc<[u8; 289]> {
+  ROUTES.with(|r| {
+    let mut r = r.borrow_mut();
+    if let Some(m) = r.get(&(s.crates.0, goal)) { return m.clone() }
+    if r.len() > 4000 { r.clear() }
+    let goals: Vec<usize> = if goal >= 1000 { (0..289).filter(|&i| site((i % 17) as i32, (i / 17) as i32) == SITES[(goal - 1000) as usize]).collect() } else { vec![goal as usize] };
+    let m: std::rc::Rc<[u8; 289]> = std::rc::Rc::new(*bfs(s, &goals));
+    r.insert((s.crates.0, goal), m.clone());
+    m
+  })
+}
+pub fn rd(m: &[u8; 289], x: i32, y: i32) -> i32 { if !inside(x, y) { return FAR } let v = m[idx(x, y)] as i32; if v == 255 { FAR } else { v.min(FAR) } }
+
+// ---------- plan de round (gardé d'un tour à l'autre) ----------
+#[derive(Clone, Copy, Debug)]
+pub struct Plan { pub round: i32, pub target: usize, pub need: [f32; 2] }
+impl Default for Plan { fn default() -> Self { Plan { round: -1, target: 0, need: [2.5, 2.5] } } }
+
+/// Site que l'attaque devrait viser, et répartition voulue des défenseurs.
+pub fn update_plan(s: &State, p: &mut Plan, seed: u64) {
+  let att = s.attack; let def = enemy(att);
+  let maps = [route(s, 1000), route(s, 1001)];
+  if p.round != s.round {
+    p.round = s.round;
+    p.target = (seed % 2) as usize; // choix initial imprévisible, corrigé ensuite par ce qu'on voit
+  }
+  // attaque : site le moins défendu et le plus proche du porteur
+  let carrier = s.live(att).find(|&i| s.units[i].carry());
+  let mut cost = [0f32; 2];
+  for k in 0..2 {
+    for i in s.live(def) { let u = &s.units[i]; if !u.dog() { cost[k] += (-(rd(&maps[k], u.x, u.y) as f32) / 4.0).exp() * 1.5 } }
+    let late = 1.0 + 3.0 * (1.0 - s.clock[0] as f32 / 600.0).max(0.0).powi(2);
+    if let Some(c) = carrier { cost[k] += 0.12 * late * rd(&maps[k], s.units[c].x, s.units[c].y) as f32 }
+    else { for i in s.live(att) { let u = &s.units[i]; if !u.dog() { cost[k] += 0.03 * rd(&maps[k], u.x, u.y) as f32 } } }
+  }
+  if s.bomb.is_none() && cost[1 - p.target] + 0.8 < cost[p.target] { p.target = 1 - p.target }
+  // défense : autant de défenseurs par site que la menace qu'on y voit
+  let mut thr = [0.05f32; 2];
+  for i in s.live(att) { let u = &s.units[i]; if u.dog() { continue }
+    let w = if u.carry() { 2.0 } else { 1.0 };
+    let (a, b) = (rd(&maps[0], u.x, u.y) as f32, rd(&maps[1], u.x, u.y) as f32);
+    let (ea, eb) = ((-a / 5.0).exp(), (-b / 5.0).exp());
+    thr[0] += w * ea / (ea + eb + 1e-6); thr[1] += w * eb / (ea + eb + 1e-6);
+  }
+  let n = s.live(def).filter(|&i| !s.units[i].dog()).count() as f32;
+  for k in 0..2 { p.need[k] = n * thr[k] / (thr[0] + thr[1]) }
+}
+
+// ---------- paramètres réglables ----------
+#[derive(Clone, Debug)]
+pub struct Params { pub v: Vec<f32> }
+pub const PNAMES: [&str; 23] = ["materiel","frappe","menace","tours_pose","attaquants","defenseurs","pose","tours_kit","retake","garde",
+  "chrono","surveille","argent","equip","groupe","corps","pv","armure","objets","escorte","couverture","verrou","surveille_def"];
+impl Default for Params { fn default() -> Self { Params { v: vec![1.1, 0.9, 0.25, 0.35, 0.01, 0.025, 1.0, 0.12, 0.02, 0.012, 3.0, 0.1, 0.004, 0.5, 0.05, 1.0, 0.45, 0.22, 1.0, 0.5, 0.35, 4.0, 0.12] } } }
+const WB: [f32; 11] = [0.0, 0.55, 0.55, 0.35, 0.5, 0.6, 0.55, 0.45, 0.35, 0.45, 0.0];
+
+pub fn unit_val(s: &State, u: &Unit, p: &Params) -> f32 {
+  if !u.alive() { return 0.0 }
+  if u.dog() { return 0.3 }
+  let mut v = p.v[15] + p.v[16] * (u.hp - 2) as f32 + p.v[17] * u.armor as f32 + WB[u.w as usize];
+  for &k in u.inv() { v += p.v[18] * match k { MOLOTOV => 0.12, EXPLOSIVE|FUMI|FLASH => 0.08, SHOES => 0.06, KIT => if u.team != s.attack { 0.1 } else { 0.0 }, BOMBE => 0.15, _ => 0.0 } }
+  if !u.loaded && w(u.w).reload { v -= 0.1 }
+  v - 0.15 * u.blind as f32
+}
+
+// ---------- attaques possibles au prochain tour ----------
+fn reach(s: &State, ui: usize) -> Vec<(i32, i32)> {
+  let u = &s.units[ui];
+  let mut out = vec![(u.x, u.y)];
+  for (k, _) in s.paths(ui, u.mobility(), true) { out.push(((k % 17) as i32, (k / 17) as i32)) }
+  out
+}
+/// Dégâts d'un tir de `e` placé en (rx,ry) sur la case (ux,uy) ; (dégâts, ignore l'armure)
+fn hit(s: &State, e: usize, rx: i32, ry: i32, ux: i32, uy: i32, team_u: u8) -> (i32, bool) {
+  let eu = &s.units[e];
+  if !aligned(rx, ry, ux, uy) || dist(rx, ry, ux, uy) == 0 { return (0, false) }
+  let d = dist(rx, ry, ux, uy);
+  let melee = eu.dog() || eu.w == NONOS || eu.w == BOUCLIER;
+  let adj = d == 1 && s.ray(rx, ry, Some(e), ux, uy, 1, false, true, false);
+  if melee { return if adj && (eu.dog() || eu.blind == 0) { (1, false) } else { (0, false) } }
+  let knife = if adj { (1, true) } else { (0, false) };
+  if eu.blind > 0 { return knife }
+  if eu.w == AWP && s.units.iter().any(|z| z.alive() && z.team == team_u && dist(rx, ry, z.x, z.y) <= 1) { return knife }
+  let ok = match eu.w {
+    FLAMMES => d <= 3 && s.ray(rx, ry, Some(e), ux, uy, 3, true, true, false),
+    ROQUETTES => s.ray(rx, ry, Some(e), ux, uy, 3, false, false, true),
+    k => s.ray(rx, ry, Some(e), ux, uy, w(k).r, false, false, false),
+  };
+  if !ok { return knife }
+  let dmg = match eu.w { MINIGUN => (eu.cad + 1).min(3), k => w(k).d };
+  if knife.0 > 0 && dmg <= 1 { return (1, true) }
+  (dmg, false)
+}
+/// Dégâts que `side` peut infliger en un tour à un pion posé en (x,y) (avec `armor` d'armure).
+fn cover(s: &State, side: u8, x: i32, y: i32, hp: i32, armor: i32, ap: i32, reach_of: &[Vec<(i32, i32)>]) -> bool {
+  let mut stand: Vec<i32> = vec![]; let mut best = 0;
+  let target_team = enemy(side);
+  for e in s.live(side) {
+    let eu = &s.units[e];
+    if !eu.loaded && w(eu.w).reload && !eu.dog() { continue }
+    let (d0, kn) = hit(s, e, eu.x, eu.y, x, y, target_team);
+    let eff = |d: i32, kn: bool| if kn { d } else { (d - armor).max(0) };
+    if d0 > 0 {
+      stand.push(if kn { 1 } else { d0 });
+      let second = if eu.w == ASSAUT && !kn { 3 } else if w(eu.w).reload && !kn { d0 } else { 2 * d0 };
+      if ap >= 2 { let dd = if kn { second.min(2) } else { (second - armor).max(0) }; if kn { if dd >= hp { return true } } best = best.max(if kn { 0 } else { second }) }
+      if eff(d0, kn) >= hp + if kn { 0 } else { 0 } && kn { return true }
+    }
+    if ap >= 2 { for &(rx, ry) in reach_of[e].iter().skip(1) { let (d1, _) = hit(s, e, rx, ry, x, y, target_team); best = best.max(d1) } }
+  }
+  stand.sort_unstable_by(|a, b| b.cmp(a));
+  let pair = if ap >= 2 { stand.iter().take(2).sum::<i32>() } else { stand.first().copied().unwrap_or(0) };
+  best.max(pair) >= hp + armor
+}
+fn molotov_on(s: &State, side: u8, x: i32, y: i32, ap: i32) -> bool {
+  ap >= 1 && s.live(side).any(|e| { let u = &s.units[e]; !u.dog() && u.has(MOLOTOV) && man(u.x, u.y, x, y) <= 4 && man(u.x, u.y, x, y) > 0 })
+}
+
+/// Meilleure élimination (ou blessure) que `side` peut obtenir avec `ap` actions.
+fn strike(s: &State, side: u8, ap: i32, reach_of: &[Vec<(i32, i32)>], p: &Params) -> f32 {
+  let mut best = 0f32;
+  let foes: Vec<usize> = s.live(enemy(side)).collect();
+  let mine: Vec<usize> = s.live(side).collect();
+  for &t in &foes {
+    let tu = &s.units[t];
+    let val = unit_val(s, tu, p);
+    let mut stand: Vec<i32> = vec![]; // dégâts d'un tir sans bouger, par tireur
+    let mut two = 0; let mut moved = 0;
+    for &e in &mine {
+      let eu = &s.units[e];
+      let (d0, kn0) = if eu.loaded || eu.dog() || matches!(eu.w, NONOS | BOUCLIER) { hit(s, e, eu.x, eu.y, tu.x, tu.y, tu.team) } else { (0, false) };
+      let eff = |d: i32, kn: bool| if kn { d.min(tu.hp) + 0 } else { d };
+      if d0 > 0 {
+        let d0e = eff(d0, kn0);
+        stand.push(d0e);
+        let second = if eu.w == ASSAUT { 3 } else if eu.w == MINIGUN { d0 + (eu.cad + 2).min(3) } else if w(eu.w).reload { d0 } else { 2 * d0 };
+        two = two.max(if kn0 { 2 } else { second });
+      } else if !eu.loaded && w(eu.w).reload && ap >= 2 {
+        let mut z = *eu; z.loaded = true; let _ = z; // recharger puis tirer
+        let mut st = s.clone(); st.units[e].loaded = true;
+        let (d1, _) = hit(&st, e, eu.x, eu.y, tu.x, tu.y, tu.team);
+        two = two.max(d1);
+      }
+      if ap >= 2 {
+        for &(rx, ry) in reach_of[e].iter().skip(1) {
+          let (d1, kn) = if eu.loaded || eu.dog() || matches!(eu.w, NONOS | BOUCLIER) { hit(s, e, rx, ry, tu.x, tu.y, tu.team) } else { (0, false) };
+          if d1 > moved { moved = eff(d1, kn) }
+          if moved >= 3 { break }
+        }
+      }
+    }
+    stand.sort_unstable_by(|a, b| b.cmp(a));
+    let pair = if ap >= 2 { stand.iter().take(2).sum::<i32>() } else { stand.first().copied().unwrap_or(0) };
+    let dmg = if ap >= 2 { pair.max(two).max(moved) } else { pair };
+    if dmg <= 0 { continue }
+    let ehp = tu.hp + tu.armor;
+    let g = if dmg >= ehp { val } else { val * 0.3 * dmg as f32 / ehp as f32 };
+    if g > best { best = g }
+  }
+  best
+}
+
+fn sig(x: f32) -> f32 { 1.0 / (1.0 + (-x).exp()) }
+
+/// Valeur de la position pour `me` : 100 × chance de gagner le round + économie.
+pub fn evaluate(s: &State, me: u8, plan: &Plan, p: &Params) -> f32 {
+  let att = s.attack; let def = enemy(att);
+  let money = (s.money[me as usize] - s.money[enemy(me) as usize]) as f32 / 2.0;
+  let late = s.score[0] >= 2 || s.score[1] >= 2;
+  let ew = if late { 0.0 } else { p.v[12] };
+  let equip = |t: u8| -> f32 { s.units.iter().filter(|u| u.team == t && u.alive() && !u.dog()).map(|u| (price(u.w) + 100 * u.armor + u.inv().iter().map(|&k| item_value(k)).sum::<i32>()) as f32).sum() };
+  let econ = ew * (money + p.v[13] * (equip(me) - equip(enemy(me))));
+  if s.stage == ROUND_END || s.stage == MATCH_END {
+    let won = s.rwinner == me as i32;
+    if s.stage == MATCH_END { return if won { 10000.0 } else { -10000.0 } }
+    return if won { 100.0 } else { 0.0 } + econ;
+  }
+  let reach_of: Vec<Vec<(i32, i32)>> = (0..s.units.len()).map(|i| if s.units[i].alive() && inside(s.units[i].x, s.units[i].y) { reach(s, i) } else { vec![] }).collect();
+  let mat = |t: u8| -> f32 { s.units.iter().filter(|u| u.team == t).map(|u| unit_val(s, u, p)).sum() };
+  let mut l = p.v[0] * (mat(att) - mat(def));
+  // tirs possibles : le camp qui joue frappe maintenant, l'autre ensuite
+  let mover = s.turn;
+  let g_now = strike(s, mover, s.ap, &reach_of, p);
+  let g_next = strike(s, enemy(mover), 2, &reach_of, p);
+  let sgn = |t: u8| if t == att { 1.0 } else { -1.0 };
+  l += sgn(mover) * (p.v[1] * g_now - p.v[2] * g_next);
+  // surveillances utiles : lignes où un ennemi peut entrer
+  for (i, u) in s.units.iter().enumerate() {
+    if !u.alive() || u.watch < 0 { continue }
+    let cells = s.watch_cells(i, u.watch);
+    let n = s.live(enemy(u.team)).filter(|&e| reach_of[e].iter().any(|c| cells.contains(c))).count();
+    l += sgn(u.team) * (if u.team == def { p.v[22] } else { p.v[11] }) * (n.min(3) as f32);
+  }
+  let maps = [route(s, 1000), route(s, 1001)];
+  let humans = |t: u8| -> Vec<usize> { s.live(t).filter(|&i| !s.units[i].dog()).collect() };
+  let (ha, hd) = (humans(att), humans(def));
+  match s.bomb {
+    None => {
+      let tg = &maps[plan.target];
+      let carrier = ha.iter().copied().find(|&i| s.units[i].carry());
+      let (dc, mob) = match carrier {
+        Some(c) => { let u = &s.units[c]; (rd(tg, u.x, u.y), u.mobility()) }
+        None => match s.drops.iter().find(|o| o.k == BOMBE) {
+          Some(o) => { let m = route(s, idx(o.x, o.y) as u16); let near = ha.iter().map(|&i| rd(&m, s.units[i].x, s.units[i].y)).min().unwrap_or(FAR); (near + rd(tg, o.x, o.y) + 3, 3) }
+          None => (FAR, 3) } };
+      // tours avant de pouvoir poser : déplacements (2 par tour) puis un tour entier sur le site
+      let tp = dc as f32 / (2.0 * mob as f32) + 1.0;
+      let avail = s.clock[0] as f32 / 8.0;
+      let need = 2.0 * tp + 4.0 + 1.5 * hd.len() as f32;
+      let urgency = sig((need * 1.6 - avail) / 6.0);
+      l -= p.v[3] * tp * (1.0 + 2.5 * urgency);
+      for &i in &ha { let u = &s.units[i]; l -= p.v[4] * rd(tg, u.x, u.y) as f32 }
+      if let Some(c) = carrier {
+        let cu = &s.units[c];
+        let esc = ha.iter().filter(|&&j| j != c && dist(cu.x, cu.y, s.units[j].x, s.units[j].y) <= 4).count().min(2);
+        l += p.v[19] * esc as f32;
+        // porteur sur le site : si la défense ne peut pas l'abattre à son tour, la pose est acquise
+        if site(cu.x, cu.y) != 0 {
+          if s.turn == def && !cover(s, def, cu.x, cu.y, cu.hp, cu.armor, s.ap, &reach_of) { l += p.v[21] * 0.4 }
+          if s.turn == att && s.ap >= 2 { l += p.v[21] * 0.4 }
+        }
+      }
+      // défenseurs : là où la menace les appelle, ni trop loin ni au milieu du site
+      let mut ds: Vec<(f32, i32, i32)> = hd.iter().map(|&i| { let u = &s.units[i]; let (a, b) = (rd(&maps[0], u.x, u.y), rd(&maps[1], u.x, u.y)); ((a - b) as f32, a, b) }).collect();
+      ds.sort_by(|x, y| x.0.partial_cmp(&y.0).unwrap());
+      let na = plan.need[0].round() as usize;
+      for (j, &(_, a, b)) in ds.iter().enumerate() { let d = if j < na { a } else { b }; l += p.v[5] * ((d - 3).max(0) as f32 + 0.5 * (1 - d).max(0) as f32) }
+      l -= p.v[10] * sig((need * 1.6 - avail) / 4.0);
+    }
+    Some((bx, by)) => {
+      l += p.v[6];
+      let bm = route(s, idx(bx, by) as u16);
+      let kits: Vec<i32> = hd.iter().filter(|&&i| s.units[i].has(KIT)).map(|&i| rd(&bm, s.units[i].x, s.units[i].y)).collect();
+      let dk = kits.iter().copied().min().unwrap_or_else(|| s.drops.iter().filter(|o| o.k == KIT).map(|o| rd(&bm, o.x, o.y) + 4).min().unwrap_or(FAR));
+      let td = dk as f32 / 6.0 + 1.0;
+      let avail_d = s.clock[1] as f32 / 8.0;
+      let need_d = 2.0 * td + 3.0 + 1.5 * ha.len() as f32;
+      let urgency_d = sig((need_d * 1.6 - avail_d) / 6.0);
+      l += p.v[7] * td * (1.0 + 2.5 * urgency_d);
+      for &i in &hd { l += p.v[8] * rd(&bm, s.units[i].x, s.units[i].y) as f32 }
+      // couverture de la bombe : un défenseur qui s'y pose doit survivre à notre tour
+      let fire = s.effect(bx, by, true);
+      if cover(s, att, bx, by, 2, 0, 2, &reach_of) { l += p.v[20] }
+      if cover(s, att, bx, by, 2, 1, 2, &reach_of) { l += p.v[20] * 0.5 }
+      if let Some(&k) = hd.iter().find(|&&i| s.units[i].has(KIT) && (s.units[i].x, s.units[i].y) == (bx, by)) {
+        let ku = &s.units[k];
+        if s.turn == att && !fire && !cover(s, att, bx, by, ku.hp, ku.armor, s.ap, &reach_of) && !molotov_on(s, att, bx, by, s.ap) { l -= p.v[21] }
+      }
+      for &i in &ha { l -= p.v[9] * (rd(&bm, s.units[i].x, s.units[i].y) - 3).abs() as f32 }
+      if s.effect(bx, by, true) { l += 0.4 }
+      l += p.v[10] * sig((need_d * 1.6 - avail_d) / 4.0);
+    }
+  }
+  // se tenir à deux : un camarade proche peut punir le tireur adverse
+  for t in [att, def] {
+    let hs = if t == att { &ha } else { &hd };
+    let mut close = 0;
+    for &i in hs.iter() { let u = &s.units[i]; if hs.iter().any(|&j| j != i && dist(u.x, u.y, s.units[j].x, s.units[j].y) <= 3) { close += 1 } }
+    l += sgn(t) * p.v[14] * close as f32;
+  }
+  // échelle sans saturation : même à 5 contre 3, avancer reste mieux qu'attendre
+  let lm = if me == att { l } else { -l };
+  50.0 + 45.0 * (lm / 6.0).tanh() + econ
+}
+
+// ---------- recherche ----------
+pub fn shash(s: &State) -> u64 {
+  let mut h: u64 = 0xcbf29ce484222325;
+  let mut m = |x: i64| { h ^= x as u64; h = h.wrapping_mul(0x100000001b3) };
+  m(s.turn as i64); m(s.ap as i64); m(s.stage as i64); m(s.bomb.map_or(-1, |b| (b.0 * 17 + b.1) as i64)); m(s.brief as i64);
+  for c in s.crates.0 { m(c as i64) }
+  for u in &s.units { m(u.x as i64); m(u.y as i64); m(u.hp as i64); m(u.armor as i64); m(u.watch as i64); m(u.loaded as i64); m(u.w as i64); m(u.ninv as i64); for &k in u.inv() { m(k as i64) } m(u.shield as i64); m(u.blind as i64); m(u.cad as i64) }
+  for e in &s.effects { for c in e.cells.0 { m(c as i64) } m(e.left as i64); m(e.owner as i64) }
+  for e in &s.pending { m((e.x * 17 + e.y) as i64); m(e.explosive as i64) }
+  m(s.drops.len() as i64); m(s.money[0] as i64); m(s.money[1] as i64);
+  h
+}
+
+/// Retire les lancers de grenade sans intérêt (ni ennemi, ni bombe, ni ligne surveillée à couper).
+pub fn prune(s: &State, acts: Vec<Act>) -> Vec<Act> {
+  let t = s.turn;
+  let foes: Vec<(i32, i32)> = s.live(enemy(t)).map(|i| (s.units[i].x, s.units[i].y)).collect();
+  let watched = s.watched_cells(t);
+  acts.into_iter().filter(|a| match *a {
+    Act::Grenade { p, k, .. } => {
+      let (x, y) = ((p % 17) as i32, (p / 17) as i32);
+      match k {
+        FUMI => (0..289).any(|c| watched.has(c) && dist(x, y, (c % 17) as i32, (c / 17) as i32) <= 1) || s.bomb.map_or(false, |b| dist(x, y, b.0, b.1) <= 1),
+        FLASH => foes.iter().filter(|f| man(x, y, f.0, f.1) <= 3).count() >= 1 && foes.iter().any(|f| dist(x, y, f.0, f.1) <= 1),
+        _ => foes.iter().any(|f| dist(x, y, f.0, f.1) <= 1 && (k != MOLOTOV || f.0 >= x && f.1 >= y || dist(x, y, f.0, f.1) == 0)) || k == MOLOTOV && s.bomb.map_or(false, |b| dist(x, y, b.0, b.1) <= 1),
+      }
+    }
+    Act::Watch { u, d } => s.units[u as usize].watch != d as i32,
+    _ => true,
+  }).collect()
+}
+
+pub struct Turn { pub acts: Vec<Act>, pub st: State, pub v: f32 }
+
+/// Tous les tours (1 ou 2 actions) du camp qui joue ; `maxi` : ce camp est `me`.
+pub fn gen_turns(s: &State, me: u8, plan: &Plan, p: &Params, beam: usize) -> Vec<Turn> {
+  let maxi = s.turn == me;
+  let key = |v: f32| if maxi { -v } else { v };
+  let mut done: Vec<Turn> = vec![];
+  let mut half: Vec<Turn> = vec![];
+  for a in prune(s, s.choices()) {
+    let mut x = s.clone();
+    if !x.apply(&a) { continue }
+    let v = evaluate(&x, me, plan, p);
+    let t = Turn { acts: vec![a], st: x, v };
+    if t.st.stage != PLAY || t.st.turn != s.turn { done.push(t) } else { half.push(t) }
+  }
+  half.sort_by(|a, b| key(a.v).partial_cmp(&key(b.v)).unwrap());
+  half.truncate(beam);
+  for h in &half {
+    for a in prune(&h.st, h.st.choices()) {
+      let mut x = h.st.clone();
+      if !x.apply(&a) { continue }
+      let v = evaluate(&x, me, plan, p);
+      done.push(Turn { acts: vec![h.acts[0], a], st: x, v });
+    }
+  }
+  let mut seen = std::collections::HashSet::new();
+  done.sort_by(|a, b| key(a.v).partial_cmp(&key(b.v)).unwrap());
+  done.retain(|t| seen.insert(shash(&t.st)));
+  done
+}
+
+pub struct Budget { pub beam: usize, pub cands: usize, pub reply_beam: usize, pub threads: usize }
+
+/// Valeur (pour `me`) de la meilleure riposte adverse depuis `s`, sur le même ensemble de tours que `gen_turns`.
+/// Coupure alpha : dès qu'une riposte descend à `alpha` ou moins, le tour examiné ne peut plus être choisi,
+/// on s'arrête (la valeur renvoyée est alors une borne haute, ≤ alpha). Sans coupure, le résultat est exact.
+fn reply_min(s: &State, me: u8, plan: &Plan, p: &Params, beam: usize, alpha: f32) -> Option<f32> {
+  let mut best: Option<f32> = None;
+  let mut take = |v: f32, best: &mut Option<f32>| { if best.map_or(true, |b| v < b) { *best = Some(v) } };
+  let mut half: Vec<(f32, State)> = vec![];
+  for a in prune(s, s.choices()) {
+    let mut x = s.clone();
+    if !x.apply(&a) { continue }
+    let v = evaluate(&x, me, plan, p);
+    if x.stage != PLAY || x.turn != s.turn { take(v, &mut best); if v <= alpha { return best } } else { half.push((v, x)) }
+  }
+  half.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
+  half.truncate(beam);
+  for (_, h) in &half {
+    for a in prune(h, h.choices()) {
+      let mut x = h.clone();
+      if !x.apply(&a) { continue }
+      let v = evaluate(&x, me, plan, p);
+      take(v, &mut best);
+      if v <= alpha { return best }
+    }
+  }
+  best
+}
+
+/// Choisit le tour qui reste le meilleur après la meilleure riposte adverse.
+/// Mêmes décisions que le niveau normal, mais avec coupure alpha (beaucoup moins de positions examinées).
+pub fn decide(s: &State, plan: &Plan, p: &Params, b: &Budget) -> (Vec<Act>, f32, usize) {
+  let me = s.turn;
+  let ours = gen_turns(s, me, plan, p, b.beam);
+  let n0 = ours.len();
+  let cands: Vec<&Turn> = ours.iter().take(b.cands).collect();
+  // valeurs déjà connues, par rang : la coupure d'un candidat n'utilise que les candidats mieux classés que lui,
+  // ce qui garantit exactement le même choix que sans coupure.
+  let known: std::sync::Mutex<Vec<Option<f32>>> = std::sync::Mutex::new(vec![None; cands.len()]);
+  let threads = b.threads.max(1);
+  std::thread::scope(|sc| {
+    for k in 0..threads {
+      let (cands, known) = (&cands, &known);
+      sc.spawn(move || {
+        for i in (k..cands.len()).step_by(threads) {
+          let t = cands[i];
+          let v = if t.st.stage != PLAY || t.st.turn == me { t.v } else {
+            let alpha = known.lock().unwrap()[..i].iter().flatten().fold(f32::NEG_INFINITY, |m, &x| m.max(x));
+            reply_min(&t.st, me, plan, p, b.reply_beam, alpha).map_or(t.v, |r| r.min(t.v + 1000.0))
+          };
+          known.lock().unwrap()[i] = Some(v);
+        }
+      });
+    }
+  });
+  let vals: Vec<f32> = known.into_inner().unwrap().into_iter().map(|v| v.unwrap()).collect();
+  let mut best = 0;
+  for i in 0..vals.len() { if vals[i] > vals[best] + 1e-4 { best = i } }
+  match cands.get(best) { Some(t) => (t.acts.clone(), vals[best], n0), None => (vec![Act::End], 0.0, n0) }
+}
+
+/// Phrase qui explique le plan et le tour choisi.
+pub fn explain_turn(s: &State, plan: &Plan, acts: &[Act], value: f32) -> String {
+  let me = s.turn; let att = s.attack; let def = enemy(att);
+  let maps = [route(s, 1000), route(s, 1001)];
+  let name = |i: usize| { let u = &s.units[i]; format!("{}{}{}", if u.team == 0 { 'J' } else { 'B' }, u.n, if u.c > 0 { "(chien)" } else { "" }) };
+  let near = |t: u8, k: usize| s.live(t).filter(|&i| !s.units[i].dog() && rd(&maps[k], s.units[i].x, s.units[i].y) <= rd(&maps[1 - k], s.units[i].x, s.units[i].y)).count();
+  let mut out: Vec<String> = vec![];
+  let site_n = |k: usize| if k == 0 { "A" } else { "B" };
+  if let Some((bx, by)) = s.bomb {
+    if me == att { out.push(format!("Bombe posée : je garde la case de la bombe ({},{}) sous le feu.", bx, by)) }
+    else { let bm = route(s, idx(bx, by) as u16);
+      let k = s.live(def).filter(|&i| s.units[i].has(KIT)).min_by_key(|&i| rd(&bm, s.units[i].x, s.units[i].y));
+      out.push(match k { Some(k) => format!("Reprise : {} (kit) est à {} cases de la bombe, les autres le couvrent.", name(k), rd(&bm, s.units[k].x, s.units[k].y)), None => "Reprise : il faut récupérer un kit.".into() }) }
+  } else if me == att {
+    let (a, b) = (near(def, 0), near(def, 1));
+    out.push(format!("Attaque sur le site {} : défense vue {} côté A, {} côté B.", site_n(plan.target), a, b));
+    if let Some(c) = s.live(att).find(|&i| s.units[i].carry()) { out.push(format!("Porteur {} à {} cases du site.", name(c), rd(&maps[plan.target], s.units[c].x, s.units[c].y))) }
+    if s.clock[0] < 200 { out.push(format!("Plus que {} s : il faut forcer.", s.clock[0])) }
+  } else {
+    out.push(format!("Défense : menace {} côté A, {} côté B → je veux {:.0} défenseur(s) en A et {:.0} en B.", near(att, 0), near(att, 1), plan.need[0], plan.need[1]));
+  }
+  for a in acts {
+    let t = match *a {
+      Act::Attack { u, p, kind } => { let (x, y) = ((p % 17) as i32, (p / 17) as i32); let v = s.at(x, y, Some(u as usize)).map(|v| name(v)).unwrap_or("la zone".into());
+        format!("{} {} {}", name(u as usize), if kind == 1 { "poignarde" } else if kind == 2 { "lâche une rafale sur" } else { "tire sur" }, v) }
+      Act::Watch { u, d } => format!("{} surveille vers {}", name(u as usize), ["le N", "le NE", "l'E", "le SE", "le S", "le SO", "l'O", "le NO"][d as usize]),
+      Act::Grenade { u, p, k } => format!("{} lance {} en ({},{})", name(u as usize), NAMES[k as usize], p % 17, p / 17),
+      Act::Move { u, path, len } => { let c = path[len as usize - 1]; format!("{} va en ({},{})", name(u as usize), c % 17, c / 17) }
+      Act::Plant { u } => format!("{} pose la bombe", name(u as usize)),
+      Act::Defuse { u } => format!("{} désamorce", name(u as usize)),
+      Act::Reload { u } => format!("{} recharge", name(u as usize)),
+      Act::Pickup { u, k } => format!("{} ramasse {}", name(u as usize), NAMES[k as usize]),
+      Act::Hand { u, to, k } => format!("{} passe {} à {}", name(u as usize), NAMES[k as usize], name(to as usize)),
+      Act::Cash { u } => format!("{} prend la mallette", name(u as usize)),
+      Act::Rotate { u, .. } => format!("{} tourne son bouclier", name(u as usize)),
+      Act::End => "fin du tour".into(),
+    };
+    out.push(t);
+  }
+  out.push(format!("Estimation après la riposte prévue : {:.0}/100.", value.clamp(0.0, 100.0)));
+  out.join(" · ")
+}

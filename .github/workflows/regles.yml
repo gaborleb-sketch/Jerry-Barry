@@ -41,3 +41,5 @@ jobs:
         run: node js/verifier.cjs
       - name: Niveau normal du cerveau inchangé (gelé, sert de référence)
         run: node js/empreinte.cjs verifier
+      - name: Copie rapide du niveau normal (utilisée par l'arène) identique au normal
+        run: NIVEAU=reference node js/empreinte.cjs verifier

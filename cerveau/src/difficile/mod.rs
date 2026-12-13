@@ -18,9 +18,10 @@ impl Niveau for Difficile {
   }
   fn jouer(s: &State, plan: &mut ai::Plan, graine: u64, r: &Reflexion) -> (Vec<Act>, f32, usize, String) {
     ai::update_plan(s, plan, graine);
-    let b = ai::Budget { beam: r.beam, cands: r.cands, reply_beam: r.reply_beam, threads: r.threads };
-    let (acts, v, n) = ai::decide(s, plan, &ai::Params::default(), &b);
+    let b = ai::Budget { beam: r.beam, cands: r.cands, reply_beam: r.reply_beam, threads: r.threads, deep: r.deep, deep_replies: r.deep_replies, deep_beam: r.deep_beam };
+    let (acts, v, n) = ai::decide(s, plan, &ai::params(), &b);
     let why = ai::explain_turn(s, plan, &acts, v);
     (acts, v, n, why)
   }
+  fn regler(poids: &[f32]) -> bool { ai::set_params(poids) }
 }
