@@ -1,5 +1,5 @@
 // Achats et placement : décider d'économiser ou de tout dépenser, et où se poser.
-use crate::ai::*;
+use super::ai::*;
 use crate::engine::*;
 
 /// Un style d'achat : ce que l'IA valorise (armes, armure, grenades).

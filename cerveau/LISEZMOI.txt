@@ -3,8 +3,10 @@ CERVEAU DE JERRY CONTRE BARRY (IA en Rust)
 
 Ce qu'il contient
 - src/engine.rs : les règles du jeu, recopiées du moteur JavaScript (vérifiées coup par coup).
-- src/ai.rs     : l'évaluation d'une position, la recherche du tour et de la riposte, le plan de round.
-- src/econ.rs   : les achats (économiser ou dépenser) et le placement.
+- src/normal/    : le niveau NORMAL, GELÉ (référence) : ai.rs (évaluation, recherche du tour et de la riposte,
+                  plan de round) et econ.rs (achats et placement). Ne pas le modifier.
+- src/difficile/ : le niveau DIFFICILE, mêmes fichiers, à améliorer.
+- src/niveau.rs  : ce que chaque niveau sait faire ; src/main.rs : le serveur (cerveau serve normal|difficile).
 - js/           : le moteur JavaScript du jeu (construit depuis ../site/regles/regles.js) et les scripts de match contre Omega.
 
 IMPORTANT : le dossier cerveau doit rester dans le dépôt, à côté du dossier site
@@ -23,6 +25,10 @@ Compiler (dans PowerShell)
 Vérifier que le moteur Rust = le moteur du jeu
   node js\verifier.cjs
   → chaque ligne doit finir par « choix différents 0 · résultats différents 0 ».
+
+Vérifier que le niveau normal n'a pas changé (il est gelé)
+  node js\empreinte.cjs verifier
+  → « différences 0 ». Après un changement des RÈGLES du jeu seulement : node js\empreinte.cjs generer
 
 Jouer contre Omega (20 BO5, moitié en Jerry, moitié en Barry)
   node js\match.cjs 20

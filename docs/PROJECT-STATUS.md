@@ -14,6 +14,12 @@ Mis à jour le 12 décembre 2026.
 - L'IA Rust « cerveau » est dans `cerveau/`. Ses tables (armes, prix, zones, véhicules, caisses) sont générées depuis `regles.js` à la compilation. Les poids et parties enregistrées restent hors dépôt.
 - L'ancien simulateur Python (`JerryBarry_V22.py`) et les anciens scripts de build sont archivés dans `archives/` : ils ne font plus foi.
 
+## Cerveau : niveaux normal et difficile (13 décembre, en cours sur `claude/cerveau-difficile`)
+
+- Le cerveau a maintenant deux niveaux : `cerveau serve normal` (par défaut, celui du site local et de `match.cjs`) et `cerveau serve difficile`.
+- **Le niveau normal est gelé** (`cerveau/src/normal/`, avec `styles.txt` et la réflexion 60,32,30 de `JOUER.bat`) : il sert de référence pour mesurer le niveau difficile. `node js/empreinte.cjs verifier` rejoue 4 parties enregistrées (296 demandes) et exige des réponses identiques ; GitHub refait ce contrôle.
+- Le niveau difficile (`cerveau/src/difficile/`) part d'une copie du normal et sera amélioré pas à pas, chaque changement mesuré dans une arène (prochaine étape).
+
 ## Règles du 12 décembre (en production)
 
 - Bouclier total sur ses 3 directions (sauf feu sous ses pieds et grenade derrière lui), chiens à 0 € et Nonos à 3 chiens, Minigun à 500 € avec paliers 1-2-3, Double à 2 dégâts en surveillance, feu du lance-flammes qui ignore l'armure, AWP bloquée seulement par un ennemi adjacent, tir à travers les alliés.
