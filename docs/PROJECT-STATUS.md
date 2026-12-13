@@ -27,6 +27,10 @@ Mis à jour le 13 décembre 2026.
 - **Poids réglés + recherche 2 fois plus large** (120,64,60) : 89 matchs sur 100 (89 %), 282 manches sur 378, **+356 Elo** (−88 / +148). C'est la réflexion de `JOUER-DIFFICILE.bat`.
 - Premières mesures (13 décembre, 48 parties chacune) : recherche 2 fois plus large +72 Elo (± 100, non significatif), recherche à 3 tours −28 Elo. Omega est trop faible pour servir de mesure (le normal gagne 8 matchs sur 8, 24 manches sur 25).
 
+## Règle du 13 décembre : surveillance
+
+- On ne peut plus mettre une surveillance dans une direction où un ennemi est déjà touchable (la surveillance n'est pas une attaque directe : avec le Double, elle faisait 2 dégâts d'un coup). Une surveillance ne tire que pendant le tour adverse. Écrit dans `site/regles/regles.js`, recopié dans `cerveau/src/engine.rs` ; test dans `cerveau/js/regles.cjs`. L'empreinte du niveau normal a été régénérée (521 demandes).
+
 ## Règles du 12 décembre (en production)
 
 - Bouclier total sur ses 3 directions (sauf feu sous ses pieds et grenade derrière lui), chiens à 0 € et Nonos à 3 chiens, Minigun à 500 € avec paliers 1-2-3, Double à 2 dégâts en surveillance, feu du lance-flammes qui ignore l'armure, AWP bloquée seulement par un ennemi adjacent, tir à travers les alliés.

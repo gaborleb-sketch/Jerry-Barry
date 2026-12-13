@@ -35,4 +35,10 @@
 - **Pleine puissance :** une copie du cerveau par cœur (workers) ; chaque tour est partagé entre elles (`cerveau/js/partage.cjs`, demandes `PART`/`FIN` de `cerveau/src/session.rs`). Le choix est exactement celui du programme du PC, avec la même réflexion. Seul le temps de réflexion dépend de l'ordinateur du joueur.
 - **Exactitude :** `node js/test-partage.cjs` (aussi lancé par GitHub) rejoue 296 demandes : réponses identiques à pleine réflexion. Le navigateur calcule exp/tanh avec une autre bibliothèque que Windows : quand deux tours sont presque à égalité, le choix peut rarement différer (1 réponse sur 296 à la réflexion réduite du test).
 - **Normal du site :** joué par `src/reference/` (copie rapide exacte du normal gelé), qui sait partager sa réflexion ; le normal gelé lui-même n'est pas modifié.
-- **Origine :** reprend le travail de la PR #7 (Codex : cerveau dans un worker, adaptateur, compilation sur Vercel), adapté aux deux niveaux. Le changement de règle de la PR #7 (tir de surveillance immédiat) n'en fait pas partie.
+- **Origine :** reprend le travail de la PR #7 (Codex : cerveau dans un worker, adaptateur, compilation sur Vercel), adapté aux deux niveaux, ainsi que sa règle de surveillance (ci-dessous).
+
+## 13 décembre 2026 — La surveillance n'est pas une attaque directe
+
+- **Décision (Gabin) :** impossible de mettre une surveillance dans une direction où un ennemi est déjà touchable ; une surveillance ne se déclenche que pendant le tour adverse.
+- **Motif :** avec le Double (2 dégâts en surveillance), surveiller un ennemi déjà en vue revenait à une attaque à 2 dégâts pour 1 action ; l'IA s'en servait.
+- **Origine :** commit de Codex (PR #7), repris dans la PR #14.
