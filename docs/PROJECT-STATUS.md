@@ -27,6 +27,14 @@ Mis à jour le 13 décembre 2026.
 - **Poids réglés + recherche 2 fois plus large** (120,64,60) : 89 matchs sur 100 (89 %), 282 manches sur 378, **+356 Elo** (−88 / +148). C'est la réflexion de `JOUER-DIFFICILE.bat`.
 - Premières mesures (13 décembre, 48 parties chacune) : recherche 2 fois plus large +72 Elo (± 100, non significatif), recherche à 3 tours −28 Elo. Omega est trop faible pour servir de mesure (le normal gagne 8 matchs sur 8, 24 manches sur 25).
 
+## Mode de jeu « Compteur de tours » (13 décembre)
+
+- Au menu, « Mode de jeu » : **Chronomètre** (inchangé, par défaut) ou **Compteur de tours**. Le choix vaut pour Barry (cerveau difficile/normal, Oméga), les deux joueurs sur la tablette et les salons en ligne créés ensuite ; il est retenu par le navigateur.
+- Compteur de tours : 40 au départ, −1 à la fin de chaque tour des attaquants ; à la pose de la bombe il repart à 40 et baisse à la fin de chaque tour des défenseurs. À 0 : défenseurs gagnants si la bombe n'est pas posée, explosion (attaquants gagnants) sinon. Le temps réel ne compte pas. Les deux valeurs se règlent dans « Paramètres avancés » (1 à 99).
+- Moteur : `site/regles/regles.js` (`s.mode`, `s.tours`, `s.toursMax`, baisse dans `endTurn` après les éliminations, remise à la pose dans `plant`). Le serveur des salons reçoit le mode à la création (`options`) et n'applique plus le temps réel dans ce mode. Affichage : `site/gabarits/compteur-tours.js`.
+- Les IA lisent le compteur comme un chronomètre (1 tour = 16 s, plafonné à 600 s), ce qui correspond à leur simulation (8 s par action) : pas de changement du cerveau Rust. L'arène IA contre IA du PC (`cerveau/js/arene.cjs`) reste en mode chronomètre.
+- Tests : `site/tests/compteur-tours.mjs` (28 cas : baisses, pose et désamorçage au dernier tour, expiration, éliminations, manches, changement de camp, surveillance) et `site/tests/salon-tours.mjs` (salon en ligne avec un faux stockage : synchronisation, temps réel sans effet, reconnexion, manche suivante). Lancés par `npm test` et GitHub.
+
 ## Règle du 13 décembre : interdit de passer son tour
 
 - On ne peut terminer son tour avant d'avoir joué ses 2 actions que si aucune de ses unités ne peut se déplacer (`canPass` dans `site/regles/regles.js`, `can_pass` dans `cerveau/src/engine.rs`). Le bouton « Terminer le tour » est grisé sinon ; le serveur des salons, Oméga et le cerveau refusent aussi. Évite les rounds où personne n'avance. Les 80 parties de référence et l'empreinte du normal ont été régénérées.
@@ -63,3 +71,4 @@ Mettre cette page à jour après chaque changement de statut, décision ou livra
 Branche ui/effets-tactiques sur 476a9b1. Rendu du hangar classique, sans dépendance à la refonte Phaser. Vérifier le gabarit à la fusion des branches surveillance et inventaire.
 
 La branche effets inclut main f545fc3, supprime le libellé de réaction et présente le résultat de manche et de match avec un effet distinct pour explosion et désamorçage.
+La prévisualisation réunit les inventaires de la PR #10 et les animations de la PR #13 avec le compteur de tours de main (9e4b193).

@@ -1,4 +1,4 @@
-export function game(initial=null){
+export function game(initial=null,options=null){
 
 /*@@REGLES@@*/
 function noteCause(){}function onKill(){}function onToss(){}
@@ -40,8 +40,8 @@ case 'hand':requireIt(typeof a.k==='string'&&hand(u,unit(a.to),a.k));return;
 case 'plant':requireIt(t===s.attack&&!u.dog&&carry(u)&&site(u.x,u.y)&&!s.bomb&&s.ap===2);plant(u);return;
 case 'defuse':requireIt(t!==s.attack&&!u.dog&&u.inv.includes('Kit')&&s.bomb&&dist(u,s.bomb)===0&&s.ap===2&&!effect(u.x,u.y,'fire'));walkClose();defuse(u);return;
 default:reject('Action inconnue.');}}
-function advance(seconds){let changed=false;fx=[];trace=[];while(seconds>0&&s.stage==='play'){let press=s.bomb?enemy(s.attack):s.attack;if(s.turn===press){let k=s.bomb?'defuse':'attack';let d=Math.min(seconds,s.clock[k]);s.clock[k]-=d;seconds-=d;if(s.clock[k]===0){walkClose();finish(s.bomb?s.attack:enemy(s.attack),'temps écoulé');changed=true}}else{break}}return changed}
+function advance(seconds){if(s.mode==='tours')return false;let changed=false;fx=[];trace=[];while(seconds>0&&s.stage==='play'){let press=s.bomb?enemy(s.attack):s.attack;if(s.turn===press){let k=s.bomb?'defuse':'attack';let d=Math.min(seconds,s.clock[k]);s.clock[k]-=d;seconds-=d;if(s.clock[k]===0){walkClose();finish(s.bomb?s.attack:enemy(s.attack),'temps écoulé');changed=true}}else{break}}return changed}
 function resetRound(){if(s.stage==='matchEnd')fresh(false);else if(s.stage==='roundEnd'){s.round++;prepareRound()}else reject('Round non terminé.')}
-if(initial){s=initial;s.ai=false}else fresh(false);
+if(initial){s=initial;s.ai=false}else fresh(false,options);
 return {get:()=>s,apply,advance,resetRound,events:()=>fx,trace:()=>trace,legalPaths:id=>[...walkPaths(unit(id)).values()]};
 }

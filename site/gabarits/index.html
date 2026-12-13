@@ -130,7 +130,42 @@ body.gameScreen header button{min-height:31px;padding:4px 8px;font-size:12px}
 }
 .aiDifficulty{display:flex;justify-content:center;align-items:center;gap:8px;margin:12px auto}.aiDifficulty select{min-width:120px}.aiLabResults{text-align:left}.aiLabResults p{font-size:13px}.aiStrategyInfo{margin:5px 0;font-size:11px;color:#b9dbe8}.aiStrategyInfo p{margin:4px 0}
 .replaybar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 16px;background:#1a2934;border-bottom:1px solid #405463}.replaybar[hidden]{display:none!important}.replaybar strong{color:#e8c981}.replay-file{display:none}.replaybar input[type=range]{flex:1;min-width:120px;accent-color:#b7e5d6}.replay-status{font-size:12px;color:#b7c8d3}.replay-active #app{pointer-events:none;user-select:none}.replayMovingPawn{position:absolute!important;z-index:20!important;margin:0!important;transition:transform 130ms linear!important;inset:auto;right:auto;bottom:auto;pointer-events:none}.replay-active .replaybar{position:sticky;top:0;z-index:30}
-#gear{background:#101d28;border-top:1px solid #496172;flex:none;position:sticky;bottom:0;z-index:25;max-height:30dvh;overflow:auto;font-size:12px;font-variant-numeric:tabular-nums}#gear:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(335px,1fr));gap:1px;background:#374858}#gear section{background:#13232f;padding:5px 12px}#gear header{padding:3px 0;background:none;color:#80ceff;font-weight:800;min-height:0}#gear section+section header{color:#ffa3a2}#gear article{display:grid;grid-template-columns:35px 1fr 85px 1.65fr;gap:4px;padding:3px;border-top:1px solid #ffffff12}#gear .active,.receipt{background:#514328;color:#ffe09a}.receipt{padding:10px;border-radius:8px;margin:6px 0;font-weight:700}.replaybar{flex:none}.ordnance{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:23}.cell.pending:after{animation:warn .7s infinite alternate}@keyframes warn{to{transform:scale(1.35);color:white}}.board>.cell.smoke{background:radial-gradient(ellipse,#eff5f9dd,#9baeba99)!important}.board>.cell.fire{background:radial-gradient(ellipse at bottom,#ffce54bb,#f04a2499,transparent)!important}body.replay-active:not(.gameScreen){padding-bottom:0}body.replay-active:not(.gameScreen) #app{min-height:62dvh}body.replay-active:not(.gameScreen) #gear{position:fixed;left:0;right:0}body.replay-active:not(.gameScreen) #app{padding-bottom:185px}</style><link rel="apple-touch-icon" href="/icon.png"><link rel="stylesheet" href="/victory.css"></head><body><header><h1>JERRY / BARRY <small>LAB · V3 Adaptative</small></h1><div class="row"><button onclick="document.getElementById('notesJB').showModal()">Patch notes</button><dialog id="notesJB" style="border:1px solid #597782;border-radius:14px;background:#17242d;color:white;line-height:1.7"><strong>Équilibrage · 12 décembre</strong><ul><li>Bouclier · bloque absolument tous les dégâts des 3 directions protégées</li><li>AWP · tir impossible seulement si un ennemi est adjacent</li><li>Minigun · 500 €, dégâts 1 puis 2 puis 3 sans retomber</li><li>Double pistolet · 2 dégâts en surveillance</li><li>Lance-flammes · le feu ignore l’armure</li><li>Nonos · 3 chiens, plus d’argent pour un chien tué</li><li>On tire à travers ses alliés</li></ul><strong>Équilibrage · 8 décembre</strong><ul><li>AWP · 400 € → 500 €</li><li>Armure lourde · 250 €</li><li>Grenade explosive · 50 €</li><li>Bouclier · 3 cases par déplacement</li><li>Fusil à pompe · 2 dégâts</li><li>Lance-roquettes · 500 €, cible ennemie obligatoire</li></ul><form method="dialog"><button>Fermer</button></form></dialog><button id="replayOpen" title="Ouvrir un replay de partie">Spectateur</button><button id="new">Nouvelle partie</button><button id="rules">Règles</button><select id="fxRate" aria-label="Vitesse des effets" style="background:#263846;color:white;border:1px solid #536576;border-radius:6px;padding:5px"><option value="0.5">Effets ×0,5</option><option value="1" selected>Effets ×1</option><option value="2">Effets ×2</option></select><button id="pause">Pause</button></div></header><section id="replayBar" class="replaybar" aria-label="Commandes du spectateur" hidden><strong>Spectateur</strong><button id="replayChoose">Ouvrir un replay JSON</button><input id="replayFile" class="replay-file" type="file" accept=".json,application/json"><button id="replayPrev" disabled aria-label="Image précédente">◀</button><button id="replayPlay" disabled>Lire</button><button id="replayNext" disabled aria-label="Image suivante">▶</button><input id="replayRange" type="range" min="0" max="0" value="0" disabled aria-label="Avancement du replay"><select id="replaySpeed" aria-label="Vitesse de lecture"><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select><span id="replayStatus" class="replay-status">Choisis le fichier JSON d’une partie.</span><button id="replayClose">Fermer</button></section><main id="app"></main><script>'use strict';
+#gear{background:#101d28;border-top:1px solid #496172;flex:none;position:sticky;bottom:0;z-index:25;max-height:30dvh;overflow:auto;font-size:12px;font-variant-numeric:tabular-nums}#gear:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(335px,1fr));gap:1px;background:#374858}#gear section{background:#13232f;padding:5px 12px}#gear header{padding:3px 0;background:none;color:#80ceff;font-weight:800;min-height:0}#gear section+section header{color:#ffa3a2}#gear article{display:grid;grid-template-columns:35px 1fr 85px 1.65fr;gap:4px;padding:3px;border-top:1px solid #ffffff12}#gear .active,.receipt{background:#514328;color:#ffe09a}.receipt{padding:10px;border-radius:8px;margin:6px 0;font-weight:700}.replaybar{flex:none}.ordnance{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:23}.cell.pending:after{animation:warn .7s infinite alternate}@keyframes warn{to{transform:scale(1.35);color:white}}.board>.cell.smoke{background:radial-gradient(ellipse,#eff5f9dd,#9baeba99)!important}.board>.cell.fire{background:radial-gradient(ellipse at bottom,#ffce54bb,#f04a2499,transparent)!important}body.replay-active:not(.gameScreen){padding-bottom:0}body.replay-active:not(.gameScreen) #app{min-height:62dvh}body.replay-active:not(.gameScreen) #gear{position:fixed;left:0;right:0}body.replay-active:not(.gameScreen) #app{padding-bottom:185px}
+/* Inventaires du hangar classique */
+#app .inventory{display:grid;align-content:start;gap:8px;min-width:0;overflow:auto;scrollbar-width:thin;padding:2px}
+.inventory section{--accent:#78ccff;border:1px solid #354858;border-radius:9px;overflow:hidden;background:#14232f}
+.inventory .sideB{--accent:#ff918b}
+.inventory .floorList{--accent:#ffdc81;border-color:#927541}
+.inventory h3{display:flex;justify-content:space-between;align-items:center;margin:0;padding:9px 10px;color:var(--accent);font-size:14px;letter-spacing:.06em;background:color-mix(in srgb,var(--accent) 10%,#10202a)}
+.inventory h3 small{font-size:12px;letter-spacing:0}
+#app .inventory button{display:grid;grid-template-columns:34px minmax(0,1fr);align-items:center;gap:8px;width:100%;border:0;border-top:1px solid #31424f;background:transparent;text-align:left;border-radius:0;padding:7px 9px;color:#eef6fa;font:600 13px/1.3 system-ui;min-height:0;white-space:normal;overflow-wrap:anywhere}
+#app .inventory button:hover,#app .inventory .picked{background:color-mix(in srgb,var(--accent) 14%,#10202a);box-shadow:inset 3px 0 var(--accent)}
+.inventory button>b{font:bold 16px monospace;text-align:center;padding:6px 0;border-radius:5px;color:var(--accent);background:#091925}
+.inventory button div>span{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.inventory button svg{width:26px;height:17px;fill:currentColor;color:#fff}
+.inventory button small{margin-left:auto;color:#d4e2eb;font:600 11px system-ui}
+.inventory .slots{margin-top:4px;font-size:12px;font-weight:500;color:#a6bbc9}
+.inventory .slots em{font-style:normal;padding:1px 5px;background:#273e50;border-radius:4px;color:#dcebf7}
+.inventory .slots .objective{background:#ffda82;color:#272319;font-weight:800}
+#app .inventory .out{opacity:.6;filter:grayscale(1)}
+#app .inventory .floorList button{color:#ffe3a2}
+#app .inventory .floorList button>b{font-size:14px}
+.board .cell.invFocus{outline:3px solid #ffdc72!important;outline-offset:-2px;z-index:16}
+#app .board .cell .groundLoot.named{z-index:10;pointer-events:auto;cursor:help;display:flex;flex-direction:column;justify-content:center;gap:0;inset:2px;width:auto;height:auto;color:#fff1b7;background:#241e14f5;border:2px solid #ffcf55;box-shadow:0 1px 5px #1a100b}
+#app .groundLoot.named svg{width:75%;height:44%;flex-shrink:1;min-height:0;fill:currentColor}
+#app .groundLoot.named .lootCount{top:-5px;right:-4px;border-radius:50%;background:#ffcf55;color:#201707;font:bold 11px/15px monospace;min-width:15px;text-align:center}
+.named .itemName,.named .priority{font:800 clamp(7px,1.22cqw,13px)/1.1 system-ui;letter-spacing:-.03em}
+.named .priority{display:block;width:100%;text-align:center;background:#ffda80;color:#181a1c}
+#app .board .cell .groundLoot.named.occupied{inset:auto -3px -4px 26%;height:auto;min-height:15px;border-width:1px}
+#app .named.occupied svg{display:none}
+@media(min-width:1050px) and (orientation:landscape){
+ #app.gameScreen:has(.inventory){grid-template-columns:clamp(242px,19vw,304px) minmax(0,1fr) clamp(230px,22vw,300px)}
+ #app.gameScreen .inventory{grid-column:1;grid-row:1/4}
+ #app.gameScreen:has(.inventory) .boardPane{grid-column:2}
+ #app.gameScreen:has(.inventory) :is(.topmsg,.controlPane,.netBanner){grid-column:3}
+}
+@media(max-height:820px){#app .inventory button{padding:4px 6px;font-size:12px}.inventory .slots{margin-top:1px;font-size:11px}}
+</style><link rel="apple-touch-icon" href="/icon.png"><link rel="stylesheet" href="/victory.css"></head><body><header><h1>JERRY / BARRY <small>LAB · V3 Adaptative</small></h1><div class="row"><button onclick="document.getElementById('notesJB').showModal()">Patch notes</button><dialog id="notesJB" style="border:1px solid #597782;border-radius:14px;background:#17242d;color:white;line-height:1.7"><strong>Équilibrage · 12 décembre</strong><ul><li>Bouclier · bloque absolument tous les dégâts des 3 directions protégées</li><li>AWP · tir impossible seulement si un ennemi est adjacent</li><li>Minigun · 500 €, dégâts 1 puis 2 puis 3 sans retomber</li><li>Double pistolet · 2 dégâts en surveillance</li><li>Lance-flammes · le feu ignore l’armure</li><li>Nonos · 3 chiens, plus d’argent pour un chien tué</li><li>On tire à travers ses alliés</li></ul><strong>Équilibrage · 8 décembre</strong><ul><li>AWP · 400 € → 500 €</li><li>Armure lourde · 250 €</li><li>Grenade explosive · 50 €</li><li>Bouclier · 3 cases par déplacement</li><li>Fusil à pompe · 2 dégâts</li><li>Lance-roquettes · 500 €, cible ennemie obligatoire</li></ul><form method="dialog"><button>Fermer</button></form></dialog><button id="replayOpen" title="Ouvrir un replay de partie">Spectateur</button><button id="new">Nouvelle partie</button><button id="rules">Règles</button><select id="fxRate" aria-label="Vitesse des effets" style="background:#263846;color:white;border:1px solid #536576;border-radius:6px;padding:5px"><option value="0.5">Effets ×0,5</option><option value="1" selected>Effets ×1</option><option value="2">Effets ×2</option></select><button id="pause">Pause</button></div></header><section id="replayBar" class="replaybar" aria-label="Commandes du spectateur" hidden><strong>Spectateur</strong><button id="replayChoose">Ouvrir un replay JSON</button><input id="replayFile" class="replay-file" type="file" accept=".json,application/json"><button id="replayPrev" disabled aria-label="Image précédente">◀</button><button id="replayPlay" disabled>Lire</button><button id="replayNext" disabled aria-label="Image suivante">▶</button><input id="replayRange" type="range" min="0" max="0" value="0" disabled aria-label="Avancement du replay"><select id="replaySpeed" aria-label="Vitesse de lecture"><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select><span id="replayStatus" class="replay-status">Choisis le fichier JSON d’une partie.</span><button id="replayClose">Fermer</button></section><main id="app"></main><script>'use strict';
 /*@@REGLES@@*/
 function noteCause(){}function onKill(){}function onToss(u,p,k){if(!aiSimulating)toss={a:{x:u.x,y:u.y},b:{x:p.x,y:p.y},k}}
 function groundPanel(parent,p){let stuff=s.drops.filter(o=>o.x===p.x&&o.y===p.y),cash=s.brief&&p.x===CASH.x&&p.y===CASH.y;if(!stuff.length&&!cash)return;let a=panel(parent,'Objets au sol · '+String.fromCharCode(65+p.x)+(p.y+1)),list=el('div','','lootList');if(cash){let rr=el('div','','lootRow');rr.append(cashIcon(),el('span','Mallette : +500 € (2 actions)'));list.append(rr)}for(let o of stuff){let rr=el('div','','lootRow');rr.append(groundIcon(o.k),el('span',o.k));list.append(rr)}a.append(list);label(a,'Place une unité sur cette case puis utilise une action pour ramasser.');return a}
@@ -160,8 +195,8 @@ let lay=el('div','','layout');app.append(lay);let left=el('div'),right=el('aside
 let info=panel(right,deploying?'Déploiement caché':'Tour en cours');info.classList.add('turnPanel');let hud=el('div','','hud'),teamBox=el('div');teamBox.append(el('div',names[t],'teamName turn'+t),el('div',deploying?'Placement':t===s.attack?'Attaque':'Défense','turnCaption'));hud.append(teamBox);if(!deploying){let ap=el('div','','ap');ap.setAttribute('aria-label',s.ap+' actions restantes');for(let i=0;i<2;i++)ap.append(el('b','',i<s.ap?'on':''));hud.append(ap)}info.append(hud);if(!deploying&&s.walk){let w=el('div','','walkCounter');w.append(el('strong',s.walk.id+' · Déplacement en cours'),el('span',s.walk.left+' / '+s.walk.total+' cases restantes'));let dots=el('div','','walkDots');for(let i=0;i<s.walk.total;i++)dots.append(el('b','',i<s.walk.left?'on':''));w.append(dots);if(!paused&&(!net||net.team===s.turn))w.append(btn('Terminer le déplacement',endWalkUI,false,'primary'));info.append(w)}if(deploying){label(info,'Sélectionne une unité puis une case libre de ta zone. L’adversaire est masqué.');info.append(btn('Valider le déploiement',nextDeploy,false,'primary'));}else{let c=el('div',`${s.bomb?'Désamorçage':'Attaque'} ${fmt(s.clock[s.bomb?'defuse':'attack'])}`,'clock');c.id='clock';info.append(c);let tt=el('small',s.turn===(s.bomb?enemy(s.attack):s.attack)?'Chronomètre actif':'Tour sans limite de temps');tt.id='turnclock';info.append(tt);label(info,`Jerry ${live('J').length} unités · Barry ${live('B').length} unités`);label(info,`Argent : ${s.money.J} € / ${s.money.B} €`);if(moving)info.append(el('div','Déplacement en cours…','movingNotice'));if(paused)label(info,'Partie en pause');if(s.ai&&t==='B')label(info,'Barry réfléchit…');}
 let list=panel(right,'Unités');list.classList.add('unitPanel');let ur=row(list,'row unitlist');for(let v of live(net?net.team:t)){let b=btn(v.id+' · '+weaponLabels[v.w],()=>{selected=v.id;shieldPreview=null;mode='move';render()},!deploying&&(moving||paused||s.ai&&t==='B'),selected===v.id?'on':'');b.append(svgIcon(v.w));ur.append(b)}let ep=null;if(!deploying){ep=panel(right,'Équipement adverse');ep.classList.add('enemyPanel');let er=row(ep,'enemylist');for(let v of live(enemy(net?net.team:t))){let b=btn('',()=>{inspected=v.id;render()});b.append(svgIcon(v.w),document.createTextNode(v.id+' · '+v.w));er.append(b)}let e=unit(inspected);if(alive(e)){label(ep,e.id+' · '+e.w+' · '+e.hp+' PV · armure '+e.armor);label(ep,'Portée '+W[e.w].r+' · mobilité '+mobility(e)+(e.loaded?'':' · déchargée')+' · '+(e.inv.join(', ')||'aucun accessoire'))}ep.append(btn('Détail des gains',()=>{ecoOpen=!ecoOpen;render()}));if(ecoOpen)showLedger(ep)}let details=panel(right,u?`${u.id} · ${u.w}`:'Sélectionne une unité');details.classList.add('actionPanel');if(u){let w=W[u.w];label(details,`${u.hp} PV · armure ${u.armor} · portée ${w.r} · mouvement ${mobility(u)}${!u.dog&&u.inv.includes(SHOES)?' (+1 chaussures)':''}`);label(details,`${u.inv.join(' · ')||'Aucun objet'}${!u.loaded?' · Déchargée':''}${u.w==='Minigun'?' · Prochain tir '+Math.min(u.cad+1,3):''}${u.blind?' · Aveuglé : '+u.blind+' tour(s)':''}`);if(u.w==='AWP'&&live(enemy(u.t)).some(v=>dist(u,v)<=1))label(details,'AWP : tir bloqué, ennemi adjacent.');if(u.w==='Flammes')label(details,'Traînée de feu : 2 tours adverses.');if(u.w==='Bouclier'&&(deploying||u.t===t&&!paused&&!moving))shieldPad(details,u,deploying);if(!deploying&&u.t===t&&!(s.ai&&t==='B')&&!paused&&!moving){let act=row(details,'row actions');let add=(txt,m,disabled=false,k='')=>act.append(btn(txt,()=>{shieldPreview=null;setMode(m,k)},disabled||(m==='move'?!canStartWalk(u):s.ap<1),mode===m&&(!k||k===item)?'on':''));add('Déplacer · '+movementLeft(u)+' cases','move');add(u.dog?'Mordre':'Attaquer','shoot',!u.loaded||!!u.blind&&!u.dog||u.w==='AWP'&&live(enemy(u.t)).some(v=>dist(u,v)<=1));if(!u.dog&&u.w!=='Bouclier')add('Couteau','knife');if(u.w==='Assaut')add('Rafale (2)','burst',s.ap<2||!!u.blind);if(!u.dog)add(u.watch!==null?'Surveillance '+arrows[u.watch]:'Surveillance','watch',!canWatch(u));if(W[u.w].reload)act.append(btn('Recharger',()=>{if(net){sendNet({op:'reload',id:u.id});return}u.loaded=true;u.watch=null;spend()},u.loaded||s.ap<1));if(!u.dog)for(let k of [...new Set(u.inv.filter(k=>['Explosive','Fumigène','Flashbang','Molotov'].includes(k)))])add(k,'grenade',false,k);if(s.brief&&u.x===CASH.x&&u.y===CASH.y){let bb=btn('',()=>{if(net){sendNet({op:'cash',id:u.id});return}collectCash(u)},s.ap<CASH.cost,'lootButton');bb.append(cashIcon(),document.createTextNode('Ramasser la mallette +500 € (2 actions)'));act.append(bb)}for(let o of s.drops.filter(o=>o.x===u.x&&o.y===u.y)){let bb=btn('',()=>pickup(u,o.k),s.ap<1||(u.dog?u.inv.length>0:!W[o.k]&&free(u)<=0),'lootButton');bb.append(groundIcon(o.k),document.createTextNode('Ramasser '+o.k+' (1 action)'));act.append(bb)}for(let k of [...new Set(u.inv)])add('Donner '+k,'hand',false,k);if(!u.dog&&carry(u)&&site(u.x,u.y)&&!s.bomb)act.append(btn('Poser bombe (2)',()=>plant(u),s.ap<2));if(!u.dog&&u.inv.includes('Kit')&&s.bomb&&dist(u,s.bomb)===0&&t!==s.attack)act.append(btn(effect(s.bomb.x,s.bomb.y,'fire')?'Désamorçage bloqué : feu':'Désamorcer (2)',()=>defuse(u),s.ap<2||effect(s.bomb.x,s.bomb.y,'fire')));if(mode==='watch'&&canWatch(u)){let pad=row(details,'watchpad');for(let d of [7,0,1,6,-1,2,5,4,3]){if(d===-1)pad.append(el('span','◉'));else pad.append(btn(arrows[d],()=>{previewWatch=d;render()},false,previewWatch===d?'on':''))}label(details,previewWatch===null?'Choisis une direction pour afficher sa ligne.':dn[previewWatch]+' · '+watchCells(u,previewWatch).length+' case(s) surveillée(s).');details.append(btn('Confirmer la surveillance (1 action)',()=>activateWatch(u,previewWatch),!canWatchDirection(u,previewWatch)||s.ap<1,'primary'));if(previewWatch!==null&&watchTarget(u,previewWatch))label(details,'Ennemi déjà dans la ligne : utilise un tir direct.')}if(u.watch!==null)label(details,'Surveillance permanente : '+dn[u.watch]+' · '+watchCells(u,u.watch).length+' case(s).');label(details,mode==='watch'?'Choisis une direction, puis confirme.':mode==='hand'?'Touche un allié adjacent.':mode==='grenade'?'Touche une case rouge pour lancer.':mode==='move'?'Touche une case voisine vert vif. Les autres cases vertes sont accessibles en plusieurs étapes. Orange : surveillance adverse.':mode==='shield'?'Choisis une flèche puis confirme.':'Touche une cible rouge.')}}if(!deploying){let end=btn('Terminer le tour',endTurn,moving||paused||s.ai&&t==='B'||!canPass(),'primary endTurn');right.insertBefore(end,ep);right.insertBefore(details,end);let gp=inspectedGround||u;if(gp){let lootPanel=groundPanel(right,gp);if(lootPanel)right.insertBefore(lootPanel,end)}let l=panel(right,'Journal');l.classList.add('journalPanel');l.append(el('div',s.logs.join('\n'),'log'))}save();}
 function menu(){moving=false;epoch++;aiBusy=false;paused=true;let app=$('app');app.replaceChildren();let p=panel(app,'Prototype tactile · 17 × 17');p.classList.add('cover');p.append(el('h2','Hangar 17 · OMEGA · Équilibrage 1'),el('p','Mallette exposée en J8. Deux zones d’attaque (orange), deux zones de défense (bleu) sur le plan. Les couleurs Jerry/Barry suivent les rôles en jeu.'),previewMap(),btn('Jouer contre Barry (IA)',()=>fresh(true),false,'primary'),el('p'),btn('Deux joueurs sur la tablette',()=>fresh(false)));let saved;try{saved=JSON.parse(localStorage.getItem('jb-online-local-balance-01'))}catch(e){}if(saved&&saved.stage&&saved.stage!=='matchEnd'){p.append(el('p'),btn('Reprendre la partie sauvegardée',()=>{s=saved;ledger();selected=null;mode='move';paused=false;render();schedule()}))}$('pause').disabled=true;}
-$('new').onclick=()=>{if(!s||s.stage!=='play'||confirm('Abandonner la partie actuelle ?'))menu()};$('pause').onclick=()=>{if(s?.stage==='play'){paused=!paused;render();schedule()}};$('rules').onclick=()=>alert('2 actions par équipe. Interdit de passer son tour tant qu’une unité peut se déplacer. Déplacement orthogonal, tirs sur 8 directions. 2 PV. Poser/désamorcer : 2 actions sur le site/la bombe. Kit obligatoire. La surveillance ne peut pas être activée dans une direction où un ennemi peut déjà être touché. Elle se déclenche pendant le tour adverse et reste active jusqu’au tir ou à une nouvelle action du personnage. Grenades : portée 4 en losange. Fumigène et Molotov : 2 tours adverses complets. Molotov : 4 cases (la case visée, celle de droite, celle du dessous et la diagonale). Flashbang : 2 tours propres des unités aveuglées, sauf couteau et chiens. Désamorçage impossible dans le feu. Portée de tir : cases beige, cibles rouges. Les chiens utilisent les actions communes. L’AWP ne tire pas si un ennemi est adjacent (1 case autour d’elle). Le bouclier bloque absolument tous les dégâts venant des trois directions protégées (tirs, couteau, explosions, tir du lance-flammes, morsures), mais pas le feu ni la grenade posés sous ses pieds ou derrière lui. On tire à travers ses alliés, mais un ennemi arrête le tir. Un Nonos amène 3 chiens et tuer un chien ne rapporte rien. Le minigun passe de 1 à 3 dégâts en tirant sans retomber quand il bouge, et la manche suivante repart à 1. Le Double fait 2 dégâts en surveillance. Le feu du lance-flammes ignore l’armure. Le lance-flammes laisse du feu pendant 2 tours adverses. Seul le camp qui doit poser ou désamorcer dispose d’un chronomètre.');
-setInterval(()=>{if(net||!s||s.stage!=='play'||paused||moving)return;let pressured=s.bomb?enemy(s.attack):s.attack;if(s.turn===pressured){let k=s.bomb?'defuse':'attack';s.clock[k]=Math.max(0,s.clock[k]-1);if(s.clock[k]===0){finish(s.bomb?s.attack:enemy(s.attack),'temps écoulé');render();return}}let c=$('clock'),t=$('turnclock');if(c)c.textContent=`${s.bomb?'Désamorçage':'Attaque'} ${fmt(s.clock[s.bomb?'defuse':'attack'])}`;if(t)t.textContent=s.turn===pressured?'Chronomètre actif':'Tour sans limite de temps';},1000);
+$('new').onclick=()=>{if(!s||s.stage!=='play'||confirm('Abandonner la partie actuelle ?'))menu()};$('pause').onclick=()=>{if(s?.stage==='play'){paused=!paused;render();schedule()}};$('rules').onclick=()=>alert('2 actions par équipe. Interdit de passer son tour tant qu’une unité peut se déplacer. Déplacement orthogonal, tirs sur 8 directions. 2 PV. Poser/désamorcer : 2 actions sur le site/la bombe. Kit obligatoire. La surveillance ne peut pas être activée dans une direction où un ennemi peut déjà être touché. Elle se déclenche pendant le tour adverse et reste active jusqu’au tir ou à une nouvelle action du personnage. Grenades : portée 4 en losange. Fumigène et Molotov : 2 tours adverses complets. Molotov : 4 cases (la case visée, celle de droite, celle du dessous et la diagonale). Flashbang : 2 tours propres des unités aveuglées, sauf couteau et chiens. Désamorçage impossible dans le feu. Portée de tir : cases beige, cibles rouges. Les chiens utilisent les actions communes. L’AWP ne tire pas si un ennemi est adjacent (1 case autour d’elle). Le bouclier bloque absolument tous les dégâts venant des trois directions protégées (tirs, couteau, explosions, tir du lance-flammes, morsures), mais pas le feu ni la grenade posés sous ses pieds ou derrière lui. On tire à travers ses alliés, mais un ennemi arrête le tir. Un Nonos amène 3 chiens et tuer un chien ne rapporte rien. Le minigun passe de 1 à 3 dégâts en tirant sans retomber quand il bouge, et la manche suivante repart à 1. Le Double fait 2 dégâts en surveillance. Le feu du lance-flammes ignore l’armure. Le lance-flammes laisse du feu pendant 2 tours adverses. Seul le camp qui doit poser ou désamorcer dispose d’un chronomètre. Mode Compteur de tours (au menu) : les attaquants ont 40 tours pour poser la bombe, puis les défenseurs 40 tours pour la désamorcer ; le compteur baisse seulement à la fin d’un tour du camp sous pression, et le temps de réflexion ne compte pas.');
+setInterval(()=>{if(net||!s||s.stage!=='play'||paused||moving||s.mode==='tours')return;let pressured=s.bomb?enemy(s.attack):s.attack;if(s.turn===pressured){let k=s.bomb?'defuse':'attack';s.clock[k]=Math.max(0,s.clock[k]-1);if(s.clock[k]===0){finish(s.bomb?s.attack:enemy(s.attack),'temps écoulé');render();return}}let c=$('clock'),t=$('turnclock');if(c)c.textContent=`${s.bomb?'Désamorçage':'Attaque'} ${fmt(s.clock[s.bomb?'defuse':'attack'])}`;if(t)t.textContent=s.turn===pressured?'Chronomètre actif':'Tour sans limite de temps';},1000);
 
 let net=null,netTimer=null,netError='',netMenuBusy=false,netClockBase=0;
 const NET_KEY='jb-online-session-balance-01';
@@ -183,7 +218,7 @@ function netPersist(){try{localStorage.setItem(NET_KEY,JSON.stringify({code:net.
 function netInvite(){let u=new URL(location.href);u.searchParams.set('room',net.code);return u.href}
 async function copyInvite(){try{await navigator.clipboard.writeText(netInvite());netError='Lien copié.';render()}catch(e){prompt('Lien à transmettre à ton ami :',netInvite())}}
 function netStatusText(){if(!net.joined)return 'En attente de ton ami';if(s.stage==='shop')return s.shopTeam===net.team?'Tes achats secrets':'Achats adverses en cours';if(s.stage==='deploy')return s.shopTeam===net.team?'Ton déploiement secret':'Déploiement adverse en cours';if(s.stage==='play')return s.turn===net.team?'À toi de jouer':'Tour adverse';return net.ready?.includes(net.team)?'Prêt · attente de ton ami':'Round terminé'}
-function netClock(){if(!net||!s||s.stage!=='play')return;let elapsed=Math.max(0,Math.floor((Date.now()-netClockBase)/1000)),press=s.bomb?enemy(s.attack):s.attack,k=s.bomb?'defuse':'attack',c=$('clock'),t=$('turnclock');if(c)c.textContent=(s.bomb?'Désamorçage ':'Attaque ')+fmt(Math.max(0,s.clock[k]-(s.turn===press?elapsed:0)));if(t)t.textContent=s.turn===press?'Chronomètre actif':'Tour sans limite de temps'}
+function netClock(){if(!net||!s||s.stage!=='play'||s.mode==='tours')return;let elapsed=Math.max(0,Math.floor((Date.now()-netClockBase)/1000)),press=s.bomb?enemy(s.attack):s.attack,k=s.bomb?'defuse':'attack',c=$('clock'),t=$('turnclock');if(c)c.textContent=(s.bomb?'Désamorçage ':'Attaque ')+fmt(Math.max(0,s.clock[k]-(s.turn===press?elapsed:0)));if(t)t.textContent=s.turn===press?'Chronomètre actif':'Tour sans limite de temps'}
 
 function netMessage(text){let n=document.querySelector('.netStatus');if(n)n.textContent=text}
 function showReplayFX(board,events){board.querySelectorAll('.fxlayer').forEach(e=>e.remove());fx=(events||[]).filter(e=>e.kind!=='move').map(e=>({...e,time:Date.now()}));if(fx.length)combatFX.draw(board,fx,s,true)}
@@ -197,7 +232,7 @@ room.version=r.version;room.joined=r.joined;room.ready=r.ready||[];s=r.state;net
 function netLoop(){clearTimeout(netTimer);if(!net)return;let delay=document.hidden?15000:net.remoteVersion>net.version&&!net.busy&&!net.polling&&!net.replaying?0:net.wsReady&&net.wsDirect?3500:s?.stage==='matchEnd'?5000:s?.stage==='play'&&s.turn===net.team?4500:s?.stage==='play'?900:1700;netTimer=setTimeout(netPoll,delay)}
 async function netPoll(){let room=net;if(!room)return;if(room.busy||room.polling||room.replaying){netLoop();return}room.polling=true;let serial=room.serial||0;try{let r=await netTransport(room,{op:'poll',since:room.version});if(net!==room||room.busy||serial!==(room.serial||0))return;let had=!!netError;netError='';await netAccept(r,had)}catch(e){if(net===room&&!room.busy&&serial===(room.serial||0)){netError=e.message;render()}}finally{if(net===room){room.polling=false;netLoop()}}}
 async function sendNet(action){let room=net;if(!room||room.busy||room.replaying||!room.joined)return;room.busy=true;room.serial=(room.serial||0)+1;netError='';netMessage('Action envoyée…');try{let r=await netTransport(room,{op:'act',version:room.version,since:room.version,action});if(net!==room)return;netError=r.conflict?'Le plateau a changé : choisis à nouveau ton action.':'';await netAccept(r,true)}catch(e){if(net===room){netError=e.message;render()}}finally{if(net===room){room.busy=false;netLoop()}}}
-async function enterNet(op,code){if(netMenuBusy)return;netMenuBusy=true;let status=$('onlineStatus');if(status)status.textContent='Connexion au serveur…';try{let saved=netStored(),r=await netApi(op==='poll'?{op,code:saved.code,token:saved.token}:{op,...(code?{code:code.trim().toUpperCase()}: {})});net={code:r.code,team:r.team,token:r.token||saved?.token,version:-1,joined:false,busy:false};netError='';netPersist();await netAccept(r,true);netLoop();wsConnect(net)}catch(e){if(status)status.textContent=e.message;else alert(e.message)}finally{netMenuBusy=false}}
+async function enterNet(op,code){if(netMenuBusy)return;netMenuBusy=true;let status=$('onlineStatus');if(status)status.textContent='Connexion au serveur…';try{let saved=netStored(),r=await netApi(op==='poll'?{op,code:saved.code,token:saved.token}:{op,...(code?{code:code.trim().toUpperCase()}: {}),...(op==='create'&&optionsPartie?{options:optionsPartie}:{})});net={code:r.code,team:r.team,token:r.token||saved?.token,version:-1,joined:false,busy:false};netError='';netPersist();await netAccept(r,true);netLoop();wsConnect(net)}catch(e){if(status)status.textContent=e.message;else alert(e.message)}finally{netMenuBusy=false}}
 function leaveNet(){clearTimeout(netTimer);let room=net;net=null;if(room)wsClose(room);netError='';s=null;paused=true;menu()}
 const localRender=render,localMenu=menu,localCell=actionCell,localBuy=shopBuy,localTransfer=transferShop,localShop=nextShop,localDeploy=nextDeploy,localWatch=activateWatch,localPickup=pickup,localPlant=plant,localDefuse=defuse,localEnd=endTurn;
 render=function(){if(!net){localRender();return}if(net.replaying)return;let app=$('app'),wait=!net.joined||(['shop','deploy'].includes(s.stage)&&s.shopTeam!==net.team);if(wait){app.replaceChildren();let p=panel(app,'Salon privé · '+names[net.team]);p.classList.add('cover');p.append(el('h2',netStatusText()),el('div',net.code,'code'),el('p',!net.joined?'Envoie le lien à ton ami. Il rejoint Barry automatiquement.':'Les achats et positions adverses restent masqués. La partie reprend automatiquement.'),btn('Copier le lien d’invitation',copyInvite),el('p',netError,'netError'));p.append(previewMap());$('pause').disabled=true;return}
@@ -227,6 +262,95 @@ setInterval(netClock,1000);document.addEventListener('visibilitychange',()=>{if(
 
 const displayRender=render;
 let boardScroll=0,asideScroll=0;
+function inventoryView(app,side){
+ const grid=app.querySelector('.board')
+ if(!grid||s.stage!=='play')return
+ const own=net?.team||s.turn
+ const panel=el('div','','inventory')
+ panel.setAttribute('aria-label','Équipements et objets au sol')
+ const old=side.querySelector('.unitPanel'),foes=side.querySelector('.enemyPanel')
+ const locate=p=>grid.querySelectorAll('.cell')[p.y*N+p.x]
+ function highlight(p){
+   grid.querySelectorAll('.invFocus').forEach(cell=>cell.classList.remove('invFocus'))
+   if(p)locate(p)?.classList.add('invFocus')
+ }
+ function link(button,p){
+   button.onmouseenter=button.onfocus=()=>highlight(p)
+   button.onmouseleave=button.onblur=()=>highlight(null)
+ }
+ const stacks=new Map()
+ for(const o of s.drops){
+   const k=key(o.x,o.y)
+   if(!stacks.has(k))stacks.set(k,[])
+   stacks.get(k).push(o)
+ }
+ if(stacks.size){
+   const floor=el('section','','floorList')
+   floor.append(el('h3','AU SOL'))
+   for(const stack of stacks.values()){
+     const p=stack[0],cell=locate(p),badge=cell?.querySelector('.groundLoot')
+     const address=String.fromCharCode(65+p.x)+(p.y+1)
+     const items=stack.map(o=>o.k)
+     const cash=s.brief&&p.x===CASH.x&&p.y===CASH.y
+     const label=[...(cash?['Mallette']:[]),...items].join(' · ')
+     const entry=btn('',()=>highlight(p))
+     entry.append(el('b',address),el('span',label))
+     link(entry,p);floor.append(entry)
+     if(!badge)continue
+     badge.title=address+' · '+label
+     badge.classList.add('named')
+     const weapon=items.find(k=>W[k]&&k!=='Pistolet')||items.find(k=>W[k])
+     const important=['Bombe','Kit'].filter(k=>items.includes(k))
+     const count=badge.querySelector('.lootCount')
+     badge.replaceChildren()
+     if(cash)badge.append(cashIcon())
+     else if(weapon)badge.append(svgIcon(weapon))
+     if(weapon||!important.length)badge.append(el('span',weapon||items[0],'itemName'))
+     if(important.length)badge.append(el('span',important.join(' + '),'priority'))
+     if(count)badge.append(count)
+     // Inspecting the badge must not spend an action or move a pawn.
+     badge.onclick=e=>{if(mode!=='move'||cell.classList.contains('walkNext')||badge.classList.contains('occupied'))return;e.stopPropagation();highlight(p);entry.scrollIntoView({block:'nearest'});entry.focus({preventScroll:true})}
+   }
+   panel.append(floor)
+ }
+ for(const t of teams){
+   const section=el('section','','side'+t)
+   const head=el('h3',names[t].toUpperCase())
+   head.append(el('small',s.money[t]+' €'))
+   section.append(head)
+   const original=side.querySelectorAll(t===own?'.unitlist button':'.enemylist button')
+   for(const v of s.units.filter(u=>u.t===t&&(!u.dog||alive(u)))){
+     const control=original[live(t).indexOf(v)]
+     const card=btn('',()=>{if(!replayData&&control&&!control.disabled)control.click();else highlight(v)})
+     const body=el('div'),line=el('span'),slots=el('span','','slots')
+     card.append(el('b',v.id),body)
+     if(!alive(v)){card.classList.add('out');body.append(el('span','Éliminé'))}
+     else{
+       link(card,v)
+       if((t===own?selected:inspected)===v.id)card.classList.add('picked')
+       line.append(svgIcon(v.w),el('strong',v.w),el('small',v.hp+' PV · '+v.armor+' ARM'))
+       for(const k of v.inv)slots.append(el('em',k,['Kit','Bombe'].includes(k)?'objective':''))
+       if(!v.inv.length)slots.textContent='Sans accessoire'
+       body.append(line,slots)
+     }
+     section.append(card)
+   }
+   panel.append(section)
+ }
+ old?.remove()
+ foes?.querySelector('.enemylist')?.remove()
+ if(foes?.querySelector('strong'))foes.querySelector('strong').textContent='Inspection et gains'
+ placeInventory(panel,app,side)
+}
+const inventoryDesktop=matchMedia('(min-width:1050px) and (orientation:landscape)')
+inventoryDesktop.addEventListener('change',()=>{
+ const app=$('app'),panel=app.querySelector('.inventory'),side=app.querySelector('.controlPane')
+ if(panel&&side)placeInventory(panel,app,side)
+})
+function placeInventory(panel,app,side){
+ if(inventoryDesktop.matches)app.append(panel)
+ else side.insertBefore(panel,side.querySelector('.enemyPanel'))
+}
 function fitBoardUI(){
  const app=$('app'),layout=app.querySelector('.layout'),game=!!layout;
  document.body.classList.toggle('gameScreen',game);app.classList.toggle('gameScreen',game);
@@ -239,9 +363,9 @@ function fitBoardUI(){
  const legend=left.querySelector('.legend');if(legend){let box=el('details','','compactLegend');box.append(el('summary','Légende du terrain'),legend);side.append(box)}
  let title=left.querySelector('.hangarTitle');if(title){title.textContent='HANGAR 17';title.classList.add('compactMapTitle')}
  const turn=side.querySelector('.turnPanel');if(turn&&s?.stage==='play'){let hint=el('div','Mode paysage : terrain + actions côte à côte','rotateHint');turn.append(hint)}
- side.scrollTop=asideScroll;
+ inventoryView(app,side);side.scrollTop=asideScroll;
 }
-render=function(){if(net?.replaying)return;let old=$('app')?.querySelector('.controlPane');asideScroll=old?old.scrollTop:0;displayRender();fitBoardUI()};
+render=function(){if(net?.replaying)return;let old=$('app')?.querySelector('.controlPane');asideScroll=old?old.scrollTop:0;const scroll=$('app')?.querySelector('.inventory')?.scrollTop||0;displayRender();fitBoardUI();const inventory=$('app')?.querySelector('.inventory');if(inventory)inventory.scrollTop=scroll};
 const displayMenu=menu;menu=function(){victory.clear();combatFX.reset();document.body.classList.remove('gameScreen');$('app').classList.remove('gameScreen');asideScroll=0;displayMenu()};
 
 const AI_LEVELS={easy:{name:'Facile',depth:1,width:7,nodes:12,ms:260},normal:{name:'Normal',depth:2,width:7,nodes:90,ms:500},hard:{name:'Difficile',depth:4,width:7,nodes:240,ms:1050},expert:{name:'Expert',depth:6,width:8,nodes:450,ms:1600}};
@@ -377,7 +501,7 @@ if(kind===3){Object.assign(b,{x:4,y:5,hp:1,armor:0,w:'Pistolet',inv:['Bombe']});
 if(kind===4){Object.assign(b,{x:7,y:6,w:'Pistolet',hp:2,armor:0,inv:['Kit']});Object.assign(b2,{x:7,y:8,w:'Pistolet',hp:2,armor:0});Object.assign(a,{x:9,y:6,w:'Pompe',armor:0,hp:2,inv:['Bombe']});Object.assign(a2,{x:10,y:9,w:'AWP',armor:0,hp:2});s.turn='B';s.clock.attack=80}
 if(kind===5){fresh(false);s.shopTeam='J';aiShopNew('J');deployDefaults('J');s.shopTeam='B';aiShopNew('B');deployDefaults('B');s.stage='play';s.ap=2;s.turn='B';s.clock.attack=100;s.clock.defuse=70}
 return aiCopy(s)})}
-function aiLabTick(st,actor,seconds=8){if(st.stage!=='play')return st;let a=aiCopy(st),pressured=a.bomb?enemy(a.attack):a.attack,k=a.bomb?'defuse':'attack';if(actor===pressured){a.clock[k]=Math.max(0,a.clock[k]-seconds);if(a.clock[k]===0)return aiWith(a,()=>{finish(a.bomb?a.attack:enemy(a.attack),'temps simulé écoulé');return aiCopy(s)})}return a}
+function aiLabTick(st,actor,seconds=8){if(st.stage!=='play'||st.mode==='tours')return st;let a=aiCopy(st),pressured=a.bomb?enemy(a.attack):a.attack,k=a.bomb?'defuse':'attack';if(actor===pressured){a.clock[k]=Math.max(0,a.clock[k]-seconds);if(a.clock[k]===0)return aiWith(a,()=>{finish(a.bomb?a.attack:enemy(a.attack),'temps simulé écoulé');return aiCopy(s)})}return a}
 function aiMetrics(st){let o={};for(let t of teams)o[t]={hp:st.units.filter(u=>u.t===t).reduce((n,u)=>n+Math.max(0,u.hp),0),alive:st.units.filter(u=>u.t===t&&u.hp>0&&!u.dog).length,money:st.money[t],gear:st.units.filter(u=>u.t===t&&u.hp>0).reduce((n,u)=>n+(W[u.w]?.p||0)+u.armor*100+u.inv.reduce((v,k)=>v+itemValue(k),0),0)};return o}
 
 
@@ -1048,5 +1172,6 @@ for(let e of now.effects){let u=prev.units.find(z=>z.id===e.source),v=now.units.
 let p=e.cells.map(q=>q.split(',').map(Number)).map(([x,y])=>({x,y})).find(q=>String(area(q))===String(e.cells));if(p)combatFX.grenade(board,u,p,k,true)}
 };
 /*@@CERVEAU_WEB@@*/
+/*@@COMPTEUR_TOURS@@*/
 menu();
 </script></body></html>

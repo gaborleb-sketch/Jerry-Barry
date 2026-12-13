@@ -8,6 +8,6 @@
   },
   "scripts": {
     "build": "node construire.cjs",
-    "test": "node construire.cjs && node tests/parties-reference.mjs verifier"
+    "test": "node construire.cjs && node tests/parties-reference.mjs verifier && node tests/compteur-tours.mjs && node --import ./tests/faux/chargeur.mjs tests/salon-tours.mjs"
   }
 }
