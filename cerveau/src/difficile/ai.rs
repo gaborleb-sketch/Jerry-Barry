@@ -356,25 +356,60 @@ pub fn gen_turns(s: &State, me: u8, plan: &Plan, p: &Params, beam: usize) -> Vec
 
 pub struct Budget { pub beam: usize, pub cands: usize, pub reply_beam: usize, pub threads: usize }
 
+/// Valeur (pour `me`) de la meilleure riposte adverse depuis `s`, sur le même ensemble de tours que `gen_turns`.
+/// Coupure alpha : dès qu'une riposte descend à `alpha` ou moins, le tour examiné ne peut plus être choisi,
+/// on s'arrête (la valeur renvoyée est alors une borne haute, ≤ alpha). Sans coupure, le résultat est exact.
+fn reply_min(s: &State, me: u8, plan: &Plan, p: &Params, beam: usize, alpha: f32) -> Option<f32> {
+  let mut best: Option<f32> = None;
+  let mut take = |v: f32, best: &mut Option<f32>| { if best.map_or(true, |b| v < b) { *best = Some(v) } };
+  let mut half: Vec<(f32, State)> = vec![];
+  for a in prune(s, s.choices()) {
+    let mut x = s.clone();
+    if !x.apply(&a) { continue }
+    let v = evaluate(&x, me, plan, p);
+    if x.stage != PLAY || x.turn != s.turn { take(v, &mut best); if v <= alpha { return best } } else { half.push((v, x)) }
+  }
+  half.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
+  half.truncate(beam);
+  for (_, h) in &half {
+    for a in prune(h, h.choices()) {
+      let mut x = h.clone();
+      if !x.apply(&a) { continue }
+      let v = evaluate(&x, me, plan, p);
+      take(v, &mut best);
+      if v <= alpha { return best }
+    }
+  }
+  best
+}
+
 /// Choisit le tour qui reste le meilleur après la meilleure riposte adverse.
+/// Mêmes décisions que le niveau normal, mais avec coupure alpha (beaucoup moins de positions examinées).
 pub fn decide(s: &State, plan: &Plan, p: &Params, b: &Budget) -> (Vec<Act>, f32, usize) {
   let me = s.turn;
   let ours = gen_turns(s, me, plan, p, b.beam);
   let n0 = ours.len();
   let cands: Vec<&Turn> = ours.iter().take(b.cands).collect();
-  let vals: Vec<f32> = std::thread::scope(|sc| {
-    let chunks: Vec<Vec<(usize, &Turn)>> = (0..b.threads).map(|k| cands.iter().enumerate().filter(|(i, _)| i % b.threads == k).map(|(i, t)| (i, *t)).collect()).collect();
-    let hs: Vec<_> = chunks.into_iter().map(|ch| sc.spawn(move || {
-      ch.into_iter().map(|(i, t)| {
-        if t.st.stage != PLAY || t.st.turn == me { return (i, t.v) }
-        let rep = gen_turns(&t.st, me, plan, p, b.reply_beam);
-        (i, rep.first().map_or(t.v, |r| r.v.min(t.v + 1000.0)))
-      }).collect::<Vec<_>>()
-    })).collect();
-    let mut out = vec![0f32; cands.len()];
-    for h in hs { for (i, v) in h.join().unwrap() { out[i] = v } }
-    out
+  // valeurs déjà connues, par rang : la coupure d'un candidat n'utilise que les candidats mieux classés que lui,
+  // ce qui garantit exactement le même choix que sans coupure.
+  let known: std::sync::Mutex<Vec<Option<f32>>> = std::sync::Mutex::new(vec![None; cands.len()]);
+  let threads = b.threads.max(1);
+  std::thread::scope(|sc| {
+    for k in 0..threads {
+      let (cands, known) = (&cands, &known);
+      sc.spawn(move || {
+        for i in (k..cands.len()).step_by(threads) {
+          let t = cands[i];
+          let v = if t.st.stage != PLAY || t.st.turn == me { t.v } else {
+            let alpha = known.lock().unwrap()[..i].iter().flatten().fold(f32::NEG_INFINITY, |m, &x| m.max(x));
+            reply_min(&t.st, me, plan, p, b.reply_beam, alpha).map_or(t.v, |r| r.min(t.v + 1000.0))
+          };
+          known.lock().unwrap()[i] = Some(v);
+        }
+      });
+    }
   });
+  let vals: Vec<f32> = known.into_inner().unwrap().into_iter().map(|v| v.unwrap()).collect();
   let mut best = 0;
   for i in 0..vals.len() { if vals[i] > vals[best] + 1e-4 { best = i } }
   match cands.get(best) { Some(t) => (t.acts.clone(), vals[best], n0), None => (vec![Act::End], 0.0, n0) }
