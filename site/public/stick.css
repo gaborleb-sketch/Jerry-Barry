@@ -78,3 +78,25 @@
     }
   }
 }
+@media (prefers-reduced-motion: no-preference) {
+  .stickPawn:not(.movingPawn) .hound[data-motion="idle"] .wag {
+    transform-origin: 28px 47px;
+    animation: tailWave 0.55s ease-in-out infinite alternate;
+  }
+  .stickPawn:not(.movingPawn) .hound[data-motion="idle"] .snout {
+    animation: dogBreathe 1.65s ease-in-out infinite alternate;
+  }
+  @keyframes tailWave {
+    from {
+      transform: rotate(-9deg);
+    }
+    to {
+      transform: rotate(12deg);
+    }
+  }
+  @keyframes dogBreathe {
+    to {
+      translate: 0 1.8px;
+    }
+  }
+}

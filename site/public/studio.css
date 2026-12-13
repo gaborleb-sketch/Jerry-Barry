@@ -313,3 +313,11 @@ body.inStudio {
     grid-template-columns: repeat(3, 1fr);
   }
 }
+#studio #weapons button[data-key="Chien"] {
+  grid-column: 1/-1;
+}
+#studio .studioHead a {
+  background: #c2f5df !important;
+  color: #10271e !important;
+  opacity: 1;
+}

@@ -80,3 +80,5 @@ La prévisualisation réunit les inventaires de la PR #10 et les animations de l
 ## 13 décembre — Personnages articulés en essai
 
 La branche ui/stickmen inclut la fiche de la PR #16 et la règle de la PR #17. Ouvrir /?studio=1 pour tester les poses et /?fiche=demo pour le duel local avec inventaire. Le jetpack est une option purement graphique de l’atelier. L’apostrophe dans le texte d’aide de la PR #17 est corrigée dans ce gabarit pour permettre le chargement du site.
+
+Les chiens ont leur propre silhouette articulée et une fiche de transport à un emplacement. Tester les deux camps dans /?studio=1&chien=1 et la morsure suivie de la chute dans /?chien=demo (Mordre puis I7).

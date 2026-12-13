@@ -144,7 +144,28 @@ const combatFX = (() => {
         if (shots.has(path)) continue;
         shots.add(path);
         Stick.cue(board, source, kind === "knife" ? "knife" : "shoot", 0, b);
-        impact = shot(a, b, source, kind);
+        if (source?.dog) {
+          impact = 180;
+          const snap = shape("path", {
+            d: "M-24 -9l10 14 9-14M5 -9l9 14 10-14",
+            fill: "none",
+            stroke: "#fff3cd",
+            "stroke-width": 5,
+            "stroke-linecap": "round",
+            "data-cue": "bite",
+          });
+          const pos = tr(X(b), Y(b));
+          motion(
+            snap,
+            [
+              { transform: pos + " scale(1.25)", opacity: 0 },
+              { transform: pos, opacity: 1, offset: 0.3 },
+              { transform: pos + " scale(.7)", opacity: 0 },
+            ],
+            215,
+            impact,
+          );
+        } else impact = shot(a, b, source, kind);
         delayByCell.set(k, impact);
       } else if (kind === "blocked" && txt === "BLOQUÉ") {
         sparks(b, impact, "#c9eeff");
@@ -625,7 +646,7 @@ const combatFX = (() => {
       );
     if (v.hp) return;
     const marker = shape("g", {});
-    if (!v.dog) {
+    {
       const fallen = Stick.create(before || v, false);
       fallen.setAttribute("width", 100);
       fallen.setAttribute("height", 100);

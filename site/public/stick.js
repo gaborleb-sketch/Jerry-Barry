@@ -12,6 +12,7 @@ const Stick = (() => {
   const durations = {
     idle: 2000,
     select: 500,
+    walk: 950,
     run: 690,
     shoot: 640,
     knife: 490,
@@ -42,7 +43,166 @@ const Stick = (() => {
     Nonos: [32, 29, 59, -24, 43, 54, 69, 42, 15, 0, 4],
   };
   const colors = { J: "#55caff", B: "#ff786f" };
+  function dogToken(v, hud) {
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 100 100");
+    svg.setAttribute("class", "actor hound");
+    svg.setAttribute("aria-hidden", "true");
+    svg.dataset.equip = "Chien";
+    svg.dataset.left = v.t === "B" ? "1" : "";
+    const coat = colors[v.t],
+      shade = v.t === "B" ? "#ad4241" : "#2076ac";
+    const legs = (color) =>
+      [0, 1]
+        .map(
+          () =>
+            `<g class="paw" stroke-linecap="round" stroke-linejoin="round" fill="none"><path stroke="${dark}" stroke-width="12"/><path stroke="${color}" stroke-width="7"/><path stroke="#fff0d6" stroke-width="5"/></g>`,
+        )
+        .join("");
+    const cargo = v.inv?.[0];
+    svg.innerHTML = `
+    <ellipse class="baseRing" cx="50" cy="82" rx="39" ry="7" stroke="${coat}" stroke-width="2" fill="#05101999"/>
+    <g class="dogSide"><g class="stride" stroke="${dark}" stroke-width="3" stroke-linejoin="round">
+      ${legs(shade)}
+      <g class="wag"><path d="M29 52Q7 49 9 23Q12 22 17 30L22 32L21 37L34 44Z" fill="${coat}"/><path d="M10 26L18 33L13 34Z" stroke="#fff0d6" fill="#fff0d6" stroke-width="2"/></g>
+      <path d="M20 52Q20 38 34 39L52 39L64 26L73 41L66 59Q63 67 52 63L35 59Q19 68 20 52Z" fill="${coat}"/>
+      <path d="M36 55Q50 58 61 43L68 45L61 60Q57 64 36 55Z" stroke="none" fill="#fff2cf"/>
+      ${legs(coat)}
+      <g class="snout">
+        <path d="M65 23L78 7L80 30Z" fill="${shade}"/>
+        <g class="jaw"><path d="M61 32L94 36Q95 45 87 46L62 43Z" fill="${ivory}"/><path d="M77 40H90" stroke="#963d39" stroke-width="3"/></g>
+        <path d="M53 39L55 25L50 7Q56 6 67 18L76 18L83 29L96 30L94 39H71L66 46Z" fill="${coat}"/>
+        <path d="M56 13L62 21L57 23Z" fill="${shade}" stroke="none"/>
+        <path d="M68 31L80 30L93 32L91 37L70 37L66 41L61 35Z" fill="${ivory}" stroke="none"/>
+        <path d="M89 29H97L95 35H90Z" fill="${dark}"/>
+        <circle cx="74" cy="26" r="4.3" stroke="none" fill="${dark}"/><circle cx="75" cy="25" r="1.45" stroke="none" fill="white"/>
+        <path d="M51 34L67 44L63 51L47 40Z" fill="#213744"/><path d="M50 37L64 46" stroke="#ffce71" stroke-width="2"/>
+        <circle cx="62" cy="49" r="3" fill="#ffd46a" stroke-width="1.5"/>
+      </g>
+      ${cargo ? '<rect x="26" y="34" width="21" height="17" rx="4" fill="#ffca59"/><path d="M27 41h18m-10 0v5"/>' : ""}
+    </g></g><g class="dogCue"></g>`;
+    if (hud) {
+      const label = document.createElementNS(ns, "g");
+      label.innerHTML = `<rect width="34" height="22" rx="5" fill="${dark}"/><text x="17" y="17" font-size="18" font-family="Arial" font-weight="900" text-anchor="middle" fill="${coat}"></text>`;
+      label.lastChild.textContent = "C" + v.id.slice(-1);
+      svg.append(label);
+    }
+    dogPose(svg, "idle", 0);
+    return svg;
+  }
+  const dogs = new WeakMap();
+  function dogPose(svg, act, t) {
+    let nodes = dogs.get(svg);
+    if (!nodes) {
+      const find = (k) => svg.querySelector("." + k);
+      nodes = {
+        dir: find("dogSide"),
+        body: find("stride"),
+        jaw: find("jaw"),
+        tail: find("wag"),
+        head: find("snout"),
+        legs: svg.querySelectorAll(".paw"),
+        cue: find("dogCue"),
+      };
+      dogs.set(svg, nodes);
+    }
+    svg.dataset.motion = act;
+    const { dir, body, jaw, tail, head, legs, cue } = nodes;
+    const run = act === "run" || act === "walk",
+      bite = act === "shoot",
+      dead = ["death", "blast", "burn"].includes(act);
+    const phase = 2 * pi * t,
+      cycle = act === "run" ? phase * 2 : phase,
+      wave = sin(phase),
+      p = sin(t * pi);
+    const fall = dead ? ease((t - 0.05) * 1.6) : 0;
+    const lunge = bite ? ease(t * 3.4) - ease((t - 0.35) * 1.7) : 0;
+    const crouch = act === "pick" ? p : 0,
+      hop = act === "win" ? Math.abs(sin(phase)) : 0;
+    const tilt = act === "hit" ? -13 * p : act === "flash" ? wave * 12 : 0;
+    const jump = act === "blast" ? 22 * sin(pi * fall) : 0;
+    const vertical = Number(svg.dataset.vertical || 0);
+    const dx =
+      (vertical ? 3 : svg.closest("#studio") ? 9 : 30) * lunge -
+      (act === "hit" ? 10 * p : 0);
+    const dy =
+      fall * 24 -
+      jump +
+      crouch * 7 -
+      hop * 16 -
+      (run ? Math.abs(sin(cycle)) * 4 : 0) -
+      (act === "select" ? p * 6 : 0) +
+      lunge * (vertical ? vertical * 36 : -5);
+    dir.setAttribute(
+      "transform",
+      svg.dataset.left ? "translate(100 0) scale(-1 1)" : "translate(0 0)",
+    );
+    body.setAttribute(
+      "transform",
+      `translate(${dx} ${dy}) rotate(${tilt + (vertical ? vertical * 42 : -10) * lunge - 11 * hop + fall * 8} 50 53)`,
+    );
+    body.style.opacity = String(1 - ease((t - 0.65) * 3) * fall);
+    head.setAttribute(
+      "transform",
+      `rotate(${-6 * wave + 15 * lunge + 48 * crouch + 26 * fall - 18 * hop} 57 39)`,
+    );
+    const opening = bite
+      ? (ease(t * 6) - ease((t - 0.24) * 10)) * 42
+      : dead
+        ? 0
+        : 4 + wave * 3 + hop * 15;
+    jaw.setAttribute("transform", `rotate(${opening} 63 36)`);
+    tail.setAttribute(
+      "transform",
+      `rotate(${dead ? -58 * fall : sin(phase * 3) * 12 - 14 * hop} 28 47)`,
+    );
+    legs.forEach((g, i) => {
+      const front = i % 2,
+        near = i >= 2,
+        offset = near ? 1 : -1;
+      const x = (front ? 57 : 29) + offset * 4;
+      const step = run ? sin(cycle + (front !== Number(near) ? pi : 0)) : 0;
+      const lift = run
+        ? Math.max(0, Math.cos(cycle + (front !== Number(near) ? pi : 0))) * 9
+        : 0;
+      const toe =
+        x +
+        (front ? 2 : -4) +
+        step * (act === "run" ? 14 : 10) +
+        fall * (front ? 11 : -10) +
+        lunge * (front ? 13 : -12);
+      const y =
+        (near ? 80 : 76) -
+        lift -
+        fall * 23 -
+        crouch * 7 -
+        hop * (front ? 11 : 2);
+      const d = `M${x} 54L${x + (front ? 0 : -7) + step * 4} ${65 - lift * 0.6 - fall * 10}L${toe} ${y}h5`;
+      for (const path of [g.children[0], g.children[1]])
+        path.setAttribute("d", d);
+      g.children[2].setAttribute("d", `M${toe + 2} ${y}h4`);
+    });
+    let fx = "";
+    if (act === "flash")
+      fx =
+        '<text x="31" y="24" font-size="21" fill="#fff79a" stroke="#463817" stroke-width=".7">✦ ✦</text>';
+    if (act === "burn")
+      fx =
+        '<path d="M24 80Q12 57 35 44L32 62 45 49 56 70 70 52 78 79Z" fill="#ff973d" opacity="' +
+        (1 - t) +
+        '"/>';
+    if (act === "blast")
+      fx =
+        '<circle cx="50" cy="61" r="' +
+        45 * t +
+        '" stroke="#ffd368" stroke-width="3" fill="none" opacity="' +
+        (1 - t) +
+        '"/>';
+    if (fx || cue.firstChild) cue.innerHTML = fx;
+  }
+
   function create(v, hud = true) {
+    if (v.dog) return dogToken(v, hud);
     const svg = document.createElementNS(ns, "svg");
     svg.setAttribute("viewBox", "0 0 100 100");
     svg.setAttribute("class", "actor");
@@ -89,6 +249,7 @@ const Stick = (() => {
   }
   const parts = new WeakMap();
   function pose(svg, act, t) {
+    if (svg.dataset.equip === "Chien") return dogPose(svg, act, t);
     let nodes = parts.get(svg);
     if (!nodes) {
       nodes = {};
@@ -410,11 +571,14 @@ const Stick = (() => {
     requestAnimationFrame(tick);
   }
   function cue(board, v, act, delay = 0, target = null) {
-    if (!v || v.dog) return;
+    if (!v) return;
     const svg = board.querySelector(
       '.pawn[data-unit="' + CSS.escape(v.id) + '"] .actor',
     );
     if (!svg) return;
+    if (v.dog)
+      svg.dataset.vertical =
+        target && target.x === v.x ? Math.sign(target.y - v.y) : 0;
     if (target && target.x !== v.x)
       svg.dataset.left = target.x < v.x ? "1" : "";
     animate(svg, act, delay);
@@ -424,7 +588,7 @@ const Stick = (() => {
     const id = selected;
     for (const node of board.querySelectorAll(".pawn[data-unit]")) {
       const v = unit(node.dataset.unit);
-      if (!v || v.dog) continue;
+      if (!v) continue;
       const svg = create(v);
       const keep = [
         ...node.querySelectorAll(".hpDots,.watchArrow,.shieldFront"),
@@ -437,12 +601,17 @@ const Stick = (() => {
     lastId = id;
   }
   function run(ghost) {
-    animate(ghost.querySelector(".actor"), "run", 0, 340, 1);
+    const actor = ghost.querySelector(".actor");
+    if (actor?.dataset.equip === "Chien") {
+      requestAnimationFrame(() => {
+        const delta = parseFloat(ghost.style.transform.split("(")[1]);
+        if (delta) actor.dataset.left = delta < 0 ? "1" : "";
+      });
+      animate(actor, "walk", 0, 166, 1);
+    } else animate(actor, "run", 0, 340, 1);
   }
   function victoryCast(hero, state, disarmed, play, rate) {
-    const team = state.units.filter(
-      (v) => v.t === state.roundWinner && v.hp && !v.dog,
-    );
+    const team = state.units.filter((v) => v.t === state.roundWinner && v.hp);
     if (!team.length) return;
     const cast = el("div", "", "cast");
     for (const v of team) {

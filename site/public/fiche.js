@@ -92,7 +92,6 @@ const fiche = (() => {
     if (
       s.stage !== "play" ||
       !alive(v) ||
-      v.dog ||
       v.t !== (net?.team || s.turn) ||
       replayData
     ) {
@@ -110,7 +109,15 @@ const fiche = (() => {
       meter(v.hp, "PV", "M16 27 5 16C-3 5 11 1 16 10C21 1 35 5 27 16Z"),
       meter(v.armor, "ARM", "M16 3 28 8V15Q27 24 16 29Q5 24 4 15V8Z M16 8V23"),
     );
-    body.append(slot("A", v.inv[0]), figure(v), slot("B", v.inv[1]));
+    if (v.dog) {
+      const dog = el("div", "", "rpgFigure");
+      dog.style.gridColumn = "span 2";
+      dog.append(Stick.create(v, false), el("b", "Morsure"));
+      const cargo = slot("A", v.inv[0]);
+      cargo.firstChild.textContent = "Transport";
+      if (W[v.inv[0]]) cargo.children[1].replaceChildren(svgIcon(v.inv[0]));
+      body.append(dog, cargo);
+    } else body.append(slot("A", v.inv[0]), figure(v), slot("B", v.inv[1]));
     const open = btn("Équipement", () => toggle(true), false, "rpgOpen");
     const close = btn("×", () => toggle(false), false, "rpgClose");
     close.setAttribute("aria-label", "Fermer la fiche");

@@ -1,5 +1,23 @@
-// Isolated preview — no save, room, purchase or simulated match.
+// Local previews only.
 (() => {
+  const params = new URLSearchParams(location.search);
+  if (!net && params.get("chien") === "demo") {
+    demoFiche = true;
+    fresh(false);
+    for (const id of ["J1", "B2"]) {
+      shopBuy(unit(id), "Nonos");
+      nextShop();
+      s.stage = s.nextStage;
+    }
+    nextDeploy();
+    s.stage = s.nextStage;
+    nextDeploy();
+    Object.assign(unit("B2c1"), { x: 9, y: 6 });
+    Object.assign(unit("J1c1"), { x: 8, y: 6 });
+    selected = "B2c1";
+    render();
+    return;
+  }
   if (new URLSearchParams(location.search).get("studio") !== "1" || net) return;
   const css = document.createElement("link");
   css.rel = "stylesheet";
@@ -13,7 +31,7 @@
  <div class="studioHead"><div><small>JERRY / BARRY &nbsp; • &nbsp; HANGAR 17</small><h1>Atelier des personnages</h1></div><a href="/?fiche=demo">Essayer sur le plateau &nbsp; →</a></div>
  <div class="desk">
  <section class="config"><h2>Personnage</h2><div id="teams"></div>
- <h3>Arme équipée</h3><div id="weapons"></div>
+ <h3>Armes et compagnon</h3><div id="weapons"></div>
  <div class="load"><label>Armure<select id="armour"><option value="0">Aucune</option><option value="1">Légère</option><option value="2">Lourde</option></select></label>
  <label>Accessoire<select id="outfit"><option>Aucun</option><option>Kit</option><option>Bombe</option><option>Chaussures rapides</option><option>Jetpack</option></select></label></div>
  <div id="note"></div></section>
@@ -38,6 +56,7 @@
   const labels = {
     idle: "Respiration",
     select: "Sélection",
+    walk: "Marche",
     run: "Course",
     shoot: "Attaque",
     knife: "Couteau",
@@ -75,7 +94,7 @@
       v.t = t;
       v.id = t + "2";
     });
-  for (const w of Object.keys(icons).filter((w) => w !== "Chien")) {
+  for (const w of Object.keys(icons)) {
     const b = choice("weapons", w, namesW[w] || w, () => {
       v.w = w;
       act = "shoot";
@@ -92,8 +111,26 @@
   function refresh() {
     time = 0;
     last = 0;
-    v.armor = Number(get("armour").value);
-    const item = get("outfit").value;
+    v.dog = v.w === "Chien";
+    v.id = v.t + (v.dog ? "2c1" : "2");
+    v.hp = v.dog ? 1 : 2;
+    root.querySelector(".load").style.display = v.dog ? "none" : "";
+    root.querySelector(".studioHead a").href = v.dog
+      ? "/?chien=demo"
+      : "/?fiche=demo";
+    const title = (k) => (v.dog && k === "shoot" ? "Morsure" : labels[k]);
+    let index = 0;
+    for (const b of get("actions").children) {
+      const k = b.dataset.key;
+      const hidden = v.dog
+        ? ["knife", "watch", "throw", "break", "plant", "defuse"].includes(k)
+        : k === "walk";
+      b.style.display = hidden ? "none" : "";
+      if (!hidden) b.firstChild.textContent = String(++index).padStart(2, "0");
+      b.lastChild.textContent = title(k);
+    }
+    v.armor = v.dog ? 0 : Number(get("armour").value);
+    const item = v.dog ? "Aucun" : get("outfit").value;
     v.inv = item === "Aucun" ? [] : [item];
     root.dataset.team = v.t;
     for (const b of root.querySelectorAll("button[data-key]"))
@@ -103,7 +140,7 @@
       );
     get("identity").textContent =
       names[v.t].toUpperCase() + "  /  " + v.w.toUpperCase();
-    get("actTitle").textContent = labels[act];
+    get("actTitle").textContent = title(act);
     get("note").textContent =
       item === "Jetpack"
         ? "Aperçu visuel uniquement"
@@ -115,7 +152,7 @@
       const token = Stick.create(v, i === 1 || small);
       if (i === 1 || small) {
         const bar = document.createElementNS(token.namespaceURI, "g");
-        const n = 2 + v.armor;
+        const n = v.hp + v.armor;
         for (let j = 0; j < n; j++) {
           const box = document.createElementNS(token.namespaceURI, "rect");
           for (const [k, val] of Object.entries({
@@ -169,7 +206,8 @@
       if (last) time += (now - last) * Number(get("rate").value);
       if (
         time >
-        Stick.durations[act] + (act === "idle" || act === "run" ? 0 : 460)
+        Stick.durations[act] +
+          (act === "idle" || act === "run" || act === "walk" ? 0 : 460)
       )
         time = 0;
       last = now;
@@ -198,6 +236,7 @@
     get("px").textContent = "≈ " + size + " px";
   }
   window.addEventListener("resize", resize);
+  if (params.has("chien")) v.w = "Chien";
   resize();
   refresh();
   requestAnimationFrame(loop);
