@@ -48,3 +48,11 @@
 - **Décision (Gabin) :** on ne peut terminer son tour avant d'avoir joué ses 2 actions que si aucune de ses unités ne peut se déplacer.
 - **Motif :** éviter les situations où personne n'avance.
 - **Où :** `canPass()` dans `site/regles/regles.js` (bouton, serveur des salons, Oméga) et `State::can_pass` dans `cerveau/src/engine.rs` (le contrôle Rust/JS compare les choix). La fin automatique quand les actions sont épuisées et les sécurités d'Oméga (fin de tour si son coup est refusé) sont inchangées.
+
+## 13 décembre 2026 — Mode de jeu « Compteur de tours »
+
+- **Décision (Gabin) :** à la création d'une partie, choix entre le chronomètre actuel (inchangé) et un compteur de tours : 40 tours des attaquants pour poser, puis 40 tours des défenseurs pour désamorcer (réglables). Le compteur ne baisse qu'à la fin d'un vrai tour du camp sous pression.
+- **Motif :** donner de la profondeur stratégique et limiter le camping : la pression change de camp à la pose, et le temps de réflexion ne pénalise plus personne.
+- **Où :** règle dans `site/regles/regles.js` (seule source) ; le mode est stocké dans l'état de la partie, donc suivi par le serveur des salons, les reconnexions, le spectateur et les manches suivantes. Les conditions de victoire existantes gardent leur priorité : une pose, un désamorçage ou une élimination pendant le dernier tour passe avant l'expiration.
+- **Limite :** le cerveau Rust n'a pas de mode « tours » à lui ; il reçoit le compteur traduit en secondes (16 s par tour), cohérent avec sa simulation.
+

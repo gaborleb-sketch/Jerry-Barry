@@ -35,6 +35,8 @@ for (const [gabarit, sortie] of sorties) {
   if (sortie === 'public/index.html') {
     if (resultat.split('/*@@CERVEAU_WEB@@*/').length !== 2) throw new Error('index.html : marqueur CERVEAU_WEB manquant');
     resultat = resultat.replace('/*@@CERVEAU_WEB@@*/', () => cerveauWeb());
+    if (resultat.split('/*@@COMPTEUR_TOURS@@*/').length !== 2) throw new Error('index.html : marqueur COMPTEUR_TOURS manquant');
+    resultat = resultat.replace('/*@@COMPTEUR_TOURS@@*/', () => fs.readFileSync(path.join(ici, 'gabarits/compteur-tours.js'), 'utf8'));
   }
   fs.mkdirSync(path.dirname(path.join(ici, sortie)), { recursive: true });
   fs.writeFileSync(path.join(ici, sortie), resultat);

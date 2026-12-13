@@ -392,7 +392,35 @@ const current = () => unit(selected);
 const mobility = u => W[u.w].m + (!u.dog && u.inv.includes(SHOES) ? 1 : 0);
 const free = u => 2 - u.inv.length;
 const carry = u => u.inv.includes('Bombe');
-function fresh(ai = true) {
+// MODE DE JEU (13 décembre) : « chrono » (chronomètre en temps réel, par défaut, inchangé) ou « tours » (compteur de tours).
+// Compteur de tours : il part de `avant` (40) et baisse de 1 à la fin de chaque tour des ATTAQUANTS ; à la pose de la
+// bombe il repart à `apres` (40) et baisse de 1 à la fin de chaque tour des DÉFENSEURS. Les actions, réactions et
+// tirs de surveillance ne le font jamais baisser. À 0 : manche perdue pour le camp sous pression (bombe non posée →
+// défenseurs ; bombe active → elle explose, attaquants). Le temps réel ne compte pas dans ce mode.
+const TOURS_DEFAUT = { avant: 40, apres: 40 },
+  SECONDES_PAR_TOUR = 16; // horloge indicative pour les IA (un tour de 2 actions ≈ 16 s du mode chrono)
+let optionsPartie = null; // choix du menu (page) ; null : reprendre le mode de la partie en cours (serveur)
+function modePartie(o) {
+  if (!o || o.mode !== 'tours') return null;
+  const n = (v, d) => (Number.isInteger(+v) && +v >= 1 && +v <= 99 && v !== '' && v !== null ? +v : d);
+  return { mode: 'tours', avant: n(o.avant, TOURS_DEFAUT.avant), apres: n(o.apres, TOURS_DEFAUT.apres) };
+}
+function toursPression() {
+  return s.bomb ? enemy(s.attack) : s.attack;
+}
+function majCompteur(n) {
+  s.tours = Math.max(0, n);
+  s.clock[s.bomb ? 'defuse' : 'attack'] = Math.min(600, s.tours * SECONDES_PAR_TOUR);
+}
+function fresh(ai = true, options) {
+  const choix =
+    options !== undefined
+      ? modePartie(options)
+      : optionsPartie
+        ? modePartie(optionsPartie)
+        : s?.mode === 'tours'
+          ? modePartie({ mode: 'tours', ...s.toursMax })
+          : null;
   moving = false;
   epoch++;
   aiBusy = false;
@@ -421,6 +449,7 @@ function fresh(ai = true) {
     winner: null,
     roundWinner: null
   };
+  if (choix) Object.assign(s, { mode: 'tours', toursMax: { avant: choix.avant, apres: choix.apres } });
   for (const t of teams)
     for (let i = 1; i <= 5; i++)
       s.units.push({
@@ -464,6 +493,7 @@ function prepareRound(first = false) {
   s.bomb = null;
   s.clock = { attack: 600, defuse: 600 };
   s.turnTime = 40;
+  if (s.mode === 'tours') majCompteur(s.toursMax.avant);
   s.units = s.units.filter(u => !u.dog);
   for (const u of s.units) {
     delete u.weaponInsuranceIds;
@@ -1099,6 +1129,16 @@ function endTurn() {
     render();
     return;
   }
+  // compteur de tours : une seule baisse, à la fin d'un vrai tour du camp sous pression (après les éliminations)
+  if (s.mode === 'tours' && t === toursPression()) {
+    majCompteur(s.tours - 1);
+    if (s.tours === 0) {
+      walkClose();
+      finish(s.bomb ? s.attack : enemy(s.attack), s.bomb ? 'la bombe explose, compteur de tours écoulé' : 'compteur de tours écoulé');
+      render();
+      return;
+    }
+  }
   s.turn = enemy(t);
   s.ap = 2;
   s.turnTime = 40;
@@ -1180,6 +1220,7 @@ function plant(u) {
   u.inv.splice(u.inv.indexOf('Bombe'), 1);
   u.watch = null;
   s.bomb = { x: u.x, y: u.y };
+  if (s.mode === 'tours') majCompteur(s.toursMax.apres);
   log('Bombe posée.');
   spend(2);
 }

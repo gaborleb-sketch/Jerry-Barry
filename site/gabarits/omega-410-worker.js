@@ -142,7 +142,7 @@ if(kind===3){Object.assign(b,{x:4,y:5,hp:1,armor:0,w:'Pistolet',inv:['Bombe']});
 if(kind===4){Object.assign(b,{x:7,y:6,w:'Pistolet',hp:2,armor:0,inv:['Kit']});Object.assign(b2,{x:7,y:8,w:'Pistolet',hp:2,armor:0});Object.assign(a,{x:9,y:6,w:'Pompe',armor:0,hp:2,inv:['Bombe']});Object.assign(a2,{x:10,y:9,w:'AWP',armor:0,hp:2});s.turn='B';s.clock.attack=80}
 if(kind===5){fresh(false);s.shopTeam='J';aiShopNew('J');deployDefaults('J');s.shopTeam='B';aiShopNew('B');deployDefaults('B');s.stage='play';s.ap=2;s.turn='B';s.clock.attack=100;s.clock.defuse=70}
 return aiCopy(s)})}
-function aiLabTick(st,actor,seconds=8){if(st.stage!=='play')return st;let a=aiCopy(st),pressured=a.bomb?enemy(a.attack):a.attack,k=a.bomb?'defuse':'attack';if(actor===pressured){a.clock[k]=Math.max(0,a.clock[k]-seconds);if(a.clock[k]===0)return aiWith(a,()=>{finish(a.bomb?a.attack:enemy(a.attack),'temps simulé écoulé');return aiCopy(s)})}return a}
+function aiLabTick(st,actor,seconds=8){if(st.stage!=='play'||st.mode==='tours')return st;let a=aiCopy(st),pressured=a.bomb?enemy(a.attack):a.attack,k=a.bomb?'defuse':'attack';if(actor===pressured){a.clock[k]=Math.max(0,a.clock[k]-seconds);if(a.clock[k]===0)return aiWith(a,()=>{finish(a.bomb?a.attack:enemy(a.attack),'temps simulé écoulé');return aiCopy(s)})}return a}
 function aiMetrics(st){let o={};for(let t of teams)o[t]={hp:st.units.filter(u=>u.t===t).reduce((n,u)=>n+Math.max(0,u.hp),0),alive:st.units.filter(u=>u.t===t&&u.hp>0&&!u.dog).length,money:st.money[t],gear:st.units.filter(u=>u.t===t&&u.hp>0).reduce((n,u)=>n+(W[u.w]?.p||0)+u.armor*100+u.inv.reduce((v,k)=>v+itemValue(k),0),0)};return o}
 
 
