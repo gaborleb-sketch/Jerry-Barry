@@ -20,6 +20,8 @@ jobs:
         run: node construire.cjs
       - name: Rejouer les parties de référence
         run: node tests/parties-reference.mjs verifier
+      - name: Mode compteur de tours (moteur et salon en ligne)
+        run: node tests/compteur-tours.mjs && node --import ./tests/faux/chargeur.mjs tests/salon-tours.mjs
 
   cerveau:
     # Le moteur Rust du cerveau doit donner exactement les mêmes coups que les règles du jeu.
