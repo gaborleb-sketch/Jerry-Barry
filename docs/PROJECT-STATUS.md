@@ -1,16 +1,16 @@
 # État partagé du projet
 
-Mis à jour le 12 décembre 2026.
+Mis à jour le 13 décembre 2026.
 
 ## Maintenant
 
 - **Les règles du jeu sont écrites à un seul endroit : `site/regles/regles.js`.** Le site (page, IA Omega du navigateur, serveur des salons en ligne) et l'IA Rust « cerveau » sont tous construits à partir de ce fichier. Mode d'emploi : `site/regles/LISEZMOI.md`.
 - Le site est publié sur Vercel. Le projet Vercel est relié au dépôt GitHub (branche de production `main`, Root Directory `site`) : chaque branche poussée obtient une page d'essai (Preview). **Toute fusion dans `main` part en production.** Les Previews utilisent le stockage Blob `jb-online-salons-test`; la production garde `jb-online-salons`.
-- Au déploiement, Vercel lance `node construire.cjs`, qui assemble `public/index.html`, `public/omega-410-worker.js` et `lib/engine.js` à partir de `site/regles/regles.js` et des gabarits `site/gabarits/`. Ces trois fichiers sont générés et ne sont plus dans Git.
+- Au déploiement, Vercel lance `bash construire-vercel.sh` : il installe Rust, compile le cerveau en WebAssembly (`node construire-cerveau.cjs` → `public/cerveau.wasm`, `public/cerveau-worker.js`), puis lance `node construire.cjs`, qui assemble `public/index.html`, `public/omega-410-worker.js` et `lib/engine.js` à partir de `site/regles/regles.js` et des gabarits `site/gabarits/`. Ces fichiers sont générés et ne sont pas dans Git.
 - `site/build-reference/` garde la copie exacte de l'ancien site de production, pour comparaison.
 - Tests automatiques (GitHub Actions, `.github/workflows/regles.yml`) à chaque push :
   - site : 80 parties de référence rejouées (`cd site && npm test`) ;
-  - cerveau : compilation Rust, tests de règles et comparaison coup par coup du moteur Rust avec le moteur JS (`node js/verifier.cjs`).
+  - cerveau : compilation Rust, tests de règles et comparaison coup par coup du moteur Rust avec le moteur JS (`node js/verifier.cjs`), niveau normal gelé, et cerveau du site identique au programme du PC (`node js/test-partage.cjs`).
 - L'IA Rust « cerveau » est dans `cerveau/`. Ses tables (armes, prix, zones, véhicules, caisses) sont générées depuis `regles.js` à la compilation. Les poids et parties enregistrées restent hors dépôt.
 - L'ancien simulateur Python (`JerryBarry_V22.py`) et les anciens scripts de build sont archivés dans `archives/` : ils ne font plus foi.
 
@@ -22,9 +22,19 @@ Mis à jour le 12 décembre 2026.
 - **Arène** (`cerveau/js/arene.cjs`) : parties BO5 en parallèle (une par cœur), par paires à camps échangés, écart et classement Elo avec intervalle de confiance. Le normal y est joué par `src/reference/`, copie exacte du normal avec une recherche 6 fois plus rapide (mêmes 296 réponses, vérifié aussi par GitHub).
 - **Réglage automatique** (`cerveau/js/reglage.cjs`) : les 23 poids d'évaluation du difficile sont ajustés par parties entre variantes (méthode SPSA).
 - `JOUER-DIFFICILE.bat` : jouer contre le niveau difficile sur le PC.
+- **Sur le site** : le menu propose Cerveau (difficile), Cerveau (normal) et Oméga (facile). Le cerveau tourne dans le navigateur (WebAssembly), une copie par cœur du processeur, et chaque tour est partagé entre elles. Même réflexion que sur le PC (120,64,60 en difficile, 60,32,30 en normal) : rien n'est réduit, seul le temps dépend de l'ordinateur (moins d'une seconde par tour sur le PC de Gabin). `node js/test-partage.cjs` vérifie que les réponses sont celles du programme du PC.
 - **Poids réglés (13 décembre)** : 500 essais de réglage automatique, gravés comme poids par défaut du difficile (`src/difficile/ai.rs`). Contre le normal : 148 matchs sur 200 (74 %), **+181 Elo** (−51 / +60) à la même réflexion 60,32,30.
 - **Poids réglés + recherche 2 fois plus large** (120,64,60) : 89 matchs sur 100 (89 %), 282 manches sur 378, **+356 Elo** (−88 / +148). C'est la réflexion de `JOUER-DIFFICILE.bat`.
 - Premières mesures (13 décembre, 48 parties chacune) : recherche 2 fois plus large +72 Elo (± 100, non significatif), recherche à 3 tours −28 Elo. Omega est trop faible pour servir de mesure (le normal gagne 8 matchs sur 8, 24 manches sur 25).
+
+## Règle du 13 décembre : interdit de passer son tour
+
+- On ne peut terminer son tour avant d'avoir joué ses 2 actions que si aucune de ses unités ne peut se déplacer (`canPass` dans `site/regles/regles.js`, `can_pass` dans `cerveau/src/engine.rs`). Le bouton « Terminer le tour » est grisé sinon ; le serveur des salons, Oméga et le cerveau refusent aussi. Évite les rounds où personne n'avance. Les 80 parties de référence et l'empreinte du normal ont été régénérées.
+- Niveau difficile : en reprise sans kit, il va chercher le kit au sol puis désamorce (avant, il ne comptait que la distance entre le kit et la bombe, et tournait en rond). Test : `node js/test-kit.cjs`, lancé aussi par GitHub.
+
+## Règle du 13 décembre : surveillance
+
+- On ne peut plus mettre une surveillance dans une direction où un ennemi est déjà touchable (la surveillance n'est pas une attaque directe : avec le Double, elle faisait 2 dégâts d'un coup). Une surveillance ne tire que pendant le tour adverse. Écrit dans `site/regles/regles.js`, recopié dans `cerveau/src/engine.rs` ; test dans `cerveau/js/regles.cjs`. L'empreinte du niveau normal a été régénérée (521 demandes).
 
 ## Règles du 12 décembre (en production)
 

@@ -265,13 +265,23 @@ pub fn evaluate(s: &State, me: u8, plan: &Plan, p: &Params) -> f32 {
       l += p.v[6];
       let bm = route(s, idx(bx, by) as u16);
       let kits: Vec<i32> = hd.iter().filter(|&&i| s.units[i].has(KIT)).map(|&i| rd(&bm, s.units[i].x, s.units[i].y)).collect();
-      let dk = kits.iter().copied().min().unwrap_or_else(|| s.drops.iter().filter(|o| o.k == KIT).map(|o| rd(&bm, o.x, o.y) + 4).min().unwrap_or(FAR));
+      // personne n'a de kit : aller le ramasser (chemin du défenseur le plus proche jusqu'au kit, +1 action), puis jusqu'à la bombe
+      // celui qui va chercher le kit est compté comme s'il était déjà sur le kit (pas de saut quand il le ramasse)
+      let mut fetcher: Option<(usize, i32)> = None;
+      let dk = kits.iter().copied().min().unwrap_or_else(|| s.drops.iter().filter(|o| o.k == KIT).map(|o| {
+        let km = route(s, idx(o.x, o.y) as u16);
+        let near = hd.iter().filter(|&&i| State::item_ok(&s.units[i], KIT)).map(|&i| (rd(&km, s.units[i].x, s.units[i].y), i)).min();
+        if let Some((_, i)) = near { if fetcher.is_none() { fetcher = Some((i, rd(&bm, o.x, o.y))) } }
+        near.map_or(FAR, |n| n.0).saturating_add(rd(&bm, o.x, o.y)).saturating_add(2)
+      }).min().unwrap_or(FAR));
       let td = dk as f32 / 6.0 + 1.0;
       let avail_d = s.clock[1] as f32 / 8.0;
       let need_d = 2.0 * td + 3.0 + 1.5 * ha.len() as f32;
       let urgency_d = sig((need_d * 1.6 - avail_d) / 6.0);
-      l += p.v[7] * td * (1.0 + 2.5 * urgency_d);
-      for &i in &hd { l += p.v[8] * rd(&bm, s.units[i].x, s.units[i].y) as f32 }
+      // sans kit en main, désamorcer est impossible : aller le chercher passe avant tout le reste
+      let sans_kit = if kits.is_empty() { 3.0 } else { 1.0 };
+      l += p.v[7] * td * sans_kit * (1.0 + 2.5 * urgency_d);
+      for &i in &hd { l += p.v[8] * match fetcher { Some((f, d)) if f == i => d, _ => rd(&bm, s.units[i].x, s.units[i].y) } as f32 }
       // couverture de la bombe : un défenseur qui s'y pose doit survivre à notre tour
       let fire = s.effect(bx, by, true);
       if cover(s, att, bx, by, 2, 0, 2, &reach_of) { l += p.v[20] }
@@ -288,6 +298,7 @@ pub fn evaluate(s: &State, me: u8, plan: &Plan, p: &Params) -> f32 {
   // se tenir à deux : un camarade proche peut punir le tireur adverse
   for t in [att, def] {
     let hs = if t == att { &ha } else { &hd };
+    if (if t == att { &hd } else { &ha }).is_empty() { continue } // plus d'adversaire : rien à couvrir
     let mut close = 0;
     for &i in hs.iter() { let u = &s.units[i]; if hs.iter().any(|&j| j != i && dist(u.x, u.y, s.units[j].x, s.units[j].y) <= 3) { close += 1 } }
     l += sgn(t) * p.v[14] * close as f32;
@@ -474,6 +485,40 @@ pub fn decide(s: &State, plan: &Plan, p: &Params, b: &Budget) -> (Vec<Act>, f32,
   let mut best = 0;
   for i in 0..vals.len() { if vals[i] > vals[best] + 1e-4 { best = i } }
   match cands.get(best) { Some(t) => (t.acts.clone(), vals[best], n0), None => (vec![Act::End], 0.0, n0) }
+}
+
+// Recherche partagée entre plusieurs copies du cerveau (site : une par cœur, sans fils d'exécution en WebAssembly).
+// Chaque copie évalue les candidats de rang k, k+n, k+2n… avec une coupure qui n'utilise que ses propres candidats
+// mieux classés : une valeur coupée ne dépasse jamais celle d'un candidat mieux classé, donc FIN choisit exactement
+// le même tour que `decide` (sans l'approfondissement à 3 tours).
+thread_local! { static PARTAGE: RefCell<(Vec<Turn>, usize)> = RefCell::new((vec![], 0)); }
+pub fn decide_part(s: &State, plan: &Plan, p: &Params, beam: usize, cands: usize, reply_beam: usize, k: usize, n: usize) -> Vec<(usize, f32)> {
+  let me = s.turn;
+  let mut ours = gen_turns(s, me, plan, p, beam);
+  let n0 = ours.len();
+  ours.truncate(cands);
+  let mut out = vec![];
+  let mut alpha = f32::NEG_INFINITY;
+  for i in (k..ours.len()).step_by(n.max(1)) {
+    let t = &ours[i];
+    let v = if t.st.stage != PLAY || t.st.turn == me { t.v } else {
+      reply_min(&t.st, me, plan, p, reply_beam, alpha).map_or(t.v, |r| r.min(t.v + 1000.0))
+    };
+    alpha = alpha.max(v);
+    out.push((i, v));
+  }
+  PARTAGE.with(|c| *c.borrow_mut() = (ours, n0));
+  out
+}
+pub fn decide_fin(valeurs: &[(usize, f32)]) -> (Vec<Act>, f32, usize) {
+  PARTAGE.with(|c| {
+    let (cands, n0) = &*c.borrow();
+    let mut vals = vec![f32::NEG_INFINITY; cands.len()];
+    for &(i, v) in valeurs { if i < vals.len() { vals[i] = v } }
+    let mut best = 0;
+    for i in 0..vals.len() { if vals[i] > vals[best] + 1e-4 { best = i } }
+    match cands.get(best) { Some(t) => (t.acts.clone(), vals[best], *n0), None => (vec![Act::End], 0.0, *n0) }
+  })
 }
 
 /// Phrase qui explique le plan et le tour choisi.

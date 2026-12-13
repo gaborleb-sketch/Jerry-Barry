@@ -33,6 +33,8 @@ jobs:
         with:
           node-version: 22
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
       - name: Compiler le cerveau (tableaux de règles lus dans site/regles/regles.js)
         run: cargo build --release
       - name: Tests des règles du cerveau
@@ -43,3 +45,9 @@ jobs:
         run: node js/empreinte.cjs verifier
       - name: Copie rapide du niveau normal (utilisée par l'arène) identique au normal
         run: NIVEAU=reference node js/empreinte.cjs verifier
+      - name: Compiler le cerveau du site (WebAssembly)
+        run: cargo build --locked --release --lib --target wasm32-unknown-unknown
+      - name: Cerveau du site et cerveau partagé entre plusieurs copies jouent comme le programme du PC
+        run: node js/test-partage.cjs --niveau difficile && node js/test-partage.cjs --niveau normal
+      - name: Reprise sans kit (le niveau difficile va chercher le kit et désamorce)
+        run: node js/test-kit.cjs difficile

@@ -26,14 +26,14 @@ switch(a.op){
 case 'move':if(!canStartWalk(u)||!a.path?.length)return false;for(let p of a.path){if(s.stage!=='play'||s.turn!==t||!alive(u))break;if(!walkStep(u,p))return false}if(s.walk?.id===u.id)finishWalk();return true;
 case 'attack':if(s.ap<(a.k==='burst'?2:1)||!attack(u,a.p,a.k))return false;spend(a.k==='burst'?2:1);return true;
 case 'grenade':if(s.ap<1||!throwGrenade(u,a.p,a.k))return false;spend();return true;
-case 'watch':if(s.ap<1||!canWatch(u))return false;activateWatch(u,a.d);return true;
+case 'watch':return activateWatch(u,a.d);
 case 'reload':if(s.ap<1||u.loaded||!W[u.w].reload)return false;u.loaded=true;u.watch=null;spend();return true;
 case 'rotate':if(s.ap<1||u.w!=='Bouclier'||u.shield===a.d)return false;u.shield=a.d;u.watch=null;spend();return true;
 case 'cash':return collectCash(u);
 case 'pickup':return s.ap>0&&pickup(u,a.k);
 case 'plant':if(t!==s.attack||u.dog||s.ap<2||!carry(u)||!site(u.x,u.y)||s.bomb)return false;plant(u);return true;
 case 'defuse':if(t===s.attack||u.dog||s.ap<2||!s.bomb||!u.inv.includes('Kit')||dist(u,s.bomb)!==0||effect(u.x,u.y,'fire'))return false;defuse(u);return true;
-case 'end':endTurn();return true;default:return false}}
+case 'end':if(!canPass())return false;endTurn();return true;default:return false}}
 function aiTransition(st,a){return aiWith(st,()=>aiApply(a)?aiCopy(s):null)}
 function aiThreat(u,foes){let max=0;for(let e of foes){if(!alive(e))continue;let v=attackValue(e,u,'shoot');if(dist(e,u)===1)v=Math.max(v,attackValue(e,u,'knife'));if(e.w==='Assaut')v=Math.max(v,attackValue(e,u,'burst')*.80);max=Math.max(max,v)}return max}
 
@@ -88,7 +88,7 @@ for(let v of foes)for(let k of ['shoot','knife','burst']){if(k==='burst'&&(u.w!=
 if(u.w==='Roquettes'&&u.loaded)for(let [dx,dy] of dirs)for(let n=1;n<=3;n++){let p={x:u.x+dx*n,y:u.y+dy*n},r=attackValue(u,p);if(r>0)add({op:'attack',id,p,k:'shoot'},r*1.2)}
 if(!u.loaded)add({op:'reload',id},1.6+(threat>0?1:0));
 if(u.w==='Bouclier')for(let d of [0,2,4,6])if(d!==u.shield){let old=u.shield;u.shield=d;let gain=threat-aiThreat(u,foes);u.shield=old;if(gain>0)add({op:'rotate',id,d},gain*.9)}
-if(canWatch(u))for(let d=0;d<8;d++){if(u.watch===d)continue;let cells=watchCells(u,d),near=foes.reduce((n,e)=>n+(cells.some(k=>{let [x,y]=k.split(',').map(Number);return man(e,{x,y})<=mobility(e)})?1:0),0);if(cells.length&&near)add({op:'watch',id,d},.8+near*.65+cells.length*.08)}
+if(canWatch(u))for(let d=0;d<8;d++){if(u.watch===d||!canWatchDirection(u,d))continue;let cells=watchCells(u,d),near=foes.reduce((n,e)=>n+(cells.some(k=>{let [x,y]=k.split(',').map(Number);return man(e,{x,y})<=mobility(e)})?1:0),0);if(cells.length&&near)add({op:'watch',id,d},.8+near*.65+cells.length*.08)}
 let goals=aiGoals(u,foes),distances=routeDistances(goals),before=distances.get(key(u.x,u.y))??40,orig={x:u.x,y:u.y},tac=tactical(u).value;
 let moves=[];for(let path of aiSafePaths(u,foes)){let last=path.at(-1),after=distances.get(key(last.x,last.y))??40,fire=path.filter(q=>effect(q.x,q.y,'fire')).length;if(fire>=u.hp+u.armor)continue;
 let react=0;for(let q of path){Object.assign(u,q);for(let e of foes)if(e.watch!==null&&direction(e,u)===e.watch&&canAttack(e,u))react=Math.max(react,attackValue(e,u))}
@@ -402,7 +402,7 @@ for(let u of own){
  for(let o of s.drops.filter(o=>dist(u,o)===0)){if(u.dog?u.inv.length===0:W[o.k]?W[o.k].p>W[u.w].p:free(u)>0)push({op:'pickup',id,k:o.k,r:W[o.k]?2+W[o.k].p/80:3})}
  if(!u.loaded&&W[u.w].reload)push({op:'reload',id,r:3});
  if(u.w==='Bouclier')for(let d of [0,2,4,6])if(d!==u.shield)push({op:'rotate',id,d,r:1});
- if(canWatch(u)){let watch=[];for(let d=0;d<8;d++){if(u.watch===d)continue;let cells=watchCells(u,d),near=foes.reduce((n,f)=>n+cells.some(k=>{let [x,y]=k.split(',').map(Number);return man(f,{x,y})<=mobility(f)})*1,0);if(cells.length)watch.push({op:'watch',id,d,r:near*2+cells.length*.12})}watch.sort((a,b)=>b.r-a.r);for(let a of watch.slice(0,wide?2:1))push(a)}
+ if(canWatch(u)){let watch=[];for(let d=0;d<8;d++){if(u.watch===d||!canWatchDirection(u,d))continue;let cells=watchCells(u,d),near=foes.reduce((n,f)=>n+cells.some(k=>{let [x,y]=k.split(',').map(Number);return man(f,{x,y})<=mobility(f)})*1,0);if(cells.length)watch.push({op:'watch',id,d,r:near*2+cells.length*.12})}watch.sort((a,b)=>b.r-a.r);for(let a of watch.slice(0,wide?2:1))push(a)}
  let move=[];for(let path of aiSafePaths(u,foes)){let p=path.at(-1),risk=0;for(let q of path){Object.assign(u,q);if(effect(q.x,q.y,'fire'))risk+=8;for(let f of foes)if(f.watch!==null&&direction(f,u)===f.watch&&canAttack(f,u))risk+=Math.max(0,attackValue(f,u))*1.6}
  Object.assign(u,p);let danger=0,shot=0;for(let f of foes){if(dist(u,f)<=Math.max(W[u.w].r,1)){shot=Math.max(shot,attackValue(u,f,'shoot'),attackValue(u,f,'knife'))}if(dist(u,f)<=Math.max(W[f.w].r,1))danger=Math.max(danger,attackValue(f,u,'shoot'),attackValue(f,u,'knife'),f.w==='Assaut'?attackValue(f,u,'burst'):0)}
  let progress=d0-expDist(u,map),safe=-danger*1.6-risk*1.5+Math.min(12,...foes.map(f=>dist(u,f)))*.35,objective=progress*(important?3.2:pressure?1.45:.85),r=shot*1.5+objective+safe*.7;
@@ -871,7 +871,7 @@ function choices(){
   if(u.w==='Bouclier')for(const d of cardinal)if(d!==u.shield)add('rotate',u,{d});
   for(const [d,[dx,dy]] of dirs.entries()){
    // inutile de proposer une surveillance collee a un mur, une caisse ou au bord
-   if(canWatch(u)&&ray(u,{x:u.x+dx,y:u.y+dy},{range:1,through:true,smoke:true}))add('watch',u,{d});
+   if(canWatchDirection(u,d)&&ray(u,{x:u.x+dx,y:u.y+dy},{range:1,through:true,smoke:true}))add('watch',u,{d});
    for(let i=1;i<=Math.max(W[u.w].r,1);i++){
     let p={x:u.x+i*dx,y:u.y+i*dy};if(!inside(p.x,p.y))break;
     if(i===1&&canAttack(u,p,'knife'))add('attack',u,{p,k:'knife'});
@@ -882,7 +882,7 @@ function choices(){
    }
   }
  }
- add('end');return out
+ if(canPass())add('end');return out
 }
 function playAction(a){
  const t=teamNow(),u=unit(a.id),phase=s.stage;
