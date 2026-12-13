@@ -265,13 +265,23 @@ pub fn evaluate(s: &State, me: u8, plan: &Plan, p: &Params) -> f32 {
       l += p.v[6];
       let bm = route(s, idx(bx, by) as u16);
       let kits: Vec<i32> = hd.iter().filter(|&&i| s.units[i].has(KIT)).map(|&i| rd(&bm, s.units[i].x, s.units[i].y)).collect();
-      let dk = kits.iter().copied().min().unwrap_or_else(|| s.drops.iter().filter(|o| o.k == KIT).map(|o| rd(&bm, o.x, o.y) + 4).min().unwrap_or(FAR));
+      // personne n'a de kit : aller le ramasser (chemin du défenseur le plus proche jusqu'au kit, +1 action), puis jusqu'à la bombe
+      // celui qui va chercher le kit est compté comme s'il était déjà sur le kit (pas de saut quand il le ramasse)
+      let mut fetcher: Option<(usize, i32)> = None;
+      let dk = kits.iter().copied().min().unwrap_or_else(|| s.drops.iter().filter(|o| o.k == KIT).map(|o| {
+        let km = route(s, idx(o.x, o.y) as u16);
+        let near = hd.iter().filter(|&&i| State::item_ok(&s.units[i], KIT)).map(|&i| (rd(&km, s.units[i].x, s.units[i].y), i)).min();
+        if let Some((_, i)) = near { if fetcher.is_none() { fetcher = Some((i, rd(&bm, o.x, o.y))) } }
+        near.map_or(FAR, |n| n.0).saturating_add(rd(&bm, o.x, o.y)).saturating_add(2)
+      }).min().unwrap_or(FAR));
       let td = dk as f32 / 6.0 + 1.0;
       let avail_d = s.clock[1] as f32 / 8.0;
       let need_d = 2.0 * td + 3.0 + 1.5 * ha.len() as f32;
       let urgency_d = sig((need_d * 1.6 - avail_d) / 6.0);
-      l += p.v[7] * td * (1.0 + 2.5 * urgency_d);
-      for &i in &hd { l += p.v[8] * rd(&bm, s.units[i].x, s.units[i].y) as f32 }
+      // sans kit en main, désamorcer est impossible : aller le chercher passe avant tout le reste
+      let sans_kit = if kits.is_empty() { 3.0 } else { 1.0 };
+      l += p.v[7] * td * sans_kit * (1.0 + 2.5 * urgency_d);
+      for &i in &hd { l += p.v[8] * match fetcher { Some((f, d)) if f == i => d, _ => rd(&bm, s.units[i].x, s.units[i].y) } as f32 }
       // couverture de la bombe : un défenseur qui s'y pose doit survivre à notre tour
       let fire = s.effect(bx, by, true);
       if cover(s, att, bx, by, 2, 0, 2, &reach_of) { l += p.v[20] }
@@ -288,6 +298,7 @@ pub fn evaluate(s: &State, me: u8, plan: &Plan, p: &Params) -> f32 {
   // se tenir à deux : un camarade proche peut punir le tireur adverse
   for t in [att, def] {
     let hs = if t == att { &ha } else { &hd };
+    if (if t == att { &hd } else { &ha }).is_empty() { continue } // plus d'adversaire : rien à couvrir
     let mut close = 0;
     for &i in hs.iter() { let u = &s.units[i]; if hs.iter().any(|&j| j != i && dist(u.x, u.y, s.units[j].x, s.units[j].y) <= 3) { close += 1 } }
     l += sgn(t) * p.v[14] * close as f32;

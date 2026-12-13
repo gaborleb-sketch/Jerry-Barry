@@ -1063,6 +1063,11 @@ function throwGrenade(u, p, k) {
   reactions();
   return true;
 }
+// RÈGLE (13 décembre) : interdit de passer son tour. On ne peut terminer son tour avant d'avoir joué ses 2 actions
+// que si aucune de ses unités ne peut se déplacer.
+function canPass() {
+  return s.stage === 'play' && (s.ap <= 0 || !live(s.turn).some(u => canStartWalk(u) && walkPaths(u).size > 0));
+}
 function endTurn() {
   if (moving || s.stage !== 'play') return;
   walkClose();

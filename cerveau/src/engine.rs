@@ -568,7 +568,7 @@ impl State {
       Act::Defuse { u } => { let ui = u as usize; let x = self.units[ui];
         if t == self.attack || x.dog() || self.ap < 2 || self.bomb != Some((x.x, x.y)) || !x.has(KIT) || self.effect(x.x, x.y, true) { false } else { self.finish(x.team); true } }
       Act::Hand { u, to, k } => self.ap > 0 && (to as usize) < self.units.len() && self.units[to as usize].alive() && self.hand(u as usize, to as usize, k),
-      Act::End => { self.end_turn(); true }
+      Act::End => { if !self.can_pass() { return false } self.end_turn(); true }
     };
     if ok { self.tick(t) }
     ok
@@ -648,8 +648,12 @@ impl State {
         }
       }
     }
-    out.push(Act::End);
+    if self.can_pass() { out.push(Act::End) }
     out
+  }
+  /// RÈGLE (13 décembre) : interdit de passer son tour tant qu'une de ses unités peut se déplacer (site/regles/regles.js, canPass).
+  pub fn can_pass(&self) -> bool {
+    self.stage == PLAY && (self.ap <= 0 || !(0..self.units.len()).any(|ui| { let u = &self.units[ui]; u.team == self.turn && u.alive() && !self.paths(ui, u.mobility(), true).is_empty() }))
   }
 }
 

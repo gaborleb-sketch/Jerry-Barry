@@ -33,7 +33,7 @@ case 'cash':return collectCash(u);
 case 'pickup':return s.ap>0&&pickup(u,a.k);
 case 'plant':if(t!==s.attack||u.dog||s.ap<2||!carry(u)||!site(u.x,u.y)||s.bomb)return false;plant(u);return true;
 case 'defuse':if(t===s.attack||u.dog||s.ap<2||!s.bomb||!u.inv.includes('Kit')||dist(u,s.bomb)!==0||effect(u.x,u.y,'fire'))return false;defuse(u);return true;
-case 'end':endTurn();return true;default:return false}}
+case 'end':if(!canPass())return false;endTurn();return true;default:return false}}
 function aiTransition(st,a){return aiWith(st,()=>aiApply(a)?aiCopy(s):null)}
 function aiThreat(u,foes){let max=0;for(let e of foes){if(!alive(e))continue;let v=attackValue(e,u,'shoot');if(dist(e,u)===1)v=Math.max(v,attackValue(e,u,'knife'));if(e.w==='Assaut')v=Math.max(v,attackValue(e,u,'burst')*.80);max=Math.max(max,v)}return max}
 
@@ -882,7 +882,7 @@ function choices(){
    }
   }
  }
- add('end');return out
+ if(canPass())add('end');return out
 }
 function playAction(a){
  const t=teamNow(),u=unit(a.id),phase=s.stage;

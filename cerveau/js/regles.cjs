@@ -56,10 +56,21 @@ E.s.ap=2;a=find(x=>x.op==='move'&&x.id==='J1'&&x.path.length===1&&x.path[0].y===
 for(const [dir,att,att_y,exp,nom] of [[0,6,6,1,'face'],[4,6,6,0,'dos']]){
  scene([['J1',8,att_y,{w:'Flammes'}],['B1',8,8,{w:'Bouclier',shield:dir}]]);
  a=find(x=>x.op==='attack'&&x.id==='J1'&&x.p.x===8&&x.p.y===8);act(a);
- a=find(x=>x.op==='end');act(a);   // fin du tour de Jerry
- a=find(x=>x.op==='end');if(a)act(a);
+ // interdit de passer son tour : Jerry s'éloigne (2e action), puis Barry reste dans le feu en tournant son bouclier deux fois
+ a=find(x=>x.op==='move'&&x.id==='J1'&&x.path.length===1&&x.path[0].y===att_y-1);act(a);
+ a=find(x=>x.op==='rotate'&&x.id==='B1'&&x.d!==dir);act(a);
+ a=find(x=>x.op==='rotate'&&x.id==='B1'&&x.d===dir);act(a);
  T('feu sous les pieds (brûle toujours), tir de '+nom+' : pv '+U('B1').hp,U('B1').hp===exp);
 }
+// interdit de passer son tour (13 décembre) : seulement si aucune unité ne peut se déplacer
+scene([['J1',8,6],['B1',8,12]]);
+T('passer son tour interdit tant qu’une unité peut bouger',!find(x=>x.op==='end')&&!E.aiApply({op:'end'})&&E.s.turn==='J'&&E.s.ap===2);
+a=find(x=>x.op==='move'&&x.id==='J1');act(a);
+T('après une action, toujours interdit',E.s.ap===1&&!find(x=>x.op==='end'));
+a=find(x=>x.op==='move'&&x.id==='J1');act(a);T('les 2 actions jouées : le tour passe',E.s.turn==='B'&&E.s.ap===2);
+scene([['B1',8,12]]);U('J5').hp=0;U('J1').hp=0;
+T('aucune unité vivante : on peut passer',!!find(x=>x.op==='end'));
+a=find(x=>x.op==='end');act(a);
 // tir à travers un allié
 scene([['J1',8,5,{w:'Assaut'}],['J2',8,6,{w:'Pistolet'}],['B1',8,8,{w:'Pistolet'}]]);a=find(x=>x.op==='attack'&&x.id==='J1'&&x.k==='shoot'&&x.p.y===8);T('on tire à travers un allié',!!a);if(a){act(a);T('l’allié n’est pas touché, l’ennemi oui',U('J2').hp===2&&U('B1').hp===1)}
 scene([['J1',8,5,{w:'Assaut'}],['B2',8,6,{w:'Pistolet'}],['B1',8,8,{w:'Pistolet'}]]);a=find(x=>x.op==='attack'&&x.id==='J1'&&x.k==='shoot'&&x.p.y===8);T('un ennemi bloque la ligne',!a);

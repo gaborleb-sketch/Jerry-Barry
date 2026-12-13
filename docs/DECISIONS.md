@@ -42,3 +42,9 @@
 - **Décision (Gabin) :** impossible de mettre une surveillance dans une direction où un ennemi est déjà touchable ; une surveillance ne se déclenche que pendant le tour adverse.
 - **Motif :** avec le Double (2 dégâts en surveillance), surveiller un ennemi déjà en vue revenait à une attaque à 2 dégâts pour 1 action ; l'IA s'en servait.
 - **Origine :** commit de Codex (PR #7), repris dans la PR #14.
+
+## 13 décembre 2026 — Interdit de passer son tour
+
+- **Décision (Gabin) :** on ne peut terminer son tour avant d'avoir joué ses 2 actions que si aucune de ses unités ne peut se déplacer.
+- **Motif :** éviter les situations où personne n'avance.
+- **Où :** `canPass()` dans `site/regles/regles.js` (bouton, serveur des salons, Oméga) et `State::can_pass` dans `cerveau/src/engine.rs` (le contrôle Rust/JS compare les choix). La fin automatique quand les actions sont épuisées et les sécurités d'Oméga (fin de tour si son coup est refusé) sont inchangées.

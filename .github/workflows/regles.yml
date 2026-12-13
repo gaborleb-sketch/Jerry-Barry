@@ -49,3 +49,5 @@ jobs:
         run: cargo build --locked --release --lib --target wasm32-unknown-unknown
       - name: Cerveau du site et cerveau partagé entre plusieurs copies jouent comme le programme du PC
         run: node js/test-partage.cjs --niveau difficile && node js/test-partage.cjs --niveau normal
+      - name: Reprise sans kit (le niveau difficile va chercher le kit et désamorce)
+        run: node js/test-kit.cjs difficile
