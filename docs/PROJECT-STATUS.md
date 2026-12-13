@@ -88,3 +88,7 @@ Les chiens ont leur propre silhouette articulée et une fiche de transport à un
 Sur ui/stickmen, /?rpg=demo ouvre le plateau avec B2 équipé et les chiens des deux équipes. La fiche de l’unité active suit la pose du pion. Sur petit écran, seul cet exemple ouvre le tiroir au démarrage.
 
 La punaise de la fiche s’applique à toutes les sélections jusqu’au retour au menu. « Équipement » rétablit le suivi, y compris pour les chiens.
+
+## 14 décembre — Actualisation sur tablette
+
+Le menu affiche la version du déploiement. Le bouton interroge /version.json sans cache puis propose une actualisation si la version a changé. Aucun rechargement en cours de partie.

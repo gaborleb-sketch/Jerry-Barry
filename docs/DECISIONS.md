@@ -74,3 +74,7 @@ Le plateau et l’atelier utilisent le même personnage SVG articulé. Le moteur
 ## 14 décembre — Portrait de la fiche
 
 La fiche réutilise le modèle du plateau et reçoit les mêmes poses à chaque image. Elle lit l’inventaire courant et conserve les restrictions de sélection de la partie.
+
+## 14 décembre — Version du site
+
+La construction attribue le même horodatage UTC à la page, au manifeste de version et aux liens JS et CSS du gabarit. L’actualisation reste volontaire et conserve les paramètres du lien.
