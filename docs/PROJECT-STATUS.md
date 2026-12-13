@@ -76,3 +76,15 @@ Branche ui/effets-tactiques sur 476a9b1. Rendu du hangar classique, sans dépend
 
 La branche effets inclut main f545fc3, supprime le libellé de réaction et présente le résultat de manche et de match avec un effet distinct pour explosion et désamorçage.
 La prévisualisation réunit les inventaires de la PR #10 et les animations de la PR #13 avec le compteur de tours de main (9e4b193).
+
+## 13 décembre — Personnages articulés en essai
+
+La branche ui/stickmen inclut la fiche de la PR #16 et la règle de la PR #17. Ouvrir /?studio=1 pour tester les poses et /?fiche=demo pour le duel local avec inventaire. Le jetpack est une option purement graphique de l’atelier. L’apostrophe dans le texte d’aide de la PR #17 est corrigée dans ce gabarit pour permettre le chargement du site.
+
+Les chiens ont leur propre silhouette articulée et une fiche de transport à un emplacement. Tester les deux camps dans /?studio=1&chien=1 et la morsure suivie de la chute dans /?chien=demo (Mordre puis I7).
+
+## 14 décembre — Fiche et personnages animés
+
+Sur ui/stickmen, /?rpg=demo ouvre le plateau avec B2 équipé et les chiens des deux équipes. La fiche de l’unité active suit la pose du pion. Sur petit écran, seul cet exemple ouvre le tiroir au démarrage.
+
+La punaise de la fiche s’applique à toutes les sélections jusqu’au retour au menu. « Équipement » rétablit le suivi, y compris pour les chiens.

@@ -12,7 +12,9 @@ const victory = (() => {
       : disarmed
         ? "Bombe désamorcée"
         : !bomb && state.clock.attack === 0
-          ? (state.mode === "tours" ? "Tours épuisés" : "Temps écoulé")
+          ? state.mode === "tours"
+            ? "Tours épuisés"
+            : "Temps écoulé"
           : bomb &&
               state.units.some((u) => u.t !== winner && !u.dog && u.hp > 0)
             ? "Aucun kit disponible"
@@ -62,6 +64,7 @@ const victory = (() => {
     if (!play) return;
     const rate =
       Number(replayData ? $("replaySpeed").value : $("fxRate").value) || 1;
+    Stick.victoryCast(hero, state, disarmed, play, rate);
     const delay = blast ? 830 : disarmed ? 1120 : 220;
     copy.animate(
       [

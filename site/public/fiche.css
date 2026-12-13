@@ -1,0 +1,211 @@
+.inventory .rpgCard {
+  --tint: #83d2ff;
+  background:
+    radial-gradient(ellipse at 50% 76%, #223c50 0, transparent 58%), #12212d;
+  border: 1px solid #405669;
+  border-top: 3px solid var(--tint);
+  border-radius: 9px;
+  color: #eff6fc;
+  min-width: 0;
+  container-type: inline-size;
+}
+.inventory .rpgBarry {
+  --tint: #ff958e;
+  background:
+    radial-gradient(ellipse at 50% 76%, #43303c 0, transparent 58%), #12212d;
+}
+.rpgTop,
+.rpgTop span,
+.rpgBody,
+.rpgSlot,
+.rpgFigure {
+  display: flex;
+  align-items: center;
+}
+.rpgTop {
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid #344655;
+}
+.rpgTop strong {
+  color: var(--tint);
+  font: bold 20px monospace;
+  margin-right: auto;
+}
+.rpgTop span {
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: #0b1821;
+  font: 700 12px system-ui;
+}
+.rpgTop svg {
+  width: 17px;
+  height: 17px;
+  color: #7ce6b6;
+  fill: none;
+}
+.rpgTop span + span svg {
+  color: #8accff;
+}
+.rpgBody {
+  display: grid;
+  grid-template-columns: 1fr 1.08fr 1fr;
+  padding: 9px 5px 11px;
+  text-align: center;
+  gap: 2px;
+}
+.rpgSlot,
+.rpgFigure {
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.rpgSlot small {
+  font: 600 clamp(10px, 4cqw, 12px) system-ui;
+  color: #b1c6d6;
+}
+.rpgSlot span {
+  display: grid;
+  place-items: center;
+  background: #0c1a25;
+  border: 1px solid #526779;
+  border-radius: 9px;
+  width: clamp(38px, 17cqw, 53px);
+  aspect-ratio: 1;
+}
+.rpgSlot svg {
+  width: 70%;
+  height: 70%;
+}
+.rpgSlot b,
+.rpgFigure b {
+  font: 700 clamp(11px, 4.35cqw, 14px)/1.2 system-ui;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.rpgGoal span {
+  background: #ffda82;
+  color: #30220f;
+  border-color: #ffe8b7;
+  box-shadow: 0 0 15px #ffd36b24;
+}
+.rpgGoal b {
+  color: #ffda82;
+}
+.rpgEmpty span {
+  border-style: dashed;
+  color: #637c8f;
+}
+.rpgEmpty b {
+  color: #93a9bb;
+  font-weight: 500;
+}
+.rpgFigure > svg {
+  width: 100%;
+  height: clamp(83px, 36cqw, 115px);
+  color: var(--tint);
+  overflow: visible;
+}
+.rpgFigure .actor {
+  filter: drop-shadow(0 3px 4px #03080d66);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rpgFigure .torso {
+    animation: breathing 2.8s ease-in-out infinite alternate;
+  }
+  .rpgFigure .hound[data-motion="idle"] .wag {
+    transform-origin: 28px 47px;
+    animation: tailWave 0.55s ease-in-out infinite alternate;
+  }
+  .rpgFigure .hound[data-motion="idle"] .snout {
+    animation: dogBreathe 1.65s ease-in-out infinite alternate;
+  }
+}
+#app .inventory button.rpgOpen,
+#app .inventory button.rpgClose {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 6px;
+  padding: 0 10px;
+  width: auto;
+  min-height: 40px;
+  background: #152f43;
+  border: 1px solid #7fa8c3;
+  color: #f5fbff;
+  font-weight: 700;
+  border-radius: 7px;
+}
+#app .inventory button.rpgClose {
+  width: 32px;
+  min-height: 32px;
+  padding: 0;
+  color: var(--tint);
+  border-color: currentColor;
+}
+#app .inventory :is(.rpgClose, .rpgOpen) svg {
+  width: 20px;
+  height: 20px;
+  color: inherit;
+  fill: none;
+}
+#app .inventory .rpgOpen svg {
+  transform: rotate(40deg);
+}
+#app .inventory .rpgClose svg path {
+  fill: currentColor;
+}
+#app .inventory button:is(.rpgClose, .rpgOpen):hover {
+  background: #294961;
+}
+.rpgCard:not(.expanded),
+#app .inventory .rpgCard.expanded + button.rpgOpen {
+  display: none;
+}
+@media (min-width: 1050px) and (orientation: landscape) {
+  #app.gameScreen .inventory:has(.rpgCard) {
+    grid-template-rows: minmax(0, max-content) auto;
+    overflow: hidden;
+    align-content: start;
+  }
+  .rpgRoster {
+    display: grid;
+    grid-auto-rows: max-content;
+    align-content: start;
+    gap: 8px;
+    min-height: 0;
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+}
+@media (max-width: 1049px), (orientation: portrait) {
+  .rpgRoster {
+    display: contents;
+  }
+  #app .rpgOpen,
+  .inventory .rpgCard.expanded {
+    position: fixed;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    right: 10px;
+    z-index: 90;
+    box-shadow: 0 6px 36px #000b;
+  }
+  .inventory .rpgCard.expanded {
+    width: min(410px, calc(100vw - 20px));
+    max-height: 85dvh;
+    overflow: auto;
+  }
+}
+@media (min-width: 1050px) and (orientation: landscape) {
+  #app .inventory .rpgRoster button {
+    padding: 3px 6px;
+  }
+  .rpgRoster .slots {
+    margin-top: 1px;
+  }
+  .rpgRoster h3 {
+    padding: 5px 8px;
+  }
+}

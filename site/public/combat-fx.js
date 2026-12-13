@@ -143,7 +143,29 @@ const combatFX = (() => {
         const path = key(a.x, a.y) + ">" + k;
         if (shots.has(path)) continue;
         shots.add(path);
-        impact = shot(a, b, source, kind);
+        Stick.cue(board, source, kind === "knife" ? "knife" : "shoot", 0, b);
+        if (source?.dog) {
+          impact = 180;
+          const snap = shape("path", {
+            d: "M-24 -9l10 14 9-14M5 -9l9 14 10-14",
+            fill: "none",
+            stroke: "#fff3cd",
+            "stroke-width": 5,
+            "stroke-linecap": "round",
+            "data-cue": "bite",
+          });
+          const pos = tr(X(b), Y(b));
+          motion(
+            snap,
+            [
+              { transform: pos + " scale(1.25)", opacity: 0 },
+              { transform: pos, opacity: 1, offset: 0.3 },
+              { transform: pos + " scale(.7)", opacity: 0 },
+            ],
+            215,
+            impact,
+          );
+        } else impact = shot(a, b, source, kind);
         delayByCell.set(k, impact);
       } else if (kind === "blocked" && txt === "BLOQUÉ") {
         sparks(b, impact, "#c9eeff");
@@ -175,7 +197,23 @@ const combatFX = (() => {
       if (!lines.length) lines.push([e.txt, "#ffecbc"]);
       const delay = delayByCell.get(k) ?? impact;
       caption(e.b, lines, delay, "damage");
-      if (v) loss(board, v, delay);
+      if (v) {
+        if (v.hp)
+          Stick.cue(board, v, before?.armor > v.armor ? "break" : "hit", delay);
+        loss(
+          board,
+          v,
+          delay,
+          before,
+          fresh.some((z) => z.txt === "BOUM")
+            ? "blast"
+            : state.effects.some(
+                  (e) => e.type === "fire" && e.cells.includes(k),
+                )
+              ? "burn"
+              : "death",
+        );
+      }
     }
     if (!network) {
       for (const e of state.pending) {
@@ -197,22 +235,55 @@ const combatFX = (() => {
 
       for (const v of state.units) {
         const before = old.find((o) => o.id === v.id);
-        if (v.hp && v.watch != null && v.watch !== before?.watch) watch(v);
+        if (v.hp && v.watch != null && v.watch !== before?.watch) {
+          watch(v);
+          Stick.cue(board, v, "watch");
+        }
+        if (v.hp && before && before.blind < v.blind)
+          Stick.cue(board, v, "flash");
+        if (
+          v.hp &&
+          before &&
+          !previous.bomb &&
+          state.bomb &&
+          atPoint(state.bomb, v) &&
+          before.inv.includes("Bombe")
+        )
+          Stick.cue(board, v, "plant");
+        if (
+          v.hp &&
+          before &&
+          previous.drops.some(
+            (d) =>
+              atPoint(v, d) &&
+              !state.drops.some((o) => atPoint(d, o) && d.k === o.k),
+          ) &&
+          (v.w !== before.w || v.inv.length > before.inv.length)
+        )
+          Stick.cue(board, v, "pick");
         if (before?.hp && !v.hp && !hits.has(key(v.x, v.y)))
           loss(board, v, impact);
       }
       previous = {
         round: state.round,
-        units: state.units.map(({ id, x, y, w, hp, armor, watch, cad }) => ({
-          id,
-          x,
-          y,
-          w,
-          hp,
-          armor,
-          watch,
-          cad,
-        })),
+        bomb: !!state.bomb,
+        drops: state.drops.map((o) => ({ ...o })),
+        units: state.units.map(
+          ({ id, x, y, w, hp, armor, watch, cad, t, inv, dog, blind }) => ({
+            t,
+            inv: [...inv],
+            dog,
+            blind,
+            id,
+            x,
+            y,
+            w,
+            hp,
+            armor,
+            watch,
+            cad,
+          }),
+        ),
         pending: state.pending.map((e) => ({ ...e })),
       };
     }
@@ -383,6 +454,13 @@ const combatFX = (() => {
   function grenade(board, a, b, k, flight) {
     mount(board);
     if (!flight) return burst(b, k, 0);
+    Stick.cue(
+      board,
+      s.units.find((v) => v.hp && atPoint(v, a)),
+      "throw",
+      0,
+      b,
+    );
     const bottle = k === "Molotov",
       col = bottle
         ? "#cb6934"
@@ -554,7 +632,7 @@ const combatFX = (() => {
       );
     }
   }
-  function loss(board, v, delay) {
+  function loss(board, v, delay, before, cause = "death") {
     const pawn = board.querySelector('[data-unit="' + CSS.escape(v.id) + '"]');
     const rate = speed();
     if (pawn && !reduced.matches)
@@ -568,41 +646,19 @@ const combatFX = (() => {
       );
     if (v.hp) return;
     const marker = shape("g", {});
-    shape(
-      "rect",
-      {
-        x: -40,
-        y: -39,
-        width: 80,
-        height: 78,
-        rx: 10,
-        fill: v.t === "J" ? "#284d76" : "#853137",
-        stroke: "#ffd3be",
-        "stroke-width": 3,
-      },
-      marker,
-    );
-    shape(
-      "text",
-      {
-        x: 0,
-        y: 11,
-        "text-anchor": "middle",
-        fill: "white",
-        "font-size": 36,
-        "font-weight": 800,
-      },
-      marker,
-    ).textContent = v.id;
-    const t = tr(X(v), Y(v));
+    {
+      const fallen = Stick.create(before || v, false);
+      fallen.setAttribute("width", 100);
+      fallen.setAttribute("height", 100);
+      fallen.setAttribute("x", X(v) - 50);
+      fallen.setAttribute("y", Y(v) - 50);
+      marker.append(fallen);
+      Stick.animate(fallen, cause, delay);
+    }
     motion(
       marker,
-      [
-        { transform: t },
-        { transform: t, offset: 0.45 },
-        { transform: t + " scale(.78)", opacity: 0 },
-      ],
-      delay + 290,
+      [{ opacity: 1 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }],
+      delay + 1000,
     );
     caption(v, [["ÉLIMINÉ", "#ffb49a"]], delay + 360, "death");
     const loot = board.querySelector(
@@ -622,7 +678,7 @@ const combatFX = (() => {
           { filter: "none", opacity: 1 },
         ],
         {
-          delay: (delay + 215) / rate,
+          delay: (delay + 510) / rate,
           duration: 820 / rate,
           fill: "backwards",
         },
