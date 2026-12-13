@@ -392,6 +392,8 @@ const current = () => unit(selected);
 const mobility = u => W[u.w].m + (!u.dog && u.inv.includes(SHOES) ? 1 : 0);
 const free = u => 2 - u.inv.length;
 const carry = u => u.inv.includes('Bombe');
+// La bombe appartient à l'attaque et le kit à la défense : l'autre camp ne peut pas les ramasser.
+const objetDuCamp = (u, k) => (k === 'Bombe' ? u.t === s.attack : k === 'Kit' ? u.t !== s.attack : true);
 // MODE DE JEU (13 décembre) : « chrono » (chronomètre en temps réel, par défaut, inchangé) ou « tours » (compteur de tours).
 // Compteur de tours : il part de `avant` (40) et baisse de 1 à la fin de chaque tour des ATTAQUANTS ; à la pose de la
 // bombe il repart à `apres` (40) et baisse de 1 à la fin de chaque tour des DÉFENSEURS. Les actions, réactions et
@@ -1169,7 +1171,7 @@ function spend(n = 1) {
 }
 function pickup(u, k) {
   let idx = s.drops.findIndex(o => o.x === u.x && o.y === u.y && o.k === k);
-  if (idx < 0) return false;
+  if (idx < 0 || !objetDuCamp(u, k)) return false;
   if (u.dog) {
     if (u.inv.length) return false;
     u.inv.push(k);

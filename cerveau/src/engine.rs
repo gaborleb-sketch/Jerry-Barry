@@ -476,6 +476,7 @@ impl State {
   fn pickup(&mut self, ui: usize, k: u8) -> bool {
     let u = self.units[ui];
     let Some(di) = self.drops.iter().position(|o| o.x == u.x && o.y == u.y && o.k == k) else { return false };
+    if !self.objet_du_camp(u.team, k) { return false }
     if u.dog() { if u.ninv > 0 { return false } self.units[ui].push(k) }
     else if is_weapon(k) { self.drop_item(ui, u.w); let m = &mut self.units[ui]; m.w = k; m.loaded = true; m.cad = 0 }
     else { if u.free() <= 0 || k == SHOES && u.has(SHOES) { return false } self.units[ui].push(k) }
@@ -506,6 +507,8 @@ impl State {
     self.spend(1);
     true
   }
+  /// La bombe appartient à l'attaque et le kit à la défense : l'autre camp ne peut pas les ramasser.
+  pub fn objet_du_camp(&self, t: u8, k: u8) -> bool { if k == BOMBE { t == self.attack } else if k == KIT { t != self.attack } else { true } }
   pub fn item_ok(v: &Unit, k: u8) -> bool { if v.dog() { v.ninv == 0 } else { is_weapon(k) || v.free() > 0 && !(k == SHOES && v.has(SHOES)) } }
 
   fn tick(&mut self, actor: u8) {
@@ -620,7 +623,7 @@ impl State {
       if self.brief && self.ap >= CASH_COUT && (u.x, u.y) == CASH { out.push(Act::Cash { u: a }) }
       let mut ks: Vec<u8> = vec![];
       for o in &self.drops { if o.x == u.x && o.y == u.y && !ks.contains(&o.k) { ks.push(o.k) } }
-      for k in ks { if Self::item_ok(&u, k) { out.push(Act::Pickup { u: a, k }) } }
+      for k in ks { if Self::item_ok(&u, k) && self.objet_du_camp(t, k) { out.push(Act::Pickup { u: a, k }) } }
       let mut inv: Vec<u8> = vec![];
       for &k in u.inv() { if !inv.contains(&k) { inv.push(k) } }
       for k in inv {
