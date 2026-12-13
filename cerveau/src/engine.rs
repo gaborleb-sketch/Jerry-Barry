@@ -368,23 +368,30 @@ impl State {
     self.check();
     true
   }
-  pub fn watch_target(&self, ui: usize) -> Option<usize> {
+  fn target_in_watch_direction(&self, ui: usize, direction_to_watch: i32) -> Option<usize> {
     let u = &self.units[ui];
     let mut best: Option<usize> = None;
     for v in self.live(enemy(u.team)) {
       let e = &self.units[v];
-      if direction(u.x, u.y, e.x, e.y) != u.watch || !self.can_attack(ui, e.x, e.y, 0) { continue }
+      if direction(u.x, u.y, e.x, e.y) != direction_to_watch || !self.can_attack(ui, e.x, e.y, 0) { continue }
       best = match best { None => Some(v), Some(b) => {
         let (db, dv) = (dist(u.x, u.y, self.units[b].x, self.units[b].y), dist(u.x, u.y, e.x, e.y));
         if dv < db || dv == db && e.key() < self.units[b].key() { Some(v) } else { Some(b) } } };
     }
     best
   }
+  pub fn watch_target(&self, ui: usize) -> Option<usize> {
+    self.target_in_watch_direction(ui, self.units[ui].watch)
+  }
+  fn can_watch_direction(&self, ui: usize, direction: usize) -> bool {
+    direction < DIRS.len() && self.units[ui].can_watch() &&
+      self.target_in_watch_direction(ui, direction as i32).is_none()
+  }
   fn reactions(&mut self) {
     let mut guard = 0;
     while self.stage == PLAY && guard < 50 {
       guard += 1;
-      let c = (0..self.units.len()).find(|&i| self.units[i].alive() && self.units[i].watch >= 0 && self.watch_target(i).is_some());
+      let c = (0..self.units.len()).find(|&i| self.units[i].alive() && self.units[i].team != self.turn && self.units[i].watch >= 0 && self.watch_target(i).is_some());
       let Some(u) = c else { break };
       let v = self.watch_target(u).unwrap();
       let (x, y) = (self.units[v].x, self.units[v].y);
@@ -543,9 +550,8 @@ impl State {
       Act::Grenade { u, p, k } => if self.ap < 1 || !self.throw_grenade(u as usize, (p % 17) as i32, (p / 17) as i32, k) { false } else { self.spend(1); true },
       Act::Watch { u, d } => {
         let ui = u as usize;
-        if self.ap < 1 || !self.units[ui].can_watch() { false } else {
+        if self.ap < 1 || !self.can_watch_direction(ui, d as usize) { false } else {
           self.units[ui].watch = d as i32;
-          if let Some(v) = self.watch_target(ui) { let (x, y) = (self.units[v].x, self.units[v].y); self.attack(ui, x, y, 0, Some(v)); }
           self.spend(1); true
         }
       }
@@ -629,7 +635,7 @@ impl State {
       if !u.loaded && w(u.w).reload { out.push(Act::Reload { u: a }) }
       if u.w == BOUCLIER { for d in CARDINAL { if d != u.shield { out.push(Act::Rotate { u: a, d: d as u8 }) } } }
       for (d, &(dx, dy)) in DIRS.iter().enumerate() {
-        if u.can_watch() && self.ray(u.x, u.y, Some(ui), u.x + dx, u.y + dy, 1, true, true, false) { out.push(Act::Watch { u: a, d: d as u8 }) }
+        if self.can_watch_direction(ui, d) && self.ray(u.x, u.y, Some(ui), u.x + dx, u.y + dy, 1, true, true, false) { out.push(Act::Watch { u: a, d: d as u8 }) }
         for i in 1..=w(u.w).r.max(1) {
           let (px, py) = (u.x + i * dx, u.y + i * dy);
           if !inside(px, py) { break }

@@ -1,12 +1,12 @@
 # État partagé du projet
 
-Mis à jour le 12 décembre 2026.
+Mis à jour le 13 décembre 2026.
 
 ## Maintenant
 
 - **Les règles du jeu sont écrites à un seul endroit : `site/regles/regles.js`.** Le site (page, IA Omega du navigateur, serveur des salons en ligne) et l'IA Rust « cerveau » sont tous construits à partir de ce fichier. Mode d'emploi : `site/regles/LISEZMOI.md`.
 - Le site est publié sur Vercel. Le projet Vercel est relié au dépôt GitHub (branche de production `main`, Root Directory `site`) : chaque branche poussée obtient une page d'essai (Preview). **Toute fusion dans `main` part en production.** Les Previews utilisent le stockage Blob `jb-online-salons-test`; la production garde `jb-online-salons`.
-- Au déploiement, Vercel lance `node construire.cjs`, qui assemble `public/index.html`, `public/omega-410-worker.js` et `lib/engine.js` à partir de `site/regles/regles.js` et des gabarits `site/gabarits/`. Ces trois fichiers sont générés et ne sont plus dans Git.
+- Au déploiement, Vercel lance `bash construire-vercel.sh`. Le script compile le Cerveau en WebAssembly et lance `node construire.cjs`, qui assemble `public/index.html`, `public/omega-410-worker.js` et `lib/engine.js` à partir de `site/regles/regles.js` et des gabarits `site/gabarits/`. Ces trois fichiers sont générés et ne sont plus dans Git.
 - `site/build-reference/` garde la copie exacte de l'ancien site de production, pour comparaison.
 - Tests automatiques (GitHub Actions, `.github/workflows/regles.yml`) à chaque push :
   - site : 80 parties de référence rejouées (`cd site && npm test`) ;

@@ -29,3 +29,18 @@ Reconstruit le site puis rejoue 80 parties de référence (`tests/parties-refere
 ## Lancer en local
 
 Après `node construire.cjs`, servir `public/` avec un serveur HTTP pour jouer en local. Les salons en ligne demandent les API, `BLOB_READ_WRITE_TOKEN` et Vercel Blob : utiliser une page d'essai (Preview), qui a son propre stockage Blob de test, jamais celui de la production.
+
+## Adversaires en solo
+
+Vercel compile le Cerveau Rust pour le navigateur avec `bash construire-vercel.sh`.
+Pour lancer la même compilation en local avec Rust et Node installés :
+
+```sh
+rustup target add wasm32-unknown-unknown
+node construire-cerveau.cjs
+node construire.cjs
+```
+
+Servez ensuite `public/` avec un serveur HTTP local. Le menu propose
+**Oméga (facile)** et **Cerveau Rust (normal)**. Le worker charge le module WebAssembly
+au démarrage d’une partie en normal. Les deux utilisent les règles du dépôt.

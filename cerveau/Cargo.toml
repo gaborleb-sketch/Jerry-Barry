@@ -11,3 +11,6 @@ panic = "abort"
 
 [profile.dev]
 opt-level = 1
+
+[lib]
+crate-type = ["cdylib"]

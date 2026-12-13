@@ -34,6 +34,15 @@ scene([['J1',8,6,{w:'Flammes'}],['B1',8,8,{w:'Bouclier',shield:0}]]);a=find(x=>x
 // flammes percent l'armure
 scene([['J1',8,6,{w:'Flammes'}],['B1',8,8,{w:'Pistolet',armor:2}]]);a=find(x=>x.op==='attack'&&x.id==='J1'&&x.p.x===8&&x.p.y===8);act(a);T('flammes percent armure (hp 1, armure 2) '+U('B1').hp+'/'+U('B1').armor,U('B1').hp===1&&U('B1').armor===2);
 scene([['J1',8,6,{w:'Assaut'}],['B1',8,8,{w:'Pistolet',armor:2}]]);a=find(x=>x.op==='attack'&&x.id==='J1'&&x.k==='shoot');act(a);T('assaut: armure absorbe (hp 2, armure 1)',U('B1').hp===2&&U('B1').armor===1);
+// La surveillance ne remplace pas un tir direct sur un ennemi déjà exposé.
+scene([['J1',8,6,{w:'Double'}],['B1',8,8,{armor:2}]]);
+const watch = {op:'watch',id:'J1',d:4};
+T('Double : surveillance refusée vers une cible déjà exposée',
+  !find(x=>x.op==='watch'&&x.id==='J1'&&x.d===4)&&!E.aiApply(watch)&&
+  E.s.ap===2&&U('J1').watch===null&&U('B1').hp===2&&U('B1').armor===2);
+a=find(x=>x.op==='attack'&&x.id==='J1'&&x.k==='shoot'&&x.p.y===8);act(a);
+a=find(x=>x.op==='attack'&&x.id==='J1'&&x.k==='shoot'&&x.p.y===8);act(a);
+T('Double : deux tirs directs retirent 2 armure et aucun PV',U('B1').hp===2&&U('B1').armor===0);
 // Double en surveillance: 2 dégâts
 scene([['J1',8,6,{w:'Double'}],['B1',8,10,{w:'Pistolet'}]]);a=find(x=>x.op==='watch'&&x.id==='J1'&&x.d===4);act(a);
 T('Double surveille S (rien)',U('B1').hp===2);E.s.turn='B';E.s.ap=2;

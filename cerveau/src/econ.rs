@@ -25,14 +25,21 @@ pub fn styles() -> Vec<Style> { vec![
 pub fn style_by_name(n: &str) -> Style { styles().into_iter().find(|s| s.name == n).unwrap_or_else(|| styles()[0]) }
 /// Poids (attaque, défense) mesurés par le banc d'essai : lus dans styles.txt (une ligne « nom att def »).
 pub fn style_weights() -> Vec<(Style, f32, f32)> {
-  let mut table: Vec<(String, f32, f32)> = vec![];
-  let exe = std::env::current_exe().ok();
-  for p in [std::env::var("STYLES_FILE").ok().map(std::path::PathBuf::from), exe.and_then(|e| e.parent().and_then(|p| p.parent()).and_then(|p| p.parent()).map(|p| p.join("styles.txt")))].into_iter().flatten() {
-    if let Ok(txt) = std::fs::read_to_string(&p) {
-      for l in txt.lines() { let v: Vec<&str> = l.split_whitespace().collect(); if v.len() >= 3 { if let (Ok(a), Ok(d)) = (v[1].parse(), v[2].parse()) { table.push((v[0].to_string(), a, d)) } } }
-      break
-    }
-  }
+  #[cfg(target_arch = "wasm32")]
+  let text = include_str!("../styles.txt").to_owned();
+  #[cfg(not(target_arch = "wasm32"))]
+  let text = {
+    let override_path = std::env::var_os("STYLES_FILE").map(std::path::PathBuf::from);
+    let default_path = std::env::current_exe().ok().and_then(|exe| {
+      exe.ancestors().nth(3).map(|p| p.join("styles.txt"))
+    });
+    [override_path, default_path].into_iter().flatten()
+      .find_map(|path| std::fs::read_to_string(path).ok()).unwrap_or_default()
+  };
+  let table: Vec<(String, f32, f32)> = text.lines().filter_map(|line| {
+    let mut fields = line.split_whitespace();
+    Some((fields.next()?.to_owned(), fields.next()?.parse().ok()?, fields.next()?.parse().ok()?))
+  }).collect();
   styles().into_iter().map(|s| { let (a, d) = table.iter().find(|t| t.0 == s.name).map(|t| (t.1, t.2)).unwrap_or((1.0, 1.0)); (s, a, d) }).collect()
 }
 /// Tire un style au hasard, plus souvent ceux qui ont gagné, selon le rôle (attaque ou défense).
