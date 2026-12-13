@@ -76,8 +76,8 @@ Vérifications : `node js\verifier.cjs` (Rust contre JavaScript, doit donner 0 d
 - `site_en_ligne/` ici est périmé : le vrai site se construit depuis le dépôt et le script de build.
 
 ## 8. À faire
-1. Récupérer `harmonise.cjs`, `equilibrage.cjs`, `balance.cjs` depuis Vercel et les mettre dans le dépôt. Relier Vercel à GitHub (une page d'essai par branche).
-2. Un seul moteur de règles partagé au lieu de 4 copies (site, Omega, serveur, Rust).
+1. ~~Récupérer les scripts de build depuis Vercel, relier Vercel à GitHub~~ (fait le 12 décembre).
+2. ~~Un seul moteur de règles partagé~~ (fait le 12 décembre, voir section 10).
 3. Buff supplémentaire pour le Nonos (il reste très faible malgré 3 chiens). Idées : chiens à 5 de déplacement, chiens qui gardent la bombe, chiens immunisés à la fumée et au flash.
 4. Réduire la passivité de Barry en défense (tours passés) et ne pas acheter de Minigun quand ses chances sont faibles.
 5. Équilibrage possible : blindage dominant (Lourde 300 € ou déplacement réduit ?), Pompe faible.
@@ -86,5 +86,13 @@ Vérifications : `node js\verifier.cjs` (Rust contre JavaScript, doit donner 0 d
 
 ## 9. Règles de travail convenues
 - Aucune modification de la production sans ton accord ; travail sur des branches et des pull requests, sans fusionner dans `main` sans ton accord.
-- Chaque changement de règle est fait partout : page du site, Omega, moteur d'entraînement, moteur Rust, puis vérifié (0 différence).
+- Chaque changement de règle est fait une seule fois, dans `site/regles/regles.js`. Une mécanique nouvelle est aussi recopiée dans `src/engine.rs`, puis vérifiée (0 différence).
 - Ce journal est mis à jour à chaque série de changements.
+
+## 10. Règles centralisées (12 décembre 2026)
+- Les règles sont écrites une seule fois dans `site/regles/regles.js` (dépôt GitHub). Le site, Omega, le serveur des salons et le cerveau les utilisent.
+- `js/engine.cjs` charge maintenant `regles.js` dans `js/gabarit-moteur.cjs`. `build.rs` génère les tables Rust (armes, prix, armures, économie, zones, véhicules, caisses) depuis `regles.js` à chaque compilation.
+- Le dossier `cerveau` doit donc rester dans le dépôt, à côté de `site` (git clone ou Download ZIP du dépôt entier).
+- Les variantes de règles d'entraînement (Molotov, prix des roquettes) sont supprimées : on n'entraîne que sur les règles officielles.
+- `JOUER.bat` sert la page construite depuis `site/gabarits` avec la boîte « CERVEAU — pourquoi » ; l'ancienne copie `site/index.html` du cerveau est supprimée.
+- Vérifications faites : parties générées identiques avant/après (graines 7 et 11), statistiques d'entraînement identiques, moteur Rust 0 différence, 1 match cerveau–Omega 3-1. GitHub refait `cargo build`, `js/regles.cjs` et `js/verifier.cjs` à chaque push.

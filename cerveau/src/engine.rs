@@ -18,17 +18,15 @@ pub const NAMES: [&str; 21] = ["Pistolet","Pompe","Assaut","Nonos","Roquettes","
   "Explosive","Fumigène","Flashbang","Molotov","Kit","Chaussures rapides","Bombe","Légère","Lourde","Armure restante"];
 
 pub struct Wp { pub d: i32, pub r: i32, pub m: i32, pub p: i32, pub reload: bool }
-const WS: [Wp; 11] = [
-  Wp{d:1,r:3,m:3,p:0,reload:false}, Wp{d:2,r:2,m:3,p:350,reload:false}, Wp{d:1,r:4,m:3,p:300,reload:false},
-  Wp{d:1,r:1,m:3,p:350,reload:false}, Wp{d:2,r:3,m:2,p:700,reload:true}, Wp{d:2,r:8,m:2,p:500,reload:true},
-  Wp{d:1,r:3,m:3,p:200,reload:false}, Wp{d:1,r:3,m:3,p:300,reload:false}, Wp{d:1,r:1,m:3,p:300,reload:false},
-  Wp{d:1,r:3,m:2,p:500,reload:false}, Wp{d:1,r:1,m:4,p:0,reload:false}];
-pub static ROCKET_PRICE: AtomicI32 = AtomicI32::new(500);
+// Tableaux de règles (armes, prix, carte) : générés depuis site/regles/regles.js par build.rs.
+include!(concat!(env!("OUT_DIR"), "/regles_jeu.rs"));
+pub static ROCKET_PRICE: AtomicI32 = AtomicI32::new(WS[ROQUETTES as usize].p);
 pub static MOLOTOV_MODE: AtomicU8 = AtomicU8::new(2); // 0 actuel, 1 fin_de_tour, 2 4_cases
 pub fn w(k: u8) -> &'static Wp { &WS[k as usize] }
 pub fn price(k: u8) -> i32 {
   match k { ROQUETTES => ROCKET_PRICE.load(Relaxed), 0..=10 => WS[k as usize].p,
-    EXPLOSIVE|FUMI|FLASH => 50, MOLOTOV => 100, KIT => 50, SHOES => 150, LEGERE => 100, LOURDE => 250, _ => 0 }
+    EXPLOSIVE => PRIX_EXPLOSIVE, FUMI => PRIX_FUMI, FLASH => PRIX_FLASH, MOLOTOV => PRIX_MOLOTOV, KIT => PRIX_KIT,
+    SHOES => PRIX_SHOES, LEGERE => PRIX_LEGERE, LOURDE => PRIX_LOURDE, _ => 0 }
 }
 pub fn item_value(k: u8) -> i32 { match k { KIT|BOMBE => 0, _ => price(k) } }
 pub fn is_weapon(k: u8) -> bool { k <= CHIEN }
@@ -58,12 +56,8 @@ pub fn direction(ax: i32, ay: i32, bx: i32, by: i32) -> i32 {
 }
 pub fn site(x: i32, y: i32) -> u8 { if (13..=15).contains(&x) && (3..=5).contains(&y) { b'A' } else if (1..=3).contains(&x) && (12..=14).contains(&y) { b'B' } else { 0 } }
 pub struct Zone { pub x: i32, pub y: i32, pub w: i32, pub h: i32, pub site: u8 }
-pub const ZONES_ATT: [Zone; 2] = [Zone{x:1,y:2,w:2,h:4,site:b'B'}, Zone{x:13,y:11,w:4,h:2,site:b'A'}];
-pub const ZONES_DEF: [Zone; 2] = [Zone{x:11,y:0,w:4,h:2,site:b'A'}, Zone{x:6,y:12,w:2,h:4,site:b'B'}];
 pub fn in_zone(z: &Zone, x: i32, y: i32) -> bool { x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h }
 pub fn spawn(attack: bool, x: i32, y: i32) -> bool { (if attack { &ZONES_ATT } else { &ZONES_DEF }).iter().any(|z| in_zone(z, x, y)) }
-pub const CASH: (i32, i32) = (9, 7);
-pub const VEHICLES: [&[(i32, i32)]; 3] = [&[(2,7),(3,7),(4,7)], &[(7,8),(7,9)], &[(12,9),(13,9),(14,9)]];
 
 pub struct Map { pub right: [bool; 289], pub down: [bool; 289], pub crates: Cells }
 pub fn map() -> &'static Map {
@@ -71,11 +65,11 @@ pub fn map() -> &'static Map {
   static M: OnceLock<Map> = OnceLock::new();
   M.get_or_init(|| {
     let mut m = Map { right: [false; 289], down: [false; 289], crates: Cells::default() };
-    let segs = [[0,5,2,5],[3,5,6,5],[7,5,9,5],[10,5,11,5],[4,0,4,2],[4,3,4,5],[8,0,8,3],[8,4,8,5],[11,0,11,4],[11,5,11,7],[11,7,13,7],[15,7,17,7],[0,12,1,12],[4,12,6,12],[7,12,9,12],[10,12,13,12],[15,12,17,12],[4,12,4,13],[4,16,4,17],[8,12,8,14],[8,15,8,17],[12,12,12,15],[12,16,12,17]];
+    let segs = SEGMENTS;
     for [x, y, a, b] in segs {
       if x == a { for j in y..b { m.right[idx(x - 1, j)] = true } } else { for i in x..a { m.down[idx(i, y - 1)] = true } }
     }
-    for (x, y) in [(0,3),(6,1),(9,1),(16,2),(5,9),(15,10),(10,14),(0,16)] { m.crates.set(idx(x, y)) }
+    for (x, y) in CAISSES { m.crates.set(idx(x, y)) }
     for v in VEHICLES { for &(x, y) in v.iter() { m.crates.set(idx(x, y)) } }
     m
   })
@@ -560,7 +554,7 @@ impl State {
       Act::Rotate { u, d } => { let ui = u as usize; let x = self.units[ui];
         if self.ap < 1 || x.w != BOUCLIER || x.shield == d as i32 { false } else { self.units[ui].shield = d as i32; self.units[ui].watch = -1; self.spend(1); true } }
       Act::Cash { u } => { let ui = u as usize; let x = self.units[ui];
-        if self.ap < 2 || !self.brief || (x.x, x.y) != CASH { false } else { self.brief = false; self.earn(x.team, 2, 1000); self.units[ui].watch = -1; self.spend(2); true } }
+        if self.ap < CASH_COUT || !self.brief || (x.x, x.y) != CASH { false } else { self.brief = false; self.earn(x.team, 2, CASH_GAIN * 2); self.units[ui].watch = -1; self.spend(CASH_COUT); true } }
       Act::Pickup { u, k } => self.ap > 0 && self.pickup(u as usize, k),
       Act::Plant { u } => { let ui = u as usize; let x = self.units[ui];
         if t != self.attack || x.dog() || self.ap < 2 || !x.carry() || site(x.x, x.y) == 0 || self.bomb.is_some() { false } else {
@@ -617,7 +611,7 @@ impl State {
         if t == self.attack && self.bomb.is_none() && u.carry() && site(u.x, u.y) != 0 { out.push(Act::Plant { u: a }) }
         if t != self.attack && self.bomb == Some((u.x, u.y)) && u.has(KIT) && !self.effect(u.x, u.y, true) { out.push(Act::Defuse { u: a }) }
       }
-      if self.brief && self.ap >= 2 && (u.x, u.y) == CASH { out.push(Act::Cash { u: a }) }
+      if self.brief && self.ap >= CASH_COUT && (u.x, u.y) == CASH { out.push(Act::Cash { u: a }) }
       let mut ks: Vec<u8> = vec![];
       for o in &self.drops { if o.x == u.x && o.y == u.y && !ks.contains(&o.k) { ks.push(o.k) } }
       for k in ks { if Self::item_ok(&u, k) { out.push(Act::Pickup { u: a, k }) } }

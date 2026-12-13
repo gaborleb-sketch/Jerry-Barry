@@ -1,0 +1,41 @@
+name: Règles du jeu
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  regles:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Construire le site depuis regles/regles.js
+        run: node construire.cjs
+      - name: Rejouer les parties de référence
+        run: node tests/parties-reference.mjs verifier
+
+  cerveau:
+    # Le moteur Rust du cerveau doit donner exactement les mêmes coups que les règles du jeu.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cerveau
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Compiler le cerveau (tableaux de règles lus dans site/regles/regles.js)
+        run: cargo build --release
+      - name: Tests des règles du cerveau
+        run: node js/regles.cjs
+      - name: Moteur Rust identique aux règles du jeu
+        run: node js/verifier.cjs

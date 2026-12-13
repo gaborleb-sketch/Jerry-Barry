@@ -1,1 +1,13 @@
-{"name":"jb-online","private":true,"type":"module","dependencies":{"@vercel/blob":"2.6.1","ws":"8.18.3"}}
+{
+  "name": "jb-online",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@vercel/blob": "2.6.1",
+    "ws": "8.18.3"
+  },
+  "scripts": {
+    "build": "node construire.cjs",
+    "test": "node construire.cjs && node tests/parties-reference.mjs verifier"
+  }
+}

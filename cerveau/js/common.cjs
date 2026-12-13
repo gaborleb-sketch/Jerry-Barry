@@ -12,7 +12,7 @@ module.exports=E=>{
   for(const u of s.units){o.push(...idParts(u.id),u.x,u.y,u.hp,u.armor,G(u.w),+!!u.loaded,u.cad||0,u.watch==null?-1:u.watch,u.shield||0,u.blind||0,u.inv.length,...u.inv.map(G));
    for(const ids of [u.weaponInsuranceIds||[],u.cargoInsuranceIds||[]])o.push(ids.length,...ids)}
   o.push(s.effects.length);
-  for(const e of s.effects){const c=e.cells.map(k=>{let [x,y]=k.split(',').map(Number);return y*17+x}).sort((a,b)=>a-b);o.push(e.type==='fire'?1:0,e.molotov?1:e.flame&&e.fd!=null?2+e.fd:0,T(e.owner),e.left,uix(e.source),c.length,...c)}
+  for(const e of s.effects){const c=e.cells.map(k=>{let [x,y]=k.split(',').map(Number);return y*17+x}).sort((a,b)=>a-b);o.push(e.type==='fire'?1:0,e.type==='fire'&&!e.flame?1:e.flame&&e.fd!=null?2+e.fd:0,T(e.owner),e.left,uix(e.source),c.length,...c)}
   o.push(s.pending.length);for(const p of s.pending)o.push(p.type==='Explosive'?1:0,p.x,p.y,T(p.owner),uix(p.source));
   o.push(s.drops.length);for(const d of s.drops){const ids=d.insuranceIds||[];o.push(d.x,d.y,G(d.k),ids.length,...ids)}
   const ins=s.insurance||{seq:0,settled:false,lost:[]};o.push(ins.seq,+!!ins.settled,ins.lost.length);
