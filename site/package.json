@@ -4,10 +4,12 @@
   "type": "module",
   "dependencies": {
     "@vercel/blob": "2.6.1",
+    "esbuild": "0.28.2",
+    "phaser": "3.90.0",
     "ws": "8.18.3"
   },
   "scripts": {
-    "build": "node construire.cjs",
+    "build": "node construire.cjs && node v2/build.cjs",
     "test": "node construire.cjs && node tests/parties-reference.mjs verifier"
   }
 }

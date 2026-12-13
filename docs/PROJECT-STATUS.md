@@ -35,3 +35,6 @@ Le propriétaire souhaite améliorer l'aspect visuel et les outils de création 
 - Les textes d'aide affichés dans la page (descriptions des armes) sont écrits à la main dans `site/gabarits/index.html`.
 
 Mettre cette page à jour après chaque changement de statut, décision ou livraison importante afin que chaque agent retrouve rapidement le contexte.
+
+## 13 décembre — Prototype en revue
+Branche ui/hangar-v2, scénario sur /v2/ et duel local sur /v2/?local. npm run build dans site. Ne pas fusionner avant validation.
