@@ -14,7 +14,7 @@ Mis à jour le 12 décembre 2026.
 - L'IA Rust « cerveau » est dans `cerveau/`. Ses tables (armes, prix, zones, véhicules, caisses) sont générées depuis `regles.js` à la compilation. Les poids et parties enregistrées restent hors dépôt.
 - L'ancien simulateur Python (`JerryBarry_V22.py`) et les anciens scripts de build sont archivés dans `archives/` : ils ne font plus foi.
 
-## Cerveau : niveaux normal et difficile (13 décembre, en cours sur `claude/cerveau-difficile`)
+## Cerveau : niveaux normal et difficile (13 décembre)
 
 - Le cerveau a maintenant deux niveaux : `cerveau serve normal` (par défaut, celui du site local et de `match.cjs`) et `cerveau serve difficile`.
 - **Le niveau normal est gelé** (`cerveau/src/normal/`, avec `styles.txt` et la réflexion 60,32,30 de `JOUER.bat`) : il sert de référence pour mesurer le niveau difficile. `node js/empreinte.cjs verifier` rejoue 4 parties enregistrées (296 demandes) et exige des réponses identiques ; GitHub refait ce contrôle.
@@ -22,6 +22,8 @@ Mis à jour le 12 décembre 2026.
 - **Arène** (`cerveau/js/arene.cjs`) : parties BO5 en parallèle (une par cœur), par paires à camps échangés, écart et classement Elo avec intervalle de confiance. Le normal y est joué par `src/reference/`, copie exacte du normal avec une recherche 6 fois plus rapide (mêmes 296 réponses, vérifié aussi par GitHub).
 - **Réglage automatique** (`cerveau/js/reglage.cjs`) : les 23 poids d'évaluation du difficile sont ajustés par parties entre variantes (méthode SPSA).
 - `JOUER-DIFFICILE.bat` : jouer contre le niveau difficile sur le PC.
+- **Poids réglés (13 décembre)** : 500 essais de réglage automatique, gravés comme poids par défaut du difficile (`src/difficile/ai.rs`). Contre le normal : 148 matchs sur 200 (74 %), **+181 Elo** (−51 / +60) à la même réflexion 60,32,30.
+- **Poids réglés + recherche 2 fois plus large** (120,64,60) : 89 matchs sur 100 (89 %), 282 manches sur 378, **+356 Elo** (−88 / +148). C'est la réflexion de `JOUER-DIFFICILE.bat`.
 - Premières mesures (13 décembre, 48 parties chacune) : recherche 2 fois plus large +72 Elo (± 100, non significatif), recherche à 3 tours −28 Elo. Omega est trop faible pour servir de mesure (le normal gagne 8 matchs sur 8, 24 manches sur 25).
 
 ## Règles du 12 décembre (en production)

@@ -79,7 +79,9 @@ pub fn update_plan(s: &State, p: &mut Plan, seed: u64) {
 pub struct Params { pub v: Vec<f32> }
 pub const PNAMES: [&str; 23] = ["materiel","frappe","menace","tours_pose","attaquants","defenseurs","pose","tours_kit","retake","garde",
   "chrono","surveille","argent","equip","groupe","corps","pv","armure","objets","escorte","couverture","verrou","surveille_def"];
-impl Default for Params { fn default() -> Self { Params { v: vec![1.1, 0.9, 0.25, 0.35, 0.01, 0.025, 1.0, 0.12, 0.02, 0.012, 3.0, 0.1, 0.004, 0.5, 0.05, 1.0, 0.45, 0.22, 1.0, 0.5, 0.35, 4.0, 0.12] } } }
+// Poids réglés automatiquement (SPSA, 500 essais, 13 déc. 2026) : +181 Elo contre normal sur 200 parties.
+// Poids d'origine (ceux du niveau normal) : 1.1, 0.9, 0.25, 0.35, 0.01, 0.025, 1.0, 0.12, 0.02, 0.012, 3.0, 0.1, 0.004, 0.5, 0.05, 1.0, 0.45, 0.22, 1.0, 0.5, 0.35, 4.0, 0.12
+impl Default for Params { fn default() -> Self { Params { v: vec![1.704, 0.8582, 0.08523, 0.4926, 0.01056, 0.02482, 1.111, 0.1249, 0.02738, 0.01154, 2.555, 0.09146, 0.004609, 0.5174, 0.07512, 0.7818, 0.6038, 0.2752, 0.899, 0.5806, 0.261, 3.332, 0.1076] } } }
 // Poids en service : ceux par défaut, ou ceux envoyés par la commande PARAMS (réglage automatique).
 static PARAMS: std::sync::RwLock<Option<Vec<f32>>> = std::sync::RwLock::new(None);
 pub fn params() -> Params { PARAMS.read().unwrap().clone().map_or_else(Params::default, |v| Params { v }) }

@@ -92,6 +92,8 @@ Vérifications : `node js\verifier.cjs` (Rust contre JavaScript, doit donner 0 d
 - Étape 2 faite (branche `claude/arene`) : arène `node js\arene.cjs` (voir l'en-tête du fichier), copie rapide exacte du normal pour l'arène, recherche du difficile 6 fois plus rapide à décisions égales, recherche à 3 tours optionnelle, réglage automatique `node js\reglage.cjs`, `JOUER-DIFFICILE.bat`.
 - Tes parties enregistrées : tu as gagné les 4 (3-0, 3-0, 3-2). Les plus grosses erreurs d'estimation de Barry arrivent après avoir posé la bombe (il croit tenir la case, tu désamorces ou tu l'élimines un par un).
 - Mesures : Omega est trop faible pour juger (normal 8/8). Recherche 2 fois plus large +72 Elo (± 100), recherche à 3 tours −28 Elo (48 parties chacune).
+- Étape 3 commencée : réglage automatique (500 essais) → poids gravés dans le difficile : +181 Elo contre le normal (200 parties). Avec la recherche 2 fois plus large (120,64,60) : 89 matchs gagnés sur 100, +356 Elo. `JOUER-DIFFICILE.bat` utilise maintenant cette réflexion large (la recherche à 3 tours, moins bonne, n'est plus utilisée).
+- Changements de poids marquants : matériel ×1,55, menace ×0,34, tours_pose ×1,4, retake ×1,37, groupe ×1,5, pv ×1,37, armure ×1,25, corps ×0,78, couverture ×0,75, verrou ×0,83.
 - Étapes suivantes (anciennes) : arène avec score Elo, recherche plus profonde, défauts connus (passivité en défense, Minigun), réglage automatique de l'évaluation, réseau de neurones plus tard (RTX 5080).
 
 ## 9. Règles de travail convenues
