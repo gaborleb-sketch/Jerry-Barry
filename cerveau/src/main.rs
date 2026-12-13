@@ -1,6 +1,7 @@
 mod engine;
 mod niveau;
 mod normal;
+mod reference;
 mod difficile;
 use engine::*;
 use niveau::{Niveau, Reflexion};
@@ -46,7 +47,7 @@ fn serve<N: Niveau>() {
   let mut out = std::io::stdout();
   let mut plans: [N::Plan; 2] = Default::default();
   let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
-  let mut budget = Reflexion { beam: 40, cands: 24, reply_beam: 20, threads };
+  let mut budget = Reflexion { beam: 40, cands: 24, reply_beam: 20, threads, deep: 0, deep_replies: 0, deep_beam: 0 };
   let mut memory = [[0f32; 2]; 2]; // par camp : où l'adversaire s'est montré (A, B)
   let mut seen_round = [-1i32; 2];
   let mut fixed: [Option<N::Style>; 2] = [None, None]; // style imposé (banc d'essai) ; sinon tirage selon les mesures
@@ -58,7 +59,8 @@ fn serve<N: Niveau>() {
     let reply = match cmd {
       "SET" => { let v: Vec<i32> = rest.split(' ').map(|x| x.parse().unwrap()).collect(); MOLOTOV_MODE.store(v[0] as u8, Relaxed); ROCKET_PRICE.store(v[1], Relaxed); "ok".to_string() }
       "SEED" => { seed = rest.trim().parse().unwrap_or(1); "ok".into() }
-      "BUDGET" => { let v: Vec<usize> = rest.split(' ').map(|x| x.parse().unwrap()).collect(); budget = Reflexion { beam: v[0], cands: v[1], reply_beam: v[2], threads: v[3] }; "ok".into() }
+      "BUDGET" => { let v: Vec<usize> = rest.split(' ').map(|x| x.parse().unwrap()).collect(); let x = |i: usize| v.get(i).copied().unwrap_or(0); budget = Reflexion { beam: v[0], cands: v[1], reply_beam: v[2], threads: v[3], deep: x(4), deep_replies: x(5), deep_beam: x(6) }; "ok".into() }
+      "PARAMS" => { let v: Vec<f32> = rest.split_whitespace().filter_map(|x| x.parse().ok()).collect(); if N::regler(&v) { "ok".into() } else { "refusé".into() } }
       "NEW" => { plans = Default::default(); memory = [[0.0; 2]; 2]; seen_round = [-1; 2]; "ok".into() }
       "STYLE" => { let v: Vec<&str> = rest.split(' ').collect(); let me: usize = v[0].parse().unwrap(); fixed[me] = if v[1] == "auto" { None } else { Some(N::style_par_nom(v[1])) }; "ok".into() }
       "SHOP" => { let (t, st) = rest.split_once(' ').unwrap(); let me: u8 = t.parse().unwrap(); let s = parse_state(st).unwrap();
@@ -110,5 +112,5 @@ fn explain(file: &str, line: usize) {
 
 fn main() {
   let mode = std::env::args().nth(1).unwrap_or_default();
-  match mode.as_str() { "verif" => verif(std::env::args().nth(2)), "serve" => match std::env::args().nth(2).as_deref() { None | Some("normal") => serve::<normal::Normal>(), Some("difficile") => serve::<difficile::Difficile>(), Some(n) => eprintln!("niveau inconnu : {n} (normal ou difficile)") }, "explain" => { let a: Vec<String> = std::env::args().collect(); explain(&a[2], a[3].parse().unwrap()) } _ => eprintln!("usage : cerveau verif | serve [normal|difficile] | explain fichier ligne") }
+  match mode.as_str() { "verif" => verif(std::env::args().nth(2)), "serve" => match std::env::args().nth(2).as_deref() { None | Some("normal") => serve::<normal::Normal>(), Some("difficile") => serve::<difficile::Difficile>(), Some("reference") => serve::<reference::Reference>(), Some(n) => eprintln!("niveau inconnu : {n} (normal ou difficile)") }, "explain" => { let a: Vec<String> = std::env::args().collect(); explain(&a[2], a[3].parse().unwrap()) } _ => eprintln!("usage : cerveau verif | serve [normal|reference|difficile] | explain fichier ligne") }
 }

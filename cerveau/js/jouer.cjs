@@ -1,5 +1,6 @@
 // Serveur local : le site Jerry contre Barry, avec cerveau (Rust) dans le rôle de Barry.
-// node js\jouer.cjs [largeur,candidats,riposte,coeurs]
+// node js\jouer.cjs [largeur,candidats,riposte,coeurs[,approfondis,ripostes,suite]]
+// NIVEAU=difficile node js\jouer.cjs : Barry joue au niveau difficile (JOUER-DIFFICILE.bat).
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {spawn}=require('node:child_process'),readline=require('node:readline');
 globalThis.REGLAGES={molotov:'4_cases',prix_roquettes:500};globalThis.nb=0;
@@ -12,10 +13,13 @@ function pages(){
  const cv=fs.readFileSync(path.join(__dirname,'..','site','cerveau.js'),'utf8'),html=construire.gabarit('index.html'),fin='\nmenu();\n</script>',i=html.lastIndexOf(fin);
  if(i<0)throw Error('point d\'insertion du bloc CERVEAU introuvable dans la page');
  return {'/index.html':html.slice(0,i)+'\n'+cv+html.slice(i),'/omega-410-worker.js':construire.gabarit('omega-410-worker.js')}}
-const bud=(process.argv[2]||`60,32,30,${os.cpus().length}`).split(',').join(' ');
+const NIVEAU=process.env.NIVEAU||'normal';
+// réflexion par défaut : celle du niveau normal (référence) ; le difficile réfléchit plus loin
+const REFLEXION={normal:`60,32,30,${os.cpus().length}`,difficile:`60,32,30,${os.cpus().length},8,4,12`};
+const bud=(process.argv[2]||REFLEXION[NIVEAU]||REFLEXION.normal).split(',').join(' ');
 const exe=path.join(__dirname,'..','target','release','cerveau'+(process.platform==='win32'?'.exe':''));
 if(!fs.existsSync(exe)){console.error("cerveau n'est pas compilé. Lance d'abord : cargo build --release");process.exit(1)}
-const p=spawn(exe,['serve'],{stdio:['pipe','pipe','inherit']});
+const p=spawn(exe,['serve',NIVEAU],{stdio:['pipe','pipe','inherit']});
 const rl=readline.createInterface({input:p.stdout}),waiting=[];rl.on('line',l=>waiting.shift()?.(l));
 let chain=Promise.resolve();
 const ask=q=>chain=chain.then(()=>new Promise(r=>{waiting.push(r);p.stdin.write(q+'\n')}));
@@ -24,7 +28,7 @@ const SEC=+process.env.CHRONO_ACTION||8;let phase=null;
 const T=t=>t==='J'?0:1;
 // enregistrement de chaque partie (pour l'analyser ensuite) : dossier parties/
 const DIR=path.join(__dirname,'..','parties');fs.mkdirSync(DIR,{recursive:true});let LOG=null;
-const rec=o=>{try{if(!LOG)LOG=path.join(DIR,'partie-'+new Date().toISOString().replace(/[:.]/g,'-').slice(0,19)+'.jsonl');fs.appendFileSync(LOG,JSON.stringify(o)+'\n')}catch(e){}};
+const rec=o=>{try{if(!LOG)LOG=path.join(DIR,'partie-'+(NIVEAU==='normal'?'':NIVEAU+'-')+new Date().toISOString().replace(/[:.]/g,'-').slice(0,19)+'.jsonl');fs.appendFileSync(LOG,JSON.stringify(o)+'\n')}catch(e){}};
 // ce que cerveau a le droit de savoir : équipement et argent de départ du round, jamais les achats en cours ni le placement
 function view(st,me,known,stage){
  const s=JSON.parse(JSON.stringify(st)),keep=[];s.units=s.units.filter((u,i)=>{const hide=u.t!==me&&u.dog;if(!hide)keep.push(i);return !hide});
@@ -60,5 +64,5 @@ http.createServer((req,res)=>{
   try{const h=handlers[req.url.slice(4)];if(!h)throw Error('inconnu');const out=await h(JSON.parse(d||'{}'));res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(out))}
   catch(e){console.error('erreur',e.message);res.writeHead(500).end(String(e.message))}});return}
  asset(req.url,res)
-}).listen(PORT,'127.0.0.1',()=>{const u='http://localhost:'+PORT;console.log('Jerry contre Barry avec cerveau : ouvre '+u+'\nRéflexion (largeur,candidats,riposte,coeurs) : '+bud.split(' ').join(',')+'\nCtrl+C pour arrêter.');
+}).listen(PORT,'127.0.0.1',()=>{const u='http://localhost:'+PORT;console.log('Jerry contre Barry avec cerveau (niveau '+NIVEAU+') : ouvre '+u+'\nRéflexion (largeur,candidats,riposte,coeurs) : '+bud.split(' ').join(',')+'\nCtrl+C pour arrêter.');
  if(process.platform==='win32'&&!process.env.NO_OPEN)spawn('cmd',['/c','start','',u],{stdio:'ignore'})});

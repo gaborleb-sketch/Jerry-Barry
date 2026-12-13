@@ -18,7 +18,11 @@ Mis à jour le 12 décembre 2026.
 
 - Le cerveau a maintenant deux niveaux : `cerveau serve normal` (par défaut, celui du site local et de `match.cjs`) et `cerveau serve difficile`.
 - **Le niveau normal est gelé** (`cerveau/src/normal/`, avec `styles.txt` et la réflexion 60,32,30 de `JOUER.bat`) : il sert de référence pour mesurer le niveau difficile. `node js/empreinte.cjs verifier` rejoue 4 parties enregistrées (296 demandes) et exige des réponses identiques ; GitHub refait ce contrôle.
-- Le niveau difficile (`cerveau/src/difficile/`) part d'une copie du normal et sera amélioré pas à pas, chaque changement mesuré dans une arène (prochaine étape).
+- Le niveau difficile (`cerveau/src/difficile/`) part d'une copie du normal et est amélioré pas à pas, chaque changement mesuré dans l'arène.
+- **Arène** (`cerveau/js/arene.cjs`) : parties BO5 en parallèle (une par cœur), par paires à camps échangés, écart et classement Elo avec intervalle de confiance. Le normal y est joué par `src/reference/`, copie exacte du normal avec une recherche 6 fois plus rapide (mêmes 296 réponses, vérifié aussi par GitHub).
+- **Réglage automatique** (`cerveau/js/reglage.cjs`) : les 23 poids d'évaluation du difficile sont ajustés par parties entre variantes (méthode SPSA).
+- `JOUER-DIFFICILE.bat` : jouer contre le niveau difficile sur le PC.
+- Premières mesures (13 décembre, 48 parties chacune) : recherche 2 fois plus large +72 Elo (± 100, non significatif), recherche à 3 tours −28 Elo. Omega est trop faible pour servir de mesure (le normal gagne 8 matchs sur 8, 24 manches sur 25).
 
 ## Règles du 12 décembre (en production)
 

@@ -89,7 +89,10 @@ Vérifications : `node js\verifier.cjs` (Rust contre JavaScript, doit donner 0 d
 - PC : Ryzen 7 9800X3D (8 cœurs, SMT désactivé), 31 Go de mémoire, RTX 5080 16 Go, Rust 1.100.
 - Étape 1 faite (branche `claude/cerveau-difficile`) : le code de l'IA est rangé en deux niveaux, `src/normal/` (gelé) et `src/difficile/` (copie de départ). `cerveau serve` = normal, `cerveau serve difficile` = difficile.
 - Gel vérifié : `node js\empreinte.cjs verifier` rejoue 296 demandes enregistrées (4 parties contre Omega) ; l'ancien exécutable et le nouveau donnent exactement les mêmes réponses, et changer un seul poids du normal (0,25 → 0,26) est détecté.
-- Étapes suivantes : arène avec score Elo, recherche plus profonde, défauts connus (passivité en défense, Minigun), réglage automatique de l'évaluation, réseau de neurones plus tard (RTX 5080).
+- Étape 2 faite (branche `claude/arene`) : arène `node js\arene.cjs` (voir l'en-tête du fichier), copie rapide exacte du normal pour l'arène, recherche du difficile 6 fois plus rapide à décisions égales, recherche à 3 tours optionnelle, réglage automatique `node js\reglage.cjs`, `JOUER-DIFFICILE.bat`.
+- Tes parties enregistrées : tu as gagné les 4 (3-0, 3-0, 3-2). Les plus grosses erreurs d'estimation de Barry arrivent après avoir posé la bombe (il croit tenir la case, tu désamorces ou tu l'élimines un par un).
+- Mesures : Omega est trop faible pour juger (normal 8/8). Recherche 2 fois plus large +72 Elo (± 100), recherche à 3 tours −28 Elo (48 parties chacune).
+- Étapes suivantes (anciennes) : arène avec score Elo, recherche plus profonde, défauts connus (passivité en défense, Minigun), réglage automatique de l'évaluation, réseau de neurones plus tard (RTX 5080).
 
 ## 9. Règles de travail convenues
 - Aucune modification de la production sans ton accord ; travail sur des branches et des pull requests, sans fusionner dans `main` sans ton accord.
