@@ -46,40 +46,10 @@ const fiche = (() => {
   }
   function figure(v) {
     const figure = el("div", "", "rpgFigure");
-    const man = svg(
-      "0 0 100 118",
-      `
-    <ellipse cx="50" cy="111" rx="33" ry="5" fill="#06131e"/>
-    <g stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" fill="none">
-      <path d="M50 33V73L34 88 27 107H19M50 73L65 86 73 107H81" stroke-width="10"/>
-      <path d="M49 40L28 50 38 69 M51 40L72 45 68 58" stroke-width="9"/>
-      <circle cx="50" cy="20" r="15" fill="currentColor"/>
-      <path d="M44 19h19" stroke="#142838" stroke-width="8"/>
-      <path d="M54 18h7" stroke="white" stroke-width="2"/>
-    </g>`,
+    figure.append(
+      Stick.create(v, false),
+      el("b", v.dog ? "Morsure" : v.w === "Double" ? "Double pistolet" : v.w),
     );
-    const weapon = svgIcon(v.w);
-    weapon.setAttribute("x", v.w === "Pistolet" ? 29 : 13);
-    weapon.setAttribute("y", 34);
-    weapon.setAttribute("width", 79);
-    weapon.setAttribute("height", 53);
-    weapon.setAttribute("transform", "rotate(-13 50 59)");
-    weapon.setAttribute("class", "held");
-    man.append(weapon);
-    for (const [x, y] of [[38, 68], v.w === "Pistolet" ? [53, 60] : [68, 54]]) {
-      const hand = document.createElementNS(man.namespaceURI, "circle");
-      for (const [k, val] of Object.entries({
-        cx: x,
-        cy: y,
-        r: 5,
-        fill: "currentColor",
-        stroke: "#0b1722",
-        "stroke-width": 2,
-      }))
-        hand.setAttribute(k, val);
-      man.append(hand);
-    }
-    figure.append(man, el("b", v.w));
     return figure;
   }
   function meter(value, label, path) {
@@ -101,6 +71,7 @@ const fiche = (() => {
     if (openedFor !== v.id) openedFor = null;
     const card = el("div", "", "rpgCard " + (v.t === "B" ? "rpgBarry" : ""));
     card.id = "unitLoadout";
+    card.dataset.unitId = v.id;
     card.setAttribute("aria-label", "Équipement de " + v.id);
     const top = el("div", "", "rpgTop"),
       body = el("div", "", "rpgBody");
@@ -110,9 +81,9 @@ const fiche = (() => {
       meter(v.armor, "ARM", "M16 3 28 8V15Q27 24 16 29Q5 24 4 15V8Z M16 8V23"),
     );
     if (v.dog) {
-      const dog = el("div", "", "rpgFigure");
+      const dog = figure(v);
       dog.style.gridColumn = "span 2";
-      dog.append(Stick.create(v, false), el("b", "Morsure"));
+
       const cargo = slot("A", v.inv[0]);
       cargo.firstChild.textContent = "Transport";
       if (W[v.inv[0]]) cargo.children[1].replaceChildren(svgIcon(v.inv[0]));
@@ -132,6 +103,12 @@ const fiche = (() => {
     }
     toggle(!!openedFor, false);
     panel.append(card);
+    Stick.linkPortrait(
+      document.querySelector(
+        '.board .pawn[data-unit="' + CSS.escape(v.id) + '"] .actor',
+      ),
+      card.querySelector(".actor"),
+    );
     $("app").append(open);
   }
   document.addEventListener("keydown", (e) => {

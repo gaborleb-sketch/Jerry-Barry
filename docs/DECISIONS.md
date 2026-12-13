@@ -70,3 +70,7 @@ La vue consomme une seule fois chaque objet événement. Elle regroupe les perte
 ## 13 décembre — Silhouette A
 
 Le plateau et l’atelier utilisent le même personnage SVG articulé. Le moteur fournit les événements et les états des unités. Les animations ne retardent pas les actions. Aucun équipement de démonstration n’est ajouté aux règles.
+
+## 14 décembre — Portrait de la fiche
+
+La fiche réutilise le modèle du plateau et reçoit les mêmes poses à chaque image. Elle lit l’inventaire courant et conserve les restrictions de sélection de la partie.

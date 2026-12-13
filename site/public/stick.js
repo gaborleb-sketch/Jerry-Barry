@@ -248,7 +248,17 @@ const Stick = (() => {
     return svg;
   }
   const parts = new WeakMap();
+  const portraits = new WeakMap();
+  function linkPortrait(actor, portrait) {
+    if (actor) portraits.set(actor, portrait);
+  }
   function pose(svg, act, t) {
+    const mirror = portraits.get(svg);
+    if (mirror?.isConnected) {
+      mirror.dataset.left = svg.dataset.left;
+      mirror.dataset.vertical = svg.dataset.vertical || "0";
+      pose(mirror, act, t);
+    }
     if (svg.dataset.equip === "Chien") return dogPose(svg, act, t);
     let nodes = parts.get(svg);
     if (!nodes) {
@@ -602,6 +612,9 @@ const Stick = (() => {
   }
   function run(ghost) {
     const actor = ghost.querySelector(".actor");
+    const card = document.getElementById("unitLoadout");
+    if (card && ghost.dataset.unit === card.dataset.unitId)
+      linkPortrait(actor, card.querySelector(".actor"));
     if (actor?.dataset.equip === "Chien") {
       requestAnimationFrame(() => {
         const delta = parseFloat(ghost.style.transform.split("(")[1]);
@@ -640,5 +653,15 @@ const Stick = (() => {
       }
     }
   }
-  return { create, dress, run, pose, animate, cue, victoryCast, durations };
+  return {
+    linkPortrait,
+    create,
+    dress,
+    run,
+    pose,
+    animate,
+    cue,
+    victoryCast,
+    durations,
+  };
 })();

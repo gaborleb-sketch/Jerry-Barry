@@ -1,10 +1,15 @@
 // Local previews only.
 (() => {
   const params = new URLSearchParams(location.search);
-  if (!net && params.get("chien") === "demo") {
+  const combined = params.get("rpg") === "demo";
+  if (!net && (combined || params.get("chien") === "demo")) {
     demoFiche = true;
     fresh(false);
-    for (const id of ["J1", "B2"]) {
+    const owner = combined ? "B3" : "B2";
+    for (const id of ["J1", owner]) {
+      if (combined && id === owner)
+        for (const item of ["Double", "Kit", "Explosive", "Légère"])
+          shopBuy(unit("B2"), item);
       shopBuy(unit(id), "Nonos");
       nextShop();
       s.stage = s.nextStage;
@@ -12,10 +17,12 @@
     nextDeploy();
     s.stage = s.nextStage;
     nextDeploy();
-    Object.assign(unit("B2c1"), { x: 9, y: 6 });
+    Object.assign(unit(owner + "c1"), { x: 9, y: 6 });
     Object.assign(unit("J1c1"), { x: 8, y: 6 });
-    selected = "B2c1";
+    selected = combined ? "B2" : "B2c1";
     render();
+    if (combined && !inventoryDesktop.matches)
+      document.querySelector(".rpgOpen")?.click();
     return;
   }
   if (new URLSearchParams(location.search).get("studio") !== "1" || net) return;
@@ -28,7 +35,7 @@
   document.body.classList.add("inStudio");
   document.body.append(root);
   root.innerHTML = `
- <div class="studioHead"><div><small>JERRY / BARRY &nbsp; • &nbsp; HANGAR 17</small><h1>Atelier des personnages</h1></div><a href="/?fiche=demo">Essayer sur le plateau &nbsp; →</a></div>
+ <div class="studioHead"><div><small>JERRY / BARRY &nbsp; • &nbsp; HANGAR 17</small><h1>Atelier des personnages</h1></div><a href="/?rpg=demo">Essayer sur le plateau &nbsp; →</a></div>
  <div class="desk">
  <section class="config"><h2>Personnage</h2><div id="teams"></div>
  <h3>Armes et compagnon</h3><div id="weapons"></div>
@@ -117,7 +124,7 @@
     root.querySelector(".load").style.display = v.dog ? "none" : "";
     root.querySelector(".studioHead a").href = v.dog
       ? "/?chien=demo"
-      : "/?fiche=demo";
+      : "/?rpg=demo";
     const title = (k) => (v.dog && k === "shoot" ? "Morsure" : labels[k]);
     let index = 0;
     for (const b of get("actions").children) {
