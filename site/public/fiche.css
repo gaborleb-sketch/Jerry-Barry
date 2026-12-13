@@ -134,6 +134,7 @@
   }
   .rpgRoster {
     display: grid;
+    grid-auto-rows: max-content;
     align-content: start;
     gap: 8px;
     min-height: 0;
@@ -182,5 +183,16 @@
     font-size: 23px;
     background: #263a49;
     border-radius: 6px;
+  }
+}
+@media (min-width: 1050px) and (orientation: landscape) {
+  #app .inventory .rpgRoster button {
+    padding: 3px 6px;
+  }
+  .rpgRoster .slots {
+    margin-top: 1px;
+  }
+  .rpgRoster h3 {
+    padding: 5px 8px;
   }
 }
