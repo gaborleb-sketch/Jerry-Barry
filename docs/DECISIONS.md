@@ -28,3 +28,7 @@
 - **Contrôles :** 80 parties de référence (site) et comparaison coup par coup Rust/JS (cerveau), lancés par GitHub Actions.
 - **Conséquences :** l'ancien simulateur Python V2.2 (règles périmées) et les anciens scripts de build sont archivés. Le cerveau doit être utilisé depuis le dépôt.
 - **Limite :** la logique Rust reste une traduction ; une nouvelle mécanique doit être recopiée dans `cerveau/src/engine.rs` (le contrôle signale tout oubli).
+
+## 13 décembre — Effets de combat côté navigateur
+
+La vue consomme une seule fois chaque objet événement. Elle regroupe les pertes par case et par lot de rendu, avec le détail armure et PV si les deux états existent. Les minuteries d'affichage restent indépendantes du moteur.

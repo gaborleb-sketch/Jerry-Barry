@@ -47,3 +47,7 @@ Le propriétaire souhaite améliorer l'aspect visuel et les outils de création 
 - Les textes d'aide affichés dans la page (descriptions des armes) sont écrits à la main dans `site/gabarits/index.html`.
 
 Mettre cette page à jour après chaque changement de statut, décision ou livraison importante afin que chaque agent retrouve rapidement le contexte.
+
+## 13 décembre — Effets tactiques en revue
+
+Branche ui/effets-tactiques sur 476a9b1. Rendu du hangar classique, sans dépendance à la refonte Phaser. Vérifier le gabarit à la fusion des branches surveillance et inventaire.
