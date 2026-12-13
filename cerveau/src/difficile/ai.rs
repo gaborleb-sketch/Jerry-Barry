@@ -476,6 +476,40 @@ pub fn decide(s: &State, plan: &Plan, p: &Params, b: &Budget) -> (Vec<Act>, f32,
   match cands.get(best) { Some(t) => (t.acts.clone(), vals[best], n0), None => (vec![Act::End], 0.0, n0) }
 }
 
+// Recherche partagée entre plusieurs copies du cerveau (site : une par cœur, sans fils d'exécution en WebAssembly).
+// Chaque copie évalue les candidats de rang k, k+n, k+2n… avec une coupure qui n'utilise que ses propres candidats
+// mieux classés : une valeur coupée ne dépasse jamais celle d'un candidat mieux classé, donc FIN choisit exactement
+// le même tour que `decide` (sans l'approfondissement à 3 tours).
+thread_local! { static PARTAGE: RefCell<(Vec<Turn>, usize)> = RefCell::new((vec![], 0)); }
+pub fn decide_part(s: &State, plan: &Plan, p: &Params, beam: usize, cands: usize, reply_beam: usize, k: usize, n: usize) -> Vec<(usize, f32)> {
+  let me = s.turn;
+  let mut ours = gen_turns(s, me, plan, p, beam);
+  let n0 = ours.len();
+  ours.truncate(cands);
+  let mut out = vec![];
+  let mut alpha = f32::NEG_INFINITY;
+  for i in (k..ours.len()).step_by(n.max(1)) {
+    let t = &ours[i];
+    let v = if t.st.stage != PLAY || t.st.turn == me { t.v } else {
+      reply_min(&t.st, me, plan, p, reply_beam, alpha).map_or(t.v, |r| r.min(t.v + 1000.0))
+    };
+    alpha = alpha.max(v);
+    out.push((i, v));
+  }
+  PARTAGE.with(|c| *c.borrow_mut() = (ours, n0));
+  out
+}
+pub fn decide_fin(valeurs: &[(usize, f32)]) -> (Vec<Act>, f32, usize) {
+  PARTAGE.with(|c| {
+    let (cands, n0) = &*c.borrow();
+    let mut vals = vec![f32::NEG_INFINITY; cands.len()];
+    for &(i, v) in valeurs { if i < vals.len() { vals[i] = v } }
+    let mut best = 0;
+    for i in 0..vals.len() { if vals[i] > vals[best] + 1e-4 { best = i } }
+    match cands.get(best) { Some(t) => (t.acts.clone(), vals[best], *n0), None => (vec![Act::End], 0.0, *n0) }
+  })
+}
+
 /// Phrase qui explique le plan et le tour choisi.
 pub fn explain_turn(s: &State, plan: &Plan, acts: &[Act], value: f32) -> String {
   let me = s.turn; let att = s.attack; let def = enemy(att);

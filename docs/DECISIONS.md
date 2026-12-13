@@ -28,3 +28,11 @@
 - **Contrôles :** 80 parties de référence (site) et comparaison coup par coup Rust/JS (cerveau), lancés par GitHub Actions.
 - **Conséquences :** l'ancien simulateur Python V2.2 (règles périmées) et les anciens scripts de build sont archivés. Le cerveau doit être utilisé depuis le dépôt.
 - **Limite :** la logique Rust reste une traduction ; une nouvelle mécanique doit être recopiée dans `cerveau/src/engine.rs` (le contrôle signale tout oubli).
+
+## 13 décembre 2026 — Cerveau Rust sur le site, à pleine puissance
+
+- **Décision :** le site propose Barry au niveau difficile (par défaut), normal ou Oméga (facile). Le cerveau est compilé en WebAssembly (`cerveau/src/lib.rs`) et tourne dans le navigateur, sans serveur.
+- **Pleine puissance :** une copie du cerveau par cœur (workers) ; chaque tour est partagé entre elles (`cerveau/js/partage.cjs`, demandes `PART`/`FIN` de `cerveau/src/session.rs`). Le choix est exactement celui du programme du PC, avec la même réflexion. Seul le temps de réflexion dépend de l'ordinateur du joueur.
+- **Exactitude :** `node js/test-partage.cjs` (aussi lancé par GitHub) rejoue 296 demandes : réponses identiques à pleine réflexion. Le navigateur calcule exp/tanh avec une autre bibliothèque que Windows : quand deux tours sont presque à égalité, le choix peut rarement différer (1 réponse sur 296 à la réflexion réduite du test).
+- **Normal du site :** joué par `src/reference/` (copie rapide exacte du normal gelé), qui sait partager sa réflexion ; le normal gelé lui-même n'est pas modifié.
+- **Origine :** reprend le travail de la PR #7 (Codex : cerveau dans un worker, adaptateur, compilation sur Vercel), adapté aux deux niveaux. Le changement de règle de la PR #7 (tir de surveillance immédiat) n'en fait pas partie.

@@ -19,8 +19,23 @@ const sorties = [
   ['gabarits/engine.js', 'lib/engine.js'],
 ];
 
+// Bloc Cerveau Rust de la page (site/gabarits/cerveau-web.js), avec les fichiers JavaScript qu'il partage avec cerveau/js.
+function cerveauWeb() {
+  const lire = f => fs.readFileSync(path.join(ici, f), 'utf8');
+  let bloc = lire('gabarits/cerveau-web.js');
+  for (const [marque, f] of [['CODEC', '../cerveau/js/common.cjs'], ['ADAPTATEUR', '../cerveau/js/adaptateur.cjs'], ['PARTAGE', '../cerveau/js/partage.cjs']]) {
+    if (bloc.split(`/*@@${marque}@@*/`).length !== 2) throw new Error(`cerveau-web.js : marqueur ${marque} manquant`);
+    bloc = bloc.replace(`/*@@${marque}@@*/`, () => lire(f));
+  }
+  return bloc;
+}
+
 for (const [gabarit, sortie] of sorties) {
-  const resultat = assembler(fs.readFileSync(path.join(ici, gabarit), 'utf8'), gabarit);
+  let resultat = assembler(fs.readFileSync(path.join(ici, gabarit), 'utf8'), gabarit);
+  if (sortie === 'public/index.html') {
+    if (resultat.split('/*@@CERVEAU_WEB@@*/').length !== 2) throw new Error('index.html : marqueur CERVEAU_WEB manquant');
+    resultat = resultat.replace('/*@@CERVEAU_WEB@@*/', () => cerveauWeb());
+  }
   fs.mkdirSync(path.dirname(path.join(ici, sortie)), { recursive: true });
   fs.writeFileSync(path.join(ici, sortie), resultat);
   if (sortie.endsWith('.js')) {

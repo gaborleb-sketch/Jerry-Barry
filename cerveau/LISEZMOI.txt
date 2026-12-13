@@ -32,6 +32,11 @@ Vérifier que le niveau normal n'a pas changé (il est gelé)
 
 Jouer contre le niveau difficile : JOUER-DIFFICILE.bat (au lieu de JOUER.bat)
 
+SUR LE SITE : le même cerveau, compilé en WebAssembly (src/lib.rs), une copie par cœur dans le navigateur
+  Vérifier qu'il joue comme le programme du PC :
+  cargo build --release --lib --target wasm32-unknown-unknown   (une fois : rustup target add wasm32-unknown-unknown)
+  node js\test-partage.cjs --niveau difficile    (et --niveau normal ; --reflexion 120,64,60 pour la pleine réflexion)
+
 ARÈNE : mesurer un niveau contre un autre (des centaines de parties, score Elo)
   node js\arene.cjs --parties 100                     (difficile contre normal)
   node js\arene.cjs --joueurs difficile,normal,omega

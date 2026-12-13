@@ -11,3 +11,9 @@ panic = "abort"
 
 [profile.dev]
 opt-level = 1
+
+# Bibliothèque pour le site (WebAssembly) ; vide sur PC. Nom différent du programme pour éviter les conflits de fichiers.
+[lib]
+name = "cerveau_web"
+path = "src/lib.rs"
+crate-type = ["cdylib"]

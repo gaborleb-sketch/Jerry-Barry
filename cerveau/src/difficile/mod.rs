@@ -24,4 +24,13 @@ impl Niveau for Difficile {
     (acts, v, n, why)
   }
   fn regler(poids: &[f32]) -> bool { ai::set_params(poids) }
+  fn jouer_part(s: &State, plan: &mut ai::Plan, graine: u64, r: &Reflexion, k: usize, n: usize) -> Option<Vec<(usize, f32)>> {
+    ai::update_plan(s, plan, graine);
+    Some(ai::decide_part(s, plan, &ai::params(), r.beam, r.cands, r.reply_beam, k, n))
+  }
+  fn jouer_fin(s: &State, plan: &ai::Plan, valeurs: &[(usize, f32)]) -> Option<(Vec<Act>, f32, usize, String)> {
+    let (acts, v, n) = ai::decide_fin(valeurs);
+    let why = ai::explain_turn(s, plan, &acts, v);
+    Some((acts, v, n, why))
+  }
 }

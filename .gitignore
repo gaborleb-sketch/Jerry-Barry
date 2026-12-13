@@ -28,6 +28,9 @@ site/public/balance-version.txt
 site/public/index.html
 site/public/omega-410-worker.js
 site/lib/engine.js
+# Cerveau Rust compilé pour le navigateur (site/construire-cerveau.cjs)
+site/public/cerveau.wasm
+site/public/cerveau-worker.js
 
 # Cerveau : compilation et parties enregistrées
 cerveau/target/
