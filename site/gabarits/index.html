@@ -165,6 +165,11 @@ body.gameScreen header button{min-height:31px;padding:4px 8px;font-size:12px}
  #app.gameScreen:has(.inventory) :is(.topmsg,.controlPane,.netBanner){grid-column:3}
 }
 @media(max-height:820px){#app .inventory button{padding:4px 6px;font-size:12px}.inventory .slots{margin-top:1px;font-size:11px}}
+
+.versionBar{max-width:660px;margin:12px auto;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 14px;padding:0 10px;color:#b5ccdc;font:600 13px system-ui}
+.versionBar button{min-height:42px;font-size:13px;border-color:#54879e;background:#203947;color:#e3f6ff}
+.versionBar button.ready{background:#96e6c6;color:#10271e}
+.versionBar [role=status]:not(:empty){width:100%;text-align:center}
 </style><link rel="apple-touch-icon" href="/icon.png"><link rel="stylesheet" href="/victory.css"><link rel="stylesheet" href="/fiche.css"><link rel="stylesheet" href="/stick.css"></head><body><header><h1>JERRY / BARRY <small>LAB · V3 Adaptative</small></h1><div class="row"><button onclick="document.getElementById('notesJB').showModal()">Patch notes</button><dialog id="notesJB" style="border:1px solid #597782;border-radius:14px;background:#17242d;color:white;line-height:1.7"><strong>Équilibrage · 12 décembre</strong><ul><li>Bouclier · bloque absolument tous les dégâts des 3 directions protégées</li><li>AWP · tir impossible seulement si un ennemi est adjacent</li><li>Minigun · 500 €, dégâts 1 puis 2 puis 3 sans retomber</li><li>Double pistolet · 2 dégâts en surveillance</li><li>Lance-flammes · le feu ignore l’armure</li><li>Nonos · 3 chiens, plus d’argent pour un chien tué</li><li>On tire à travers ses alliés</li></ul><strong>Équilibrage · 8 décembre</strong><ul><li>AWP · 400 € → 500 €</li><li>Armure lourde · 250 €</li><li>Grenade explosive · 50 €</li><li>Bouclier · 3 cases par déplacement</li><li>Fusil à pompe · 2 dégâts</li><li>Lance-roquettes · 500 €, cible ennemie obligatoire</li></ul><form method="dialog"><button>Fermer</button></form></dialog><button id="replayOpen" title="Ouvrir un replay de partie">Spectateur</button><button id="new">Nouvelle partie</button><button id="rules">Règles</button><select id="fxRate" aria-label="Vitesse des effets" style="background:#263846;color:white;border:1px solid #536576;border-radius:6px;padding:5px"><option value="0.5">Effets ×0,5</option><option value="1" selected>Effets ×1</option><option value="2">Effets ×2</option></select><button id="pause">Pause</button></div></header><section id="replayBar" class="replaybar" aria-label="Commandes du spectateur" hidden><strong>Spectateur</strong><button id="replayChoose">Ouvrir un replay JSON</button><input id="replayFile" class="replay-file" type="file" accept=".json,application/json"><button id="replayPrev" disabled aria-label="Image précédente">◀</button><button id="replayPlay" disabled>Lire</button><button id="replayNext" disabled aria-label="Image suivante">▶</button><input id="replayRange" type="range" min="0" max="0" value="0" disabled aria-label="Avancement du replay"><select id="replaySpeed" aria-label="Vitesse de lecture"><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select><span id="replayStatus" class="replay-status">Choisis le fichier JSON d’une partie.</span><button id="replayClose">Fermer</button></section><main id="app"></main><script>'use strict';
 /*@@REGLES@@*/
 function noteCause(){}function onKill(){}function onToss(u,p,k){if(!aiSimulating)toss={a:{x:u.x,y:u.y},b:{x:p.x,y:p.y},k}}
@@ -1177,6 +1182,46 @@ let p=e.cells.map(q=>q.split(',').map(Number)).map(([x,y])=>({x,y})).find(q=>Str
 };
 /*@@CERVEAU_WEB@@*/
 /*@@COMPTEUR_TOURS@@*/
+function versionMenu(){
+ const version='@@VERSION@@'
+ const bar=el('section','','versionBar')
+ const status=el('span')
+ status.setAttribute('role','status')
+ const check=btn('Vérifier les mises à jour',async()=>{
+   if(check.classList.contains('ready')){
+     const url=new URL(location.href)
+     url.searchParams.set('maj',Date.now())
+     location.replace(url.href)
+     return
+   }
+   check.disabled=true
+   status.textContent='Vérification en cours…'
+   const ctrl=new AbortController()
+   const timeout=setTimeout(()=>ctrl.abort(),8000)
+   try{
+     const response=await fetch('/version.json?t='+Date.now(),{cache:'no-store',signal:ctrl.signal})
+     if(!response.ok)throw Error()
+     const data=await response.json()
+     if(!/^\d{14}$/.test(data.version))throw Error()
+     if(data.version===version)status.textContent='Le jeu est à jour.'
+     else{
+       status.textContent='Une nouvelle version est disponible.'
+       check.classList.add('ready')
+       check.textContent='Actualiser le jeu'
+     }
+   }catch{
+     status.textContent='Vérification impossible. Vérifie ta connexion et réessaie.'
+   }finally{
+     clearTimeout(timeout)
+     check.disabled=false
+   }
+ })
+ const label=version.replace(/^(\d{4})(\d{2})(\d{2})(\d{6})$/,'$1.$2.$3.$4')
+ bar.append(el('span','Version '+label),check,status)
+ $('app').prepend(bar)
+}
+const menuWithVersion=menu
+menu=function(){menuWithVersion();if($('app').querySelector('.cover'))versionMenu()}
 let demoFiche=false
 menu();
 if(new URLSearchParams(location.search).get('fiche')==='demo'&&!net){

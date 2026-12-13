@@ -38,3 +38,4 @@ cerveau/parties/
 
 # Cerveau : résultats de l'arène
 cerveau/arene/
+site/public/version.json

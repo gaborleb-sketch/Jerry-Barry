@@ -33,6 +33,11 @@ function cerveauWeb() {
 for (const [gabarit, sortie] of sorties) {
   let resultat = assembler(fs.readFileSync(path.join(ici, gabarit), 'utf8'), gabarit);
   if (sortie === 'public/index.html') {
+    // Identifiant commun à la page, aux ressources visuelles et à la vérification manuelle.
+    const version = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
+    resultat = resultat.replace('@@VERSION@@', version)
+      .replace(/((?:src|href)="\/[a-z0-9-]+\.(?:js|css))"/g, '$1?v=' + version + '"');
+    fs.writeFileSync(path.join(ici, 'public/version.json'), JSON.stringify({ version }));
     if (resultat.split('/*@@CERVEAU_WEB@@*/').length !== 2) throw new Error('index.html : marqueur CERVEAU_WEB manquant');
     resultat = resultat.replace('/*@@CERVEAU_WEB@@*/', () => cerveauWeb());
     if (resultat.split('/*@@COMPTEUR_TOURS@@*/').length !== 2) throw new Error('index.html : marqueur COMPTEUR_TOURS manquant');
