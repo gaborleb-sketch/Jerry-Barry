@@ -83,7 +83,7 @@ function aiCandidates(st,limit){return aiWith(st,()=>{let own=live(s.turn),foes=
 if(s.ap===2&&s.bomb&&u.t!==s.attack&&!u.dog&&u.inv.includes('Kit')&&dist(u,s.bomb)===0&&!effect(u.x,u.y,'fire'))add({op:'defuse',id},1000);
 if(s.ap===2&&!s.bomb&&u.t===s.attack&&!u.dog&&carry(u)&&site(u.x,u.y))add({op:'plant',id},50);
 if(s.ap>=CASH.cost&&s.brief&&u.x===CASH.x&&u.y===CASH.y)add({op:'cash',id},4.2);
-for(let o of s.drops.filter(o=>o.x===u.x&&o.y===u.y)){if((u.dog?u.inv.length===0:W[o.k]||free(u)>0)&&(!W[o.k]||W[o.k].p>W[u.w].p||u.dog))add({op:'pickup',id,k:o.k},['Kit','Bombe'].includes(o.k)?18:1+itemValue(o.k)/120)}
+for(let o of s.drops.filter(o=>objetDuCamp(u,o.k)&&o.x===u.x&&o.y===u.y)){if((u.dog?u.inv.length===0:W[o.k]||free(u)>0)&&(!W[o.k]||W[o.k].p>W[u.w].p||u.dog))add({op:'pickup',id,k:o.k},['Kit','Bombe'].includes(o.k)?18:1+itemValue(o.k)/120)}
 for(let v of foes)for(let k of ['shoot','knife','burst']){if(k==='burst'&&(u.w!=='Assaut'||s.ap<2))continue;let r=attackValue(u,v,k);if(r>0)add({op:'attack',id,p:{x:v.x,y:v.y},k},r*1.25/(k==='burst'?1.5:1))}
 if(u.w==='Roquettes'&&u.loaded)for(let [dx,dy] of dirs)for(let n=1;n<=3;n++){let p={x:u.x+dx*n,y:u.y+dy*n},r=attackValue(u,p);if(r>0)add({op:'attack',id,p,k:'shoot'},r*1.2)}
 if(!u.loaded)add({op:'reload',id},1.6+(threat>0?1:0));
@@ -236,7 +236,7 @@ return v+(t===att?obj:-obj)+expObjectiveBonus(t)
 function expActions(st,width){let base=aiCandidates(st,Math.max(12,width*2));return aiWith(st,()=>{let own=live(s.turn),foes=live(enemy(s.turn)),out=base.slice(),seen=new Set(base.map(a=>JSON.stringify({...a,r:0}))),push=a=>{let k=JSON.stringify({...a,r:0});if(!seen.has(k)){seen.add(k);out.push(a)}};
 let info=expObjectiveInfo();for(let u of own){let orig={x:u.x,y:u.y},threat=aiThreat(u,foes),goal=expGoals(u,info)||aiGoals(u,foes),map=expRoute(goal),d0=map.get(key(u.x,u.y))??40,targets=[];
 for(let path of aiSafePaths(u,foes)){let p=path.at(-1),fire=path.filter(q=>effect(q.x,q.y,'fire')).length;if(fire>=u.hp+u.armor)continue;let risk=0;for(let q of path){Object.assign(u,q);for(let f of foes)if(f.watch!==null&&direction(f,u)===f.watch&&canAttack(f,u))risk+=Math.max(0,attackValue(f,u))}Object.assign(u,p);let attack=tactical(u).value,danger=aiThreat(u,foes),progress=d0-(map.get(key(p.x,p.y))??40),obj=aiObjective(u);let important=u.inv.includes('Kit')||carry(u),score=attack*1.05-danger*(important?1.6:.68)-risk*(important?2.5:1.4)-fire*6+progress*(important?3.5:1.8);if(s.bomb&&u.inv.includes('Kit')&&dist(u,s.bomb)===0)score+=20;if(s.bomb&&!info.kits.length&&info.drop&&u.t===info.def&&free(u)>0&&dist(u,info.drop)===0)score+=18;if(!s.bomb&&carry(u)&&site(p.x,p.y))score+=12;if(s.brief&&p.x===CASH.x&&p.y===CASH.y)score+=4;Object.assign(u,orig);targets.push({op:'move',id:u.id,path,r:score})}
-targets.sort((a,b)=>b.r-a.r);if(targets.length){push(targets[0]);let second=targets.find(a=>a.path.at(-1).x!==targets[0].path.at(-1).x||a.path.at(-1).y!==targets[0].path.at(-1).y);if(second)push(second);if(u.inv.includes('Kit')||carry(u)||s.bomb&&!info.kits.length&&info.drop&&u.t===info.def){let goalMove=targets.slice().sort((a,b)=>expDist(a.path.at(-1),map)-expDist(b.path.at(-1),map)||b.r-a.r)[0];push(goalMove)}}for(let v of foes){if(!v.inv.includes('Kit')&&!v.inv.includes('Bombe'))continue;for(let k of ['shoot','knife','burst'])if((k!=='burst'||u.w==='Assaut'&&s.ap>=2)&&attackValue(u,v,k)>0)push({op:'attack',id:u.id,p:{x:v.x,y:v.y},k,r:attackValue(u,v,k)+12})}for(let o of s.drops.filter(o=>o.x===u.x&&o.y===u.y&&['Kit','Bombe'].includes(o.k)))if(!u.dog&&free(u)>0)push({op:'pickup',id:u.id,k:o.k,r:25})
+targets.sort((a,b)=>b.r-a.r);if(targets.length){push(targets[0]);let second=targets.find(a=>a.path.at(-1).x!==targets[0].path.at(-1).x||a.path.at(-1).y!==targets[0].path.at(-1).y);if(second)push(second);if(u.inv.includes('Kit')||carry(u)||s.bomb&&!info.kits.length&&info.drop&&u.t===info.def){let goalMove=targets.slice().sort((a,b)=>expDist(a.path.at(-1),map)-expDist(b.path.at(-1),map)||b.r-a.r)[0];push(goalMove)}}for(let v of foes){if(!v.inv.includes('Kit')&&!v.inv.includes('Bombe'))continue;for(let k of ['shoot','knife','burst'])if((k!=='burst'||u.w==='Assaut'&&s.ap>=2)&&attackValue(u,v,k)>0)push({op:'attack',id:u.id,p:{x:v.x,y:v.y},k,r:attackValue(u,v,k)+12})}for(let o of s.drops.filter(o=>objetDuCamp(u,o.k)&&o.x===u.x&&o.y===u.y&&['Kit','Bombe'].includes(o.k)))if(!u.dog&&free(u)>0)push({op:'pickup',id:u.id,k:o.k,r:25})
 }
 return out})}
 
@@ -280,7 +280,7 @@ function expShotsHere(u,foes,ap){let a=[];for(let v of foes){for(let k of ['shoo
 if(u.w==='Roquettes'&&u.loaded&&!u.blind)for(let [dx,dy] of dirs)for(let n=1;n<=3;n++){let p={x:u.x+dx*n,y:u.y+dy*n};if(foes.some(v=>dist(v,p)<=1)){let r=attackValue(u,p,'shoot');if(r>0)a.push({op:'attack',id:u.id,p,k:'shoot',r})}}
 let seen=new Set();return a.filter(z=>{let k=JSON.stringify([z.id,z.p,z.k]);if(seen.has(k))return false;seen.add(k);return true})}
 
-function expObjectiveActions(u,ap){let a=[];if(u.dog?u.inv.length===0:free(u)>0)for(let o of s.drops.filter(o=>o.x===u.x&&o.y===u.y&&['Kit','Bombe'].includes(o.k)))a.push({op:'pickup',id:u.id,k:o.k,r:o.k==='Kit'&&s.bomb?100:20});if(ap>=2&&!u.dog){if(s.bomb&&u.t!==s.attack&&u.inv.includes('Kit')&&dist(u,s.bomb)===0&&!effect(u.x,u.y,'fire'))a.push({op:'defuse',id:u.id,r:10000});if(!s.bomb&&u.t===s.attack&&carry(u)&&site(u.x,u.y))a.push({op:'plant',id:u.id,r:12})}return a}
+function expObjectiveActions(u,ap){let a=[];if(u.dog?u.inv.length===0:free(u)>0)for(let o of s.drops.filter(o=>objetDuCamp(u,o.k)&&o.x===u.x&&o.y===u.y&&['Kit','Bombe'].includes(o.k)))a.push({op:'pickup',id:u.id,k:o.k,r:o.k==='Kit'&&s.bomb?100:20});if(ap>=2&&!u.dog){if(s.bomb&&u.t!==s.attack&&u.inv.includes('Kit')&&dist(u,s.bomb)===0&&!effect(u.x,u.y,'fire'))a.push({op:'defuse',id:u.id,r:10000});if(!s.bomb&&u.t===s.attack&&carry(u)&&site(u.x,u.y))a.push({op:'plant',id:u.id,r:12})}return a}
 
 function expImmediate(st){return aiWith(st,()=>{let own=live(s.turn),foes=live(enemy(s.turn)),out=[];for(let u of own){out.push(...expShotsHere(u,foes,s.ap),...expObjectiveActions(u,s.ap));}return out.sort((a,b)=>b.r-a.r)})}
 function expThreatActions(st){return aiWith(st,()=>{let own=live(s.turn),foes=live(enemy(s.turn)),out=[];for(let u of own){out.push(...expShotsHere(u,foes,s.ap),...expObjectiveActions(u,s.ap));if(s.ap<2)continue;if(!u.loaded&&W[u.w].reload){let old=u.loaded;u.loaded=true;if(expShotsHere(u,foes,1).length)out.push({op:'reload',id:u.id,r:2});u.loaded=old}
@@ -399,7 +399,7 @@ for(let u of own){
  let id=u.id,goals=expGoals(u,info)||aiGoals(u,foes),map=expRoute(goals),d0=expDist(u,map),orig={x:u.x,y:u.y},important=carry(u)||u.inv.includes('Kit'),pressure=s.bomb?t!==s.attack:t===s.attack;
  for(let a of expShotsHere(u,foes,s.ap))push(a);for(let a of expObjectiveActions(u,s.ap))push(a);
  if(s.ap>=CASH.cost&&s.brief&&dist(u,CASH)===0)push({op:'cash',id,r:5});
- for(let o of s.drops.filter(o=>dist(u,o)===0)){if(u.dog?u.inv.length===0:W[o.k]?W[o.k].p>W[u.w].p:free(u)>0)push({op:'pickup',id,k:o.k,r:W[o.k]?2+W[o.k].p/80:3})}
+ for(let o of s.drops.filter(o=>objetDuCamp(u,o.k)&&dist(u,o)===0)){if(u.dog?u.inv.length===0:W[o.k]?W[o.k].p>W[u.w].p:free(u)>0)push({op:'pickup',id,k:o.k,r:W[o.k]?2+W[o.k].p/80:3})}
  if(!u.loaded&&W[u.w].reload)push({op:'reload',id,r:3});
  if(u.w==='Bouclier')for(let d of [0,2,4,6])if(d!==u.shield)push({op:'rotate',id,d,r:1});
  if(canWatch(u)){let watch=[];for(let d=0;d<8;d++){if(u.watch===d||!canWatchDirection(u,d))continue;let cells=watchCells(u,d),near=foes.reduce((n,f)=>n+cells.some(k=>{let [x,y]=k.split(',').map(Number);return man(f,{x,y})<=mobility(f)})*1,0);if(cells.length)watch.push({op:'watch',id,d,r:near*2+cells.length*.12})}watch.sort((a,b)=>b.r-a.r);for(let a of watch.slice(0,wide?2:1))push(a)}
@@ -860,7 +860,7 @@ function choices(){
    if(t!==s.attack&&s.bomb&&u.inv.includes('Kit')&&!dist(u,s.bomb)&&!effect(u.x,u.y,'fire'))add('defuse',u)
   }
   if(s.brief&&s.ap>=CASH.cost&&!dist(u,CASH))add('cash',u);
-  for(const k of new Set(s.drops.filter(o=>!dist(o,u)).map(o=>o.k)))if(itemOK(u,k))add('pickup',u,{k});
+  for(const k of new Set(s.drops.filter(o=>!dist(o,u)).map(o=>o.k)))if(itemOK(u,k)&&objetDuCamp(u,k))add('pickup',u,{k});
   for(const k of new Set(u.inv)){
    for(const v of live(t))if(dist(v,u)===1&&itemOK(v,k))add('hand',u,{to:v.id,k});
    if(!u.dog&&kinds.includes(k))for(let dx=-4;dx<=4;dx++)for(let dy=-4;dy<=4;dy++){

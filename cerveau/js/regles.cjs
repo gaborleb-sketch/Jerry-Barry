@@ -81,6 +81,14 @@ scene([['J1',8,5,{w:'AWP'}],['B1',8,8,{w:'Pistolet'}],['B2',9,7,{w:'Pistolet'}]]
 scene([['J1',8,5,{w:'AWP'}],['B1',8,8,{w:'Pistolet'}],['B2',9,6,{w:'Pistolet'}]]);a=find(x=>x.op==='attack'&&x.id==='J1'&&x.p.y===8);T('AWP: ennemi adjacent bloque le tir',!a);
 // argent d'un chien
 scene([['J1',8,5,{w:'Assaut'}],['B1c1',8,8,{w:'Chien'}],['B1',2,2,{w:'Nonos'}]]);const m0=E.s.money.J;a=find(x=>x.op==='attack'&&x.id==='J1'&&x.p.y===8);act(a);T('tuer un chien ne rapporte rien',E.s.money.J===m0);
+// bombe et kit appartiennent à leur camp (13 décembre) : Jerry attaque
+scene([['J1',8,5],['J2',4,4],['B1',8,12],['B2',12,12]]);
+E.s.drops.push({x:8,y:5,k:'Kit'},{x:8,y:12,k:'Bombe'},{x:4,y:4,k:'Bombe'},{x:12,y:12,k:'Kit'});
+T('l’attaque ne peut pas ramasser un kit',!find(x=>x.op==='pickup'&&x.id==='J1')&&!E.aiApply({op:'pickup',id:'J1',k:'Kit'}));
+a=find(x=>x.op==='pickup'&&x.id==='J2'&&x.k==='Bombe');T('l’attaque ramasse la bombe',!!a);act(a);
+a=find(x=>x.op==='move'&&x.id==='J1');act(a);
+T('la défense ne peut pas ramasser la bombe',E.s.turn==='B'&&!find(x=>x.op==='pickup'&&x.id==='B1')&&!E.aiApply({op:'pickup',id:'B1',k:'Bombe'}));
+a=find(x=>x.op==='pickup'&&x.id==='B2'&&x.k==='Kit');T('la défense ramasse un kit tombé',!!a);act(a);T('le kit est dans l’inventaire',U('B2').inv.includes('Kit'));
 // 3 chiens
 E.init({budget:4000,drill:null,level:.5,weapon:'Assaut'});
 const s=E.s;s.stage='shop';const h=E.humans('J')[0];h.w='Nonos';E.deployDefaults('J');T('3 chiens par Nonos',s.units.filter(u=>u.dog&&u.t==='J').length===3);
