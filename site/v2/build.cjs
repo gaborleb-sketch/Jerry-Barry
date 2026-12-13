@@ -9,7 +9,7 @@ require("esbuild").buildSync({
     contents:
       src.replace(
         "return {get:()=>s",
-        "return {site,spawn,watchCells,vehicles,CASH,W,ARMURES,accessories,area,molotovArea,arrows,icons,get:()=>s",
+        "return {cashIcon,site,spawn,watchCells,vehicles,CASH,W,ARMURES,accessories,area,molotovArea,arrows,icons,get:()=>s",
       ) +
       "\n" +
       fs.readFileSync("v2/main.ts", "utf8"),

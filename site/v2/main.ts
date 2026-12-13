@@ -96,44 +96,159 @@ function tint(keys, col) {
     box(X(p) - 30, Y(p) - 30, 60, 60, col, 4);
   });
 }
-function draw() {
-  const u = actor();
-  for (let p of cells) {
-    let x = X(p) - 32,
-      y = Y(p) - 32,
-      t = g.site(p.x, p.y);
-    box(x, y, 64, 64, "#222e39");
-    box(
-      x + 1,
-      y + 1,
-      62,
-      62,
-      t ? "#706044" : (p.x + p.y) % 2 ? "#394956" : "#354551",
-    );
-    box(x + 5, y + 5, 3, 3, "#62717a");
-    if (t) {
-      let mid = cells.filter((q) => g.site(q.x, q.y) === t)[4];
-      if (key(mid) === key(p)) textAt(p, t, gold, 61);
-      else textAt(p, "∙", gold);
-    }
-    if (s.stage === "deploy" && g.spawn(team() === s.attack, p.x, p.y))
-      tint([key(p)], color[team()] + "55");
-    if (s.crates.includes(key(p)))
-      c.drawImage(assets["crate.svg"], x + 1, y + 1, 62, 62);
+let cacheKey = "",
+  floor = document.createElement("canvas");
+floor.width = floor.height = 1088;
+function terrain() {
+  const signature = JSON.stringify([s.walls, s.crates]);
+  if (signature === cacheKey) {
+    c.drawImage(floor, 0, 0);
+    return;
   }
-  for (let v of g.vehicles)
-    if (v.cells.every((k) => s.crates.includes(k)))
-      c.drawImage(assets[v.asset], 64 * v.x, 64 * v.y, 64 * v.w, 64 * v.h);
+  const out = c;
+  c = floor.getContext("2d")!;
+  c.save();
+  c.filter = "saturate(155%) contrast(112%)";
+  c.drawImage(assets["hangar.svg"], 0, 0, 1088, 1088);
+  c.restore();
+  // Alternating warm skylights and blue shadows over the loading bay.
+  const light = c.createLinearGradient(0, 0, 1088, 450);
+  for (let [i, a] of [
+    0, 0.08, 0.19, 0.24, 0.31, 0.46, 0.54, 0.59, 0.65, 0.82, 0.92, 1,
+  ].entries())
+    light.addColorStop(
+      a,
+      [
+        "#12233c66",
+        "#172c4344",
+        "#ffd38138",
+        "#ffebac36",
+        "#14263555",
+        "#17293c30",
+        "#fff2c446",
+        "#ffe29b29",
+        "#18244548",
+        "#13294239",
+        "#ffcb7138",
+        "#10182860",
+      ][i],
+    );
+  c.fillStyle = light;
+  c.fillRect(0, 0, 1088, 1088);
+  for (let p of cells) {
+    c.strokeStyle = "#1b201d50";
+    c.lineWidth = 1.6;
+    c.strokeRect(64 * p.x, 64 * p.y, 64, 64);
+    let t = g.site(p.x, p.y);
+    if (t) {
+      let zone = cells.filter((q) => g.site(q.x, q.y) === t);
+      if (key(zone[Math.floor(zone.length / 2)]) === key(p)) {
+        c.save();
+        c.translate(X(p), Y(p));
+        c.strokeStyle = "#ffdb76";
+        c.lineWidth = 4;
+        c.setLineDash([18, 7]);
+        c.strokeRect(-94, -94, 188, 188);
+        c.setLineDash([]);
+        c.fillStyle = "#ffb94429";
+        c.fillRect(-94, -94, 188, 188);
+        c.restore();
+      }
+    }
+  }
+  for (let [thick, col, offset] of [
+    [22, "#1c151573", 7],
+    [17, "#27292a", 0],
+    [12, "#666055", 0],
+    [9, "#ddd1b6", -1],
+    [3, "#fff2cd", -4],
+  ] as const) {
+    for (let wall of s.walls) {
+      let [a, b] = wall.split("|").map(parse),
+        x = (X(a) + X(b)) / 2 + offset,
+        y = (Y(a) + Y(b)) / 2 + offset,
+        horizontal = a.x === b.x;
+      let w = horizontal ? 64 + thick : thick,
+        h = horizontal ? thick : 64 + thick;
+      box(x - w / 2, y - h / 2, w, h, col, 2);
+    }
+  }
   for (let wall of s.walls) {
     let [a, b] = wall.split("|").map(parse),
       x = (X(a) + X(b)) / 2,
-      y = (Y(a) + Y(b)) / 2,
-      w = a.x === b.x ? 68 : 13,
-      h = 81 - w;
-    box(x - w / 2 - 3, y - h / 2, w + 6, h + 7, "#101922", 3);
-    box(x - w / 2, y - h / 2, w, h, "#cad6d8", 2);
+      y = (Y(a) + Y(b)) / 2;
+    for (let d of [-16, 16])
+      if (a.x === b.x) box(x + d, y - 6, 2, 12, "#61594b");
+      else box(x - 6, y + d, 12, 2, "#61594b");
   }
-  if (s.brief) textAt(g.CASH, "▣ €", gold);
+  c.save();
+  c.shadowColor = "#120d09de";
+  c.shadowBlur = 9;
+  c.shadowOffsetX = 5;
+  c.shadowOffsetY = 8;
+  const intact = g.vehicles.filter((v) =>
+    v.cells.every((k) => s.crates.includes(k)),
+  );
+  for (let k of s.crates)
+    if (!intact.some((v) => v.cells.includes(k))) {
+      let p = parse(k);
+      c.drawImage(assets["crate.svg"], X(p) - 28, Y(p) - 28, 56, 56);
+    }
+  c.filter = "saturate(170%) contrast(115%)";
+  for (let v of intact)
+    c.drawImage(assets[v.asset], 64 * v.x, 64 * v.y, 64 * v.w, 64 * v.h);
+  c.restore();
+  c = out;
+  cacheKey = signature;
+  c.drawImage(floor, 0, 0);
+}
+function token(v) {
+  const x = X(v),
+    y = Y(v),
+    j = v.t === "J",
+    accent = color[v.t],
+    edge = j ? "#047c89" : "#af4819",
+    dark = "#101c25";
+  c.save();
+  c.translate(x, y);
+  c.shadowColor = "#0c100ec9";
+  c.shadowBlur = 7;
+  c.shadowOffsetY = 6;
+  if (id === v.id) {
+    c.shadowColor = accent;
+    c.shadowBlur = 16;
+    box(-32, -32, 64, 64, "#fffce7", j ? 32 : 12);
+  }
+  box(-29, -26, 58, 56, dark, j ? 27 : 10);
+  c.shadowBlur = c.shadowOffsetY = 0;
+  box(-26, -23, 52, 49, edge, j ? 24 : 8);
+  box(-26, -24, 52, 43, accent, j ? 22 : 8);
+  // Helmet shell, inset visor and shoulder guards.
+  box(-21, -33, 42, 38, dark, j ? 19 : 10);
+  let shade = c.createLinearGradient(-14, -33, 12, -10);
+  shade.addColorStop(0, "#fff");
+  shade.addColorStop(0.26, accent);
+  shade.addColorStop(1, edge);
+  box(-18, -30, 36, 33, shade, j ? 16 : 8);
+  box(-4, -30, 8, 14, "#10252d66", 2);
+  box(-15, -18, 30, 12, dark, 5);
+  box(-12, -16, 23, 3, "#ffffffaa", 2);
+  for (let k of [-1, 1]) box(k * 23 - 4, -10, 8, 19, dark, 4);
+  box(-20, -6, 40, 26, dark, 5);
+  c.restore();
+  textAt(v, v.id, accent, 22, 7);
+  let n = v.hp + v.armor,
+    w = 38 / n;
+  for (let i = 0; i < n; i++)
+    box(x - 19 + i * w, y + 21, w - 2, 6, i < v.hp ? "#b8ff88" : "#91cbff", 1);
+}
+function draw() {
+  const u = actor();
+  terrain();
+  if (s.stage === "deploy")
+    for (let p of cells)
+      if (g.spawn(team() === s.attack, p.x, p.y))
+        tint([key(p)], color[team()] + "66");
   if (s.bomb) textAt(s.bomb, "BOMBE", red, 19);
   for (let e of s.effects) {
     tint(e.cells, e.type === "fire" ? "#ff602a99" : "#b0c5d899");
@@ -144,13 +259,52 @@ function draw() {
   function watch(v, d) {
     let ks = g.watchCells(v, d);
     tint(ks, "#ff994844");
-    ks.forEach((k) => textAt(parse(k), g.arrows[d], color[v.t], 32));
+    ks.forEach((k) => {
+      c.save();
+      c.shadowColor = "#140d06";
+      c.shadowBlur = 5;
+      const p = parse(k);
+      c.translate(X(p), Y(p));
+      c.rotate((d * Math.PI) / 4);
+      c.beginPath();
+      c.moveTo(-14, -11);
+      c.lineTo(0, -23);
+      c.lineTo(14, -11);
+      c.strokeStyle = "#4a2116";
+      c.lineWidth = 9;
+      c.stroke();
+      c.strokeStyle = "#ffb053";
+      c.lineWidth = 5;
+      c.stroke();
+      c.restore();
+    });
+  }
+  if (s.brief) {
+    let x = X(g.CASH),
+      y = Y(g.CASH);
+    c.save();
+    c.shadowColor = "#2a1c0c";
+    c.shadowBlur = 8;
+    c.shadowOffsetY = 4;
+    box(x - 29, y - 29, 58, 58, "#ffdb68", 9);
+    c.restore();
+    c.drawImage(assets.cash, x - 28, y - 25, 56, 49);
   }
   for (let e of s.pending) {
     if (e.type === "Explosive") tint(g.area(e), "#ff534235");
-    box(X(e) - 30, Y(e) - 24, 60, 48, "#981f27", 10);
+    let x = X(e),
+      y = Y(e);
+    c.save();
+    c.shadowColor = "#ff2400";
+    c.shadowBlur = 14;
+    box(x - 29, y - 29, 58, 58, "#ff5537", 29);
+    c.restore();
+    box(x - 25, y - 25, 50, 50, "#451719", 25);
+    box(x - 10, y - 30, 20, 10, "#161c20", 3);
+    box(x - 9, y - 32, 26, 4, "#ffdda0", 2);
+    box(x + 14, y - 31, 5, 14, "#dbc89b", 2);
     textAt(e, e.type === "Explosive" ? "HE" : "FL");
-    textAt(e, "FIN", gold, 14, 17);
+    textAt(e, "FIN", gold, 13, 15);
   }
   if (
     cursor < 0 &&
@@ -164,7 +318,8 @@ function draw() {
       for (let path of g.legalPaths(id))
         if (path.length) {
           let p = path.at(-1);
-          box(X(p) - 6, Y(p) - 6, 12, 12, color[u.t], 6);
+          box(X(p) - 7, Y(p) - 7, 14, 14, "#0c262e", 7);
+          box(X(p) - 5, Y(p) - 5, 10, 10, color[u.t], 5);
           if (hover && key(p) === key(hover)) {
             let a = u;
             for (let b of path) {
@@ -191,8 +346,18 @@ function draw() {
   }
   for (let p of s.drops) {
     let list = loot(p);
-    box(X(p) - 31, Y(p) - 26, 62, 52, gold, 6);
-    textAt(p, "×" + list.length, "#181e27", 21, -11);
+    box(X(p) - 30, Y(p) - 27, 60, 54, gold, 6);
+    box(X(p) - 27, Y(p) - 24, 54, 27, "#28201d", 4);
+    const weapon = list.find((k) => g.icons[k]);
+    if (weapon) {
+      c.save();
+      c.translate(X(p) - 26, Y(p) - 21);
+      c.scale(1.48, 1.48);
+      c.fillStyle = "#fff4c7";
+      c.fill(new Path2D(g.icons[weapon]));
+      c.restore();
+    }
+    textAt({ ...p, x: p.x + 0.27 }, String(list.length), gold, 16, -10);
     textAt(
       p,
       (list.includes("Bombe") ? "B! " : "") +
@@ -205,20 +370,15 @@ function draw() {
   for (let v of s.units)
     if (v.hp && visible(v)) {
       let x = X(v),
-        y = Y(v),
-        r = v.t === "J" ? 29 : 9;
-      if (v.id === id) box(x - 32, y - 32, 64, 64, "#fff", r);
-      box(x - 29, y - 29, 58, 58, "#09131d", r);
-      box(x - 25, y - 25, 50, 50, color[v.t], r);
-      textAt(v, v.id, "#07131d", 24, -3);
-      textAt(v, "•".repeat(v.hp) + "▴".repeat(v.armor), "#07131d", 17, 14);
+        y = Y(v);
+      token(v);
       if (
         v.inv.includes("Bombe") ||
         v.inv.includes("Kit") ||
         loot(v).length ||
         (s.bomb && key(v) === key(s.bomb))
       ) {
-        box(x - 24, y - 37, 48, 17, gold, 3);
+        box(x - 24, y - 46, 48, 17, gold, 3);
         textAt(
           v,
           loot(v).length
@@ -228,7 +388,7 @@ function draw() {
               : "B!",
           "#141c23",
           16,
-          -28,
+          -37,
         );
       }
     }
@@ -242,13 +402,40 @@ new Phaser.Game({
   parent: "board",
   scene: {
     preload() {
-      for (let k of ["crate.svg", ...g.vehicles.map((v) => v.asset)])
-        this.load.svg(k, "/" + k, { scale: 2 });
+      for (let k of [
+        "hangar.svg",
+        "crate.svg",
+        ...g.vehicles.map((v) => v.asset),
+      ])
+        this.load.svg(k, "/" + k, { scale: k === "hangar.svg" ? 1 : 2 });
     },
     create() {
       scene = this;
-      for (let k of ["crate.svg", ...g.vehicles.map((v) => v.asset)])
+      for (let k of [
+        "hangar.svg",
+        "crate.svg",
+        ...g.vehicles.map((v) => v.asset),
+      ])
         assets[k] = this.textures.get(k).getSourceImage();
+      const board = $("#board");
+      for (let i = 0; i < 17; i++) {
+        for (const row of [true, false]) {
+          const tick = document.createElement("span");
+          tick.textContent = row ? String(i + 1) : String.fromCharCode(65 + i);
+          tick.style.cssText =
+            "position:absolute;font:bold 11px monospace;color:#acbdc9;pointer-events:none;transform:translate(-50%,-50%);" +
+            (row ? "left:-16px;top:" : "top:-12px;left:") +
+            ((i + 0.5) * 100) / 17 +
+            "%";
+          board.append(tick);
+        }
+      }
+      const cash = new Image();
+      cash.src =
+        "data:image/svg+xml;charset=utf-8," +
+        encodeURIComponent(new XMLSerializer().serializeToString(g.cashIcon()));
+      assets.cash = cash;
+      cash.onload = () => draw();
       tex = this.textures.createCanvas("floor", 1088, 1088);
       c = tex.context;
       this.add.image(0, 0, "floor").setOrigin(0);
@@ -426,7 +613,7 @@ function render() {
   if (play && u.hp && u.t === t && cursor < 0) {
     panel += "<section><h4>ORDRES</h4>";
     for (let [k, l] of [
-      ["move", "↗ Déplacer"],
+      ["move", "Déplacer"],
       ["shoot", "◎ Tir"],
       ["watch", "◉ Surveiller"],
       ["knife", "Contact"],
