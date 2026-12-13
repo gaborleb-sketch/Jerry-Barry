@@ -49,6 +49,12 @@
 - **Motif :** éviter les situations où personne n'avance.
 - **Où :** `canPass()` dans `site/regles/regles.js` (bouton, serveur des salons, Oméga) et `State::can_pass` dans `cerveau/src/engine.rs` (le contrôle Rust/JS compare les choix). La fin automatique quand les actions sont épuisées et les sécurités d'Oméga (fin de tour si son coup est refusé) sont inchangées.
 
+## 13 décembre 2026 — Bombe et kit réservés à leur camp
+
+- **Décision (Gabin) :** la bombe ne peut être ramassée que par l'attaque et le kit de désamorçage que par la défense. Un kit tombé au sol (porteur éliminé) peut toujours être ramassé par la défense.
+- **Motif :** une partie perdue parce que l'attaque avait volé le kit ; la bombe et le kit sont propres à chaque équipe.
+- **Où :** `objetDuCamp()` dans `site/regles/regles.js` (utilisé par `pickup`, le bouton « Ramasser », le serveur des salons et Oméga) et `State::objet_du_camp` dans `cerveau/src/engine.rs`. Tests dans `cerveau/js/regles.cjs`.
+
 ## 13 décembre 2026 — Mode de jeu « Compteur de tours »
 
 - **Décision (Gabin) :** à la création d'une partie, choix entre le chronomètre actuel (inchangé) et un compteur de tours : 40 tours des attaquants pour poser, puis 40 tours des défenseurs pour désamorcer (réglables). Le compteur ne baisse qu'à la fin d'un vrai tour du camp sous pression.
@@ -60,3 +66,7 @@
 ## 13 décembre — Effets de combat côté navigateur
 
 La vue consomme une seule fois chaque objet événement. Elle regroupe les pertes par case et par lot de rendu, avec le détail armure et PV si les deux états existent. Les minuteries d'affichage restent indépendantes du moteur.
+
+## 13 décembre — Silhouette A
+
+Le plateau et l’atelier utilisent le même personnage SVG articulé. Le moteur fournit les événements et les états des unités. Les animations ne retardent pas les actions. Aucun équipement de démonstration n’est ajouté aux règles.

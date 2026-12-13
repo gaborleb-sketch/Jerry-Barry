@@ -1,0 +1,315 @@
+body.inStudio {
+  background: radial-gradient(ellipse at 60% 0%, #1b3040, #0a121b 70%);
+  min-height: 100dvh;
+  color: #f6f7f8;
+  margin: 0;
+}
+.inStudio > :not(#studio) {
+  display: none !important;
+}
+#studio {
+  --accent: #70c8ff;
+  --light: #388ed1;
+  width: min(1440px, 96%);
+  margin: auto;
+  padding: 3vh 0;
+  font: 14px/1.35 system-ui;
+}
+#studio[data-team="B"] {
+  --accent: #ff9082;
+  --light: #d05a47;
+}
+#studio * {
+  box-sizing: border-box;
+}
+#studio .studioHead,
+#studio .transport,
+#studio .load,
+#studio .stageTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+#studio .studioHead {
+  margin: 0 0 22px;
+  flex-wrap: wrap;
+}
+#studio small,
+#studio h3,
+#studio label {
+  font: 700 12px monospace;
+  letter-spacing: 1px;
+  color: #a6bfd1;
+}
+#studio h1 {
+  font-size: clamp(23px, 3vw, 36px);
+  letter-spacing: -0.04em;
+  margin: 4px 0 0;
+}
+#studio h2 {
+  margin: 0 0 14px;
+  font-size: 19px;
+}
+#studio h3 {
+  margin: 20px 0 10px;
+  text-transform: uppercase;
+}
+#studio .desk {
+  display: grid;
+  grid-template-columns: minmax(255px, 1.15fr) minmax(350px, 2fr) minmax(
+      200px,
+      0.8fr
+    );
+  gap: 14px;
+}
+#studio section {
+  background: #142330;
+  border: 1px solid #354858;
+  border-radius: 14px;
+  padding: 18px;
+  min-width: 0;
+}
+#studio button,
+#studio select,
+#studio a {
+  background: #203545;
+  color: #e0eaf3;
+  border: 1px solid #3c5262;
+  font: 600 14px system-ui;
+  cursor: pointer;
+  border-radius: 7px;
+  padding: 9px 10px;
+  transition: background 0.15s;
+  text-decoration: none;
+}
+#studio button:hover,
+#studio select:hover {
+  background: #2c485c;
+}
+#studio a {
+  background: #c2f5df;
+  color: #10271e;
+  padding: 13px 20px;
+}
+#studio button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, #10202d);
+}
+#studio #teams,
+#studio #weapons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+#studio #teams button:first-child {
+  color: #7acfff;
+}
+#studio #teams button:last-child {
+  color: #ff9082;
+}
+#studio #weapons button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-size: 13px;
+  padding: 7px;
+}
+#studio #weapons svg {
+  width: 44px;
+  height: 27px;
+}
+#studio .load {
+  margin-top: 18px;
+}
+#studio label {
+  min-width: 0;
+  flex: 1;
+}
+#studio label select {
+  width: 100%;
+  margin-top: 6px;
+  padding: 8px 4px;
+  font-size: 12px;
+}
+#studio #note {
+  color: #ffda8b;
+  font-size: 12px;
+  margin: 9px 0 0;
+}
+#studio .preview {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+#studio .stage {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  position: relative;
+  min-height: 420px;
+  isolation: isolate;
+  background: #0b1520;
+}
+#studio .stage:before,
+#studio .stage:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+#studio .stage:before {
+  background: url(/hangar.svg) center/cover;
+  filter: grayscale(0.6);
+  opacity: 0.12;
+}
+#studio .stage:after {
+  background:
+    radial-gradient(
+      ellipse at 50% 54%,
+      color-mix(in srgb, var(--light) 25%, transparent),
+      transparent 60%
+    ),
+    linear-gradient(#07121bbd, transparent 30%, transparent 65%, #07121b);
+}
+#studio .stageTitle {
+  position: absolute;
+  top: 24px;
+  left: 24px;
+  right: 24px;
+  flex-wrap: wrap;
+}
+#studio .stageTitle small {
+  color: var(--accent);
+}
+#studio .stageTitle b {
+  font-size: 17px;
+}
+#studio #model {
+  width: min(78%, 380px);
+  filter: drop-shadow(0 10px 12px #0006);
+}
+#studio #tile,
+#studio.real #model {
+  width: var(--cell);
+  height: var(--cell);
+  background: #8c8f89 url("/hangar.svg") center/1700% 1700%;
+  border: 1px solid #d6dbdd66;
+}
+#studio .actor {
+  width: 100%;
+  height: auto;
+}
+#studio .scale,
+#studio .sizes {
+  position: absolute;
+  bottom: 20px;
+}
+#studio .scale {
+  left: 22px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #c2d1df;
+  font: 13px monospace;
+}
+#studio .sizes {
+  right: 20px;
+}
+#studio .transport {
+  padding: 15px;
+  display: flex;
+}
+#studio #seek {
+  width: 100%;
+  min-width: 30px;
+  accent-color: var(--accent);
+}
+#studio #pauseArt {
+  min-width: 67px;
+}
+#studio #actions {
+  display: grid;
+  gap: 2px;
+}
+#studio #actions button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  background: transparent;
+  border-color: transparent;
+  padding: 5px;
+  font-size: 13px;
+  min-height: 30px;
+}
+#studio #actions button:is(:hover, [aria-pressed="true"]) {
+  background: #263c4e;
+  border-color: #446072;
+}
+#studio #actions button span {
+  font: 12px monospace;
+  opacity: 0.65;
+  margin: 0 12px 0 3px;
+}
+#studio .footnote {
+  color: #9db2c4;
+  margin: 16px 0;
+}
+@media (max-width: 900px) {
+  #studio .desk {
+    grid-template-columns: 1fr 1.5fr;
+  }
+  #studio .motions {
+    grid-column: 1/-1;
+  }
+  #studio #actions {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+@media (max-width: 650px) {
+  #studio .desk {
+    display: flex;
+    flex-direction: column;
+  }
+  #studio .preview {
+    order: -1;
+    position: sticky;
+    top: 0;
+    z-index: 3;
+  }
+  #studio .stage {
+    min-height: 240px;
+  }
+  #studio .stageTitle {
+    top: 12px;
+    left: 10px;
+    right: 10px;
+  }
+  #studio #model {
+    width: 190px;
+  }
+  #studio .transport {
+    padding: 6px;
+    gap: 4px;
+  }
+  #studio .sizes {
+    right: 5px;
+    bottom: 5px;
+  }
+  #studio .sizes button {
+    font-size: 11px;
+    padding: 5px;
+  }
+  #studio .scale {
+    left: 10px;
+    bottom: 10px;
+  }
+  #studio #actions {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  #studio #weapons {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}

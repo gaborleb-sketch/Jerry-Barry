@@ -1,0 +1,80 @@
+#app.gameScreen .board .pawn.stickPawn {
+  background: none;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+#app.gameScreen .board .stickPawn .actor {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 1px 1px #0e1722b3);
+}
+#app.gameScreen .board .stickPawn .hpDots {
+  background: #091622;
+  padding: 1px;
+  height: 11%;
+  border-radius: 3px;
+  bottom: 0;
+  left: 2%;
+  width: 96%;
+}
+#app .selected .baseRing {
+  stroke: #fff2ad;
+  stroke-width: 4;
+}
+.dazzled {
+  position: absolute;
+  top: 17%;
+  left: 0;
+  background: #ffdd7d;
+  color: #181e2a;
+  padding: 1px;
+  border-radius: 4px;
+  font: bold 10px sans-serif;
+}
+.actor {
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+}
+.cast {
+  position: absolute;
+  bottom: 1%;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  height: 13%;
+  pointer-events: none;
+}
+.cast .actor {
+  height: 100%;
+  width: auto;
+  aspect-ratio: 1;
+}
+.securing {
+  position: absolute;
+  top: 40%;
+  left: calc(50% + 92px);
+  width: min(17vw, 95px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stickPawn:not(.movingPawn) .torso {
+    animation: breathing 2.8s ease-in-out infinite alternate;
+  }
+  @keyframes breathing {
+    from {
+      translate: 0 0;
+    }
+    to {
+      translate: 0 -1.6px;
+    }
+  }
+}

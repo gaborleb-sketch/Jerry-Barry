@@ -1,0 +1,204 @@
+// Isolated preview — no save, room, purchase or simulated match.
+(() => {
+  if (new URLSearchParams(location.search).get("studio") !== "1" || net) return;
+  const css = document.createElement("link");
+  css.rel = "stylesheet";
+  css.href = "/studio.css";
+  document.head.append(css);
+  const root = document.createElement("main");
+  root.id = "studio";
+  document.body.classList.add("inStudio");
+  document.body.append(root);
+  root.innerHTML = `
+ <div class="studioHead"><div><small>JERRY / BARRY &nbsp; • &nbsp; HANGAR 17</small><h1>Atelier des personnages</h1></div><a href="/?fiche=demo">Essayer sur le plateau &nbsp; →</a></div>
+ <div class="desk">
+ <section class="config"><h2>Personnage</h2><div id="teams"></div>
+ <h3>Arme équipée</h3><div id="weapons"></div>
+ <div class="load"><label>Armure<select id="armour"><option value="0">Aucune</option><option value="1">Légère</option><option value="2">Lourde</option></select></label>
+ <label>Accessoire<select id="outfit"><option>Aucun</option><option>Kit</option><option>Bombe</option><option>Chaussures rapides</option><option>Jetpack</option></select></label></div>
+ <div id="note"></div></section>
+ <section class="preview"><div class="stage">
+ <div class="stageTitle"><small id="identity"></small><b id="actTitle"></b></div>
+ <div class="deck"></div><div id="model"></div>
+ <div class="scale"><div id="tile"></div><span id="px"></span></div>
+ <div class="sizes"><button id="scaleMode">Taille réelle</button></div>
+ </div>
+ <div class="transport"><button id="pauseArt">Pause</button><button id="restartArt" aria-label="Rejouer">↻</button><input id="seek" aria-label="Position dans l’animation" type="range" min="0" max="1000" value="0"><select id="rate" aria-label="Vitesse"><option value=".25">× 0,25</option><option value=".5">× 0,5</option><option value="1" selected>× 1</option><option value="2">× 2</option></select></div>
+ </section>
+ <section class="motions"><h2>Animations</h2><div id="actions"></div></section></div>
+ <div class="footnote">Aperçu indépendant de la partie · Les accessoires de l’atelier sont visuels. Le jetpack est un concept.</div>`;
+  const get = (id) => root.querySelector("#" + id);
+  const namesW = {
+    Double: "Double",
+    Pompe: "Pompe",
+    Assaut: "Assaut",
+    Roquettes: "Roquettes",
+    Flammes: "Flammes",
+  };
+  const labels = {
+    idle: "Respiration",
+    select: "Sélection",
+    run: "Course",
+    shoot: "Attaque",
+    knife: "Couteau",
+    watch: "Surveillance",
+    throw: "Lancer",
+    hit: "Impact",
+    break: "Armure brisée",
+    flash: "Éblouissement",
+    pick: "Ramassage",
+    plant: "Pose de bombe",
+    defuse: "Désamorçage",
+    win: "Victoire",
+    death: "Chute",
+    blast: "Projection",
+    burn: "Feu",
+  };
+  let v = { id: "B2", t: "B", w: "Assaut", hp: 2, armor: 0, inv: [] },
+    act = "shoot",
+    small = false,
+    playing = !matchMedia("(prefers-reduced-motion: reduce)").matches,
+    time = 0,
+    last = 0,
+    models = [];
+  function choice(id, k, text, fn) {
+    const b = btn(text, () => {
+      fn();
+      refresh();
+    });
+    b.dataset.key = k;
+    get(id).append(b);
+    return b;
+  }
+  for (const t of ["J", "B"])
+    choice("teams", t, names[t], () => {
+      v.t = t;
+      v.id = t + "2";
+    });
+  for (const w of Object.keys(icons).filter((w) => w !== "Chien")) {
+    const b = choice("weapons", w, namesW[w] || w, () => {
+      v.w = w;
+      act = "shoot";
+    });
+    b.prepend(svgIcon(w));
+  }
+  for (const [k, l] of Object.entries(labels)) {
+    const b = choice("actions", k, l, () => (act = k));
+    b.prepend(
+      el("span", String(get("actions").children.length).padStart(2, "0")),
+    );
+  }
+  get("armour").onchange = get("outfit").onchange = refresh;
+  function refresh() {
+    time = 0;
+    last = 0;
+    v.armor = Number(get("armour").value);
+    const item = get("outfit").value;
+    v.inv = item === "Aucun" ? [] : [item];
+    root.dataset.team = v.t;
+    for (const b of root.querySelectorAll("button[data-key]"))
+      b.setAttribute(
+        "aria-pressed",
+        String([v.w, v.t, act].includes(b.dataset.key)),
+      );
+    get("identity").textContent =
+      names[v.t].toUpperCase() + "  /  " + v.w.toUpperCase();
+    get("actTitle").textContent = labels[act];
+    get("note").textContent =
+      item === "Jetpack"
+        ? "Aperçu visuel uniquement"
+        : act === "break" && !v.armor
+          ? "Sélectionne une armure pour voir le plastron."
+          : "";
+    models = ["model", "tile"].map((id, i) => {
+      const frame = get(id);
+      const token = Stick.create(v, i === 1 || small);
+      if (i === 1 || small) {
+        const bar = document.createElementNS(token.namespaceURI, "g");
+        const n = 2 + v.armor;
+        for (let j = 0; j < n; j++) {
+          const box = document.createElementNS(token.namespaceURI, "rect");
+          for (const [k, val] of Object.entries({
+            x: 4 + (j * 92) / n,
+            y: 90,
+            width: 92 / n - 2,
+            height: 8,
+            fill: j < 2 ? "#87f6a8" : "#85caff",
+            stroke: "#0b1922",
+            "stroke-width": 2,
+          }))
+            box.setAttribute(k, val);
+          bar.append(box);
+        }
+        token.append(bar);
+      }
+      frame.replaceChildren(token);
+      return token;
+    });
+    paint();
+  }
+  function paint() {
+    const progress = Math.min(1, time / Stick.durations[act]);
+    for (const token of models) Stick.pose(token, act, progress);
+    get("seek").value = progress * 1000;
+    get("pauseArt").textContent = playing ? "Pause" : "Lire";
+  }
+  get("scaleMode").onclick = () => {
+    small = !small;
+    root.classList.toggle("real", small);
+    get("scaleMode").textContent = small ? "Agrandir" : "Taille réelle";
+    refresh();
+  };
+  get("pauseArt").onclick = () => {
+    playing = !playing;
+    last = 0;
+    paint();
+  };
+  get("restartArt").onclick = () => {
+    time = last = 0;
+    playing = true;
+    paint();
+  };
+  get("seek").oninput = (e) => {
+    playing = false;
+    time = (e.target.value * Stick.durations[act]) / 1000;
+    paint();
+  };
+  function loop(now) {
+    if (playing) {
+      if (last) time += (now - last) * Number(get("rate").value);
+      if (
+        time >
+        Stick.durations[act] + (act === "idle" || act === "run" ? 0 : 460)
+      )
+        time = 0;
+      last = now;
+      paint();
+    }
+    requestAnimationFrame(loop);
+  }
+  function resize() {
+    const size = Math.round(
+      Math.max(
+        15,
+        Math.min(
+          innerHeight - 74,
+          innerWidth -
+            (inventoryDesktop.matches
+              ? Math.min(innerWidth * 0.19, 304) +
+                Math.min(innerWidth * 0.22, 300) +
+                40
+              : innerWidth >= 760 && innerWidth > innerHeight
+                ? Math.min(300, innerWidth * 0.25) + 40
+                : 20),
+        ) / 17,
+      ),
+    );
+    root.style.setProperty("--cell", size + "px");
+    get("px").textContent = "≈ " + size + " px";
+  }
+  window.addEventListener("resize", resize);
+  resize();
+  refresh();
+  requestAnimationFrame(loop);
+})();

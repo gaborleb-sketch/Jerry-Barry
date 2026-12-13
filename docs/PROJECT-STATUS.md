@@ -40,6 +40,10 @@ Mis à jour le 13 décembre 2026.
 - On ne peut terminer son tour avant d'avoir joué ses 2 actions que si aucune de ses unités ne peut se déplacer (`canPass` dans `site/regles/regles.js`, `can_pass` dans `cerveau/src/engine.rs`). Le bouton « Terminer le tour » est grisé sinon ; le serveur des salons, Oméga et le cerveau refusent aussi. Évite les rounds où personne n'avance. Les 80 parties de référence et l'empreinte du normal ont été régénérées.
 - Niveau difficile : en reprise sans kit, il va chercher le kit au sol puis désamorce (avant, il ne comptait que la distance entre le kit et la bombe, et tournait en rond). Test : `node js/test-kit.cjs`, lancé aussi par GitHub.
 
+## Règle du 13 décembre : bombe et kit réservés à leur camp
+
+- Seule l'attaque peut ramasser la bombe, seule la défense peut ramasser un kit (`objetDuCamp` dans `site/regles/regles.js`, `objet_du_camp` dans `cerveau/src/engine.rs`). Un kit tombé reste récupérable par la défense. Le contrôle Rust/JS est conforme ; les 80 parties de référence et l'empreinte du normal sont inchangées.
+
 ## Règle du 13 décembre : surveillance
 
 - On ne peut plus mettre une surveillance dans une direction où un ennemi est déjà touchable (la surveillance n'est pas une attaque directe : avec le Double, elle faisait 2 dégâts d'un coup). Une surveillance ne tire que pendant le tour adverse. Écrit dans `site/regles/regles.js`, recopié dans `cerveau/src/engine.rs` ; test dans `cerveau/js/regles.cjs`. L'empreinte du niveau normal a été régénérée (521 demandes).
@@ -72,3 +76,7 @@ Branche ui/effets-tactiques sur 476a9b1. Rendu du hangar classique, sans dépend
 
 La branche effets inclut main f545fc3, supprime le libellé de réaction et présente le résultat de manche et de match avec un effet distinct pour explosion et désamorçage.
 La prévisualisation réunit les inventaires de la PR #10 et les animations de la PR #13 avec le compteur de tours de main (9e4b193).
+
+## 13 décembre — Personnages articulés en essai
+
+La branche ui/stickmen inclut la fiche de la PR #16 et la règle de la PR #17. Ouvrir /?studio=1 pour tester les poses et /?fiche=demo pour le duel local avec inventaire. Le jetpack est une option purement graphique de l’atelier. L’apostrophe dans le texte d’aide de la PR #17 est corrigée dans ce gabarit pour permettre le chargement du site.
