@@ -32,7 +32,7 @@ if(process.argv[2]==='--travailleur'){
 }
 
 function options(argv){
- const o={essais:400,reflexion:[30,16,15],paralleles:os.cpus().length,depart:null,a:0.1,c:0.15};
+ const o={essais:400,reflexion:[30,16,15],paralleles:os.cpus().length,depart:null,a:0.04,c:0.15};
  for(let i=0;i<argv.length;i++){const a=argv[i],v=()=>argv[++i];
   if(a==='--essais')o.essais=+v();else if(a==='--reflexion')o.reflexion=v().split(',').map(Number);
   else if(a==='--paralleles')o.paralleles=+v();else if(a==='--depart')o.depart=v();
@@ -45,7 +45,7 @@ async function main(){
  let etat={theta:DEFAUT.slice(),essais:0,historique:[]};
  const dep=o.depart||(fs.existsSync(FICHIER)?FICHIER:null);
  if(dep){etat=JSON.parse(fs.readFileSync(dep,'utf8'));console.log('Reprise depuis',dep,':',etat.essais,'essais déjà faits')}
- const echelle=DEFAUT.map(x=>Math.max(Math.abs(x),0.01)); // taille naturelle de chaque poids
+ const echelle=DEFAUT.map(x=>Math.max(Math.abs(x),1e-3)); // taille naturelle de chaque poids
  let rng=12345+etat.essais*7919;const rand=()=>{rng^=rng<<13;rng^=rng>>>17;rng^=rng<<5;return (rng>>>0)/4294967296};
  const t0=Date.now();let lance=0,fini=0,id=0;
  console.log(`Réglage : ${o.essais} essais (2 parties chacun), réflexion ${o.reflexion.join(',')}, ${o.paralleles} en parallèle`);
