@@ -1,6 +1,6 @@
 // The card reads the selected unit on each render. Only drawer visibility is UI state.
 const fiche = (() => {
-  let openedFor = null;
+  let pinned = null;
   const paths = {
     Kit: "M4 9h24v18H4z M11 9V5h10v4 M4 15h24 M10 14v4m12-4v4 M13 22h6",
     Bombe:
@@ -65,10 +65,8 @@ const fiche = (() => {
       v.t !== (net?.team || s.turn) ||
       replayData
     ) {
-      openedFor = null;
       return;
     }
-    if (openedFor !== v.id) openedFor = null;
     const card = el("div", "", "rpgCard " + (v.t === "B" ? "rpgBarry" : ""));
     card.id = "unitLoadout";
     card.dataset.unitId = v.id;
@@ -90,18 +88,23 @@ const fiche = (() => {
       body.append(dog, cargo);
     } else body.append(slot("A", v.inv[0]), figure(v), slot("B", v.inv[1]));
     const open = btn("Équipement", () => toggle(true), false, "rpgOpen");
-    const close = btn("×", () => toggle(false), false, "rpgClose");
-    close.setAttribute("aria-label", "Fermer la fiche");
+    const close = btn("", () => toggle(false), false, "rpgClose");
+    const pin = symbol("M11 4H21M13 4V13L7 19V21H25V19L19 13V4M16 21V29");
+    close.append(pin);
+    open.prepend(pin.cloneNode(true));
+    close.title = "Désépingler la fiche pour toutes les unités";
+    open.title = "Épingler la fiche pour toutes les unités";
+    close.setAttribute("aria-label", "Désépingler et fermer la fiche");
     open.setAttribute("aria-controls", card.id);
     top.append(close);
     card.append(top, body);
-    function toggle(show, focus = true) {
-      openedFor = show ? v.id : null;
+    function toggle(show, userAction = true) {
+      if (userAction) pinned = show;
       card.classList.toggle("expanded", show);
       open.setAttribute("aria-expanded", String(show));
-      if (focus) (show ? close : open).focus({ preventScroll: true });
+      if (userAction) (show ? close : open).focus({ preventScroll: true });
     }
-    toggle(!!openedFor, false);
+    toggle(pinned ?? inventoryDesktop.matches, false);
     panel.append(card);
     Stick.linkPortrait(
       document.querySelector(
@@ -109,16 +112,16 @@ const fiche = (() => {
       ),
       card.querySelector(".actor"),
     );
-    $("app").append(open);
+    panel.append(open);
   }
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && openedFor)
+    if (e.key === "Escape" && document.querySelector(".rpgCard.expanded"))
       document.querySelector(".rpgClose")?.click();
   });
   return {
     render,
     reset() {
-      openedFor = null;
+      pinned = null;
     },
   };
 })();
