@@ -355,7 +355,6 @@ const combatFX = (() => {
       }
     }
     sparks(b, duration, amber);
-    if (u?.watch != null) caption(a, [["RÉACTION", "#ffdb90"]], 0, "reaction");
     return duration;
   }
   function watch(v) {

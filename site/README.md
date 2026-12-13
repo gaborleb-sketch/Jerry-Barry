@@ -29,3 +29,15 @@ Reconstruit le site puis rejoue 80 parties de référence (`tests/parties-refere
 ## Lancer en local
 
 Après `node construire.cjs`, servir `public/` avec un serveur HTTP pour jouer en local. Les salons en ligne demandent les API, `BLOB_READ_WRITE_TOKEN` et Vercel Blob : utiliser une page d'essai (Preview), qui a son propre stockage Blob de test, jamais celui de la production.
+
+## Cerveau Rust (adversaire en solo)
+
+Vercel compile le cerveau pour le navigateur avec `bash construire-vercel.sh`. En local, avec Rust et Node :
+
+```sh
+rustup target add wasm32-unknown-unknown
+node construire-cerveau.cjs
+node construire.cjs
+```
+
+Servir ensuite `public/` avec un serveur HTTP local. Le menu propose **Cerveau (difficile)**, **Cerveau (normal)** et **Oméga (facile)**. La page lance une copie du cerveau par cœur (`gabarits/cerveau-worker.js`) et partage chaque tour entre elles (`gabarits/cerveau-web.js`, avec `cerveau/js/partage.cjs`, `adaptateur.cjs` et `common.cjs` insérés par `construire.cjs`).

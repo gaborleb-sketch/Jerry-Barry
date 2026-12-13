@@ -23,4 +23,9 @@ pub trait Niveau {
   fn jouer(s: &State, plan: &mut Self::Plan, graine: u64, r: &Reflexion) -> (Vec<Act>, f32, usize, String);
   /// Commande PARAMS : nouveaux poids d'évaluation (réglage automatique). Ignoré par le niveau normal (gelé).
   fn regler(_poids: &[f32]) -> bool { false }
+  /// Recherche partagée (site, une copie du cerveau par cœur) : met à jour le plan comme `jouer`, puis évalue seulement
+  /// les candidats de rang k, k+n, k+2n… → (rang, valeur). None : niveau qui ne sait pas partager (le normal gelé).
+  fn jouer_part(_s: &State, _plan: &mut Self::Plan, _graine: u64, _r: &Reflexion, _k: usize, _n: usize) -> Option<Vec<(usize, f32)>> { None }
+  /// Fin de la recherche partagée : avec les valeurs de toutes les parts, choisit le même tour que `jouer`.
+  fn jouer_fin(_s: &State, _plan: &Self::Plan, _valeurs: &[(usize, f32)]) -> Option<(Vec<Act>, f32, usize, String)> { None }
 }
