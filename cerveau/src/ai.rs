@@ -362,13 +362,19 @@ pub fn decide(s: &State, plan: &Plan, p: &Params, b: &Budget) -> (Vec<Act>, f32,
   let ours = gen_turns(s, me, plan, p, b.beam);
   let n0 = ours.len();
   let cands: Vec<&Turn> = ours.iter().take(b.cands).collect();
+  let score_reply = |t: &Turn| {
+    if t.st.stage != PLAY || t.st.turn == me { return t.v }
+    let reply = gen_turns(&t.st, me, plan, p, b.reply_beam);
+    reply.first().map_or(t.v, |r| r.v.min(t.v + 1000.0))
+  };
+  #[cfg(target_arch = "wasm32")]
+  let vals: Vec<f32> = cands.iter().map(|t| score_reply(t)).collect();
+  #[cfg(not(target_arch = "wasm32"))]
   let vals: Vec<f32> = std::thread::scope(|sc| {
     let chunks: Vec<Vec<(usize, &Turn)>> = (0..b.threads).map(|k| cands.iter().enumerate().filter(|(i, _)| i % b.threads == k).map(|(i, t)| (i, *t)).collect()).collect();
     let hs: Vec<_> = chunks.into_iter().map(|ch| sc.spawn(move || {
       ch.into_iter().map(|(i, t)| {
-        if t.st.stage != PLAY || t.st.turn == me { return (i, t.v) }
-        let rep = gen_turns(&t.st, me, plan, p, b.reply_beam);
-        (i, rep.first().map_or(t.v, |r| r.v.min(t.v + 1000.0)))
+        (i, score_reply(t))
       }).collect::<Vec<_>>()
     })).collect();
     let mut out = vec![0f32; cands.len()];

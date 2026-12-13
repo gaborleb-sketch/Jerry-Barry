@@ -21,3 +21,9 @@
 - **Contrôles :** 80 parties de référence (site) et comparaison coup par coup Rust/JS (cerveau), lancés par GitHub Actions.
 - **Conséquences :** l'ancien simulateur Python V2.2 (règles périmées) et les anciens scripts de build sont archivés. Le cerveau doit être utilisé depuis le dépôt.
 - **Limite :** la logique Rust reste une traduction ; une nouvelle mécanique doit être recopiée dans `cerveau/src/engine.rs` (le contrôle signale tout oubli).
+
+## 13 décembre 2026 — Choix de l’adversaire en solo
+
+- Oméga est proposé en facile et le Cerveau Rust en normal.
+- Le Cerveau et ses poids de styles sont compilés en WebAssembly et s’exécutent dans un worker du navigateur. Les achats, le placement et les actions sont appliqués par le moteur du site.
+- Le navigateur explore les mêmes candidats que le programme local par défaut (60, 32, 30). La recherche s’exécute sur un cœur dans le worker.

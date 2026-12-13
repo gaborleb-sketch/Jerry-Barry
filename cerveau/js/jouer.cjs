@@ -20,31 +20,14 @@ const rl=readline.createInterface({input:p.stdout}),waiting=[];rl.on('line',l=>w
 let chain=Promise.resolve();
 const ask=q=>chain=chain.then(()=>new Promise(r=>{waiting.push(r);p.stdin.write(q+'\n')}));
 ask('BUDGET '+bud);ask('SEED '+Date.now()%100000);
-const SEC=+process.env.CHRONO_ACTION||8;let phase=null;
-const T=t=>t==='J'?0:1;
+const SEC=+process.env.CHRONO_ACTION||8;
 // enregistrement de chaque partie (pour l'analyser ensuite) : dossier parties/
 const DIR=path.join(__dirname,'..','parties');fs.mkdirSync(DIR,{recursive:true});let LOG=null;
 const rec=o=>{try{if(!LOG)LOG=path.join(DIR,'partie-'+new Date().toISOString().replace(/[:.]/g,'-').slice(0,19)+'.jsonl');fs.appendFileSync(LOG,JSON.stringify(o)+'\n')}catch(e){}};
-// ce que cerveau a le droit de savoir : équipement et argent de départ du round, jamais les achats en cours ni le placement
-function view(st,me,known,stage){
- const s=JSON.parse(JSON.stringify(st)),keep=[];s.units=s.units.filter((u,i)=>{const hide=u.t!==me&&u.dog;if(!hide)keep.push(i);return !hide});
- if(known){for(const u of s.units)if(u.t!==me&&!u.dog){const z=known.units.find(v=>v.id===u.id);if(z)Object.assign(u,{w:z.w,armor:z.armor,inv:z.inv.slice()})}s.money[me==='J'?'B':'J']=known.money[me==='J'?'B':'J']}
- if(stage==='deploy')for(const u of s.units)if(u.t!==me){u.x=-1;u.y=-1}
- s.stage=stage;return {s,keep}}
-function fixEffects(s){for(const e of s.effects||[]){const u=s.units.find(v=>v.id===e.source);e.molotov=e.type==='fire'&&!e.flame}}
-const handlers={
- async log(b){rec(b);return {ok:true}},
- async new(){LOG=null;phase=null;await ask('NEW');return {ok:true}},
- async shop(b){const {s,keep}=view(b.state,b.team,b.known,'shop');const r=await ask(`SHOP ${T(b.team)} `+C.ser(s));const [buys,why]=r.split('#');
-  const out={buys:buys.split(';').filter(Boolean).map(z=>{const [u,k]=z.split(' ').map(Number);return [keep[u],E.goods[k]]}),why};rec({t:'shop',state:b.state,out});return out},
- async deploy(b){const {s,keep}=view(b.state,b.team,b.known,'deploy');const r=await ask(`DEPLOY ${T(b.team)} `+C.ser(s));
-  const out={place:r.split(';').filter(Boolean).map(z=>{const [u,c,d]=z.split(' ').map(Number);return [keep[u],c,d]})};rec({t:'deploy',state:b.state,out});return out},
- async play(b){const real=JSON.parse(JSON.stringify(b.state)),s=b.state;s.stage='play';fixEffects(s);
-  // chrono virtuel : l'IA voit un chrono qui baisse d'au moins SEC secondes par action de son camp pressé (comme à l'entraînement)
-  const key=s.round+':'+(s.bomb?1:0);if(!phase||phase.key!==key)phase={key,turns:0};
-  const cl=s.bomb?'defuse':'attack';s.clock[cl]=Math.min(s.clock[cl],600-SEC*2*phase.turns);phase.turns++;const r=await ask('PLAY '+C.ser(s));const [acts,why]=r.split('#');
-  const out={actions:acts.split(';').filter(Boolean).map(z=>C.parseAct(s,z)),why};rec({t:'play',state:real,virtualClock:s.clock,out});return out}
-};
+const handlers = require('./adaptateur.cjs')(ask, C, E.goods, SEC, rec);
+const newGame = handlers.new;
+handlers.new = async () => { LOG = null; return newGame(); };
+handlers.log = async frame => { rec(frame); return {ok: true}; };
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.json':'application/json'};
 async function asset(url,res){
  const name=decodeURIComponent(url.split('?')[0]);if(name.includes('..')){res.writeHead(400).end();return}

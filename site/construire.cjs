@@ -6,6 +6,7 @@ const fs = require('fs'), path = require('path'), { execFileSync } = require('ch
 const ici = __dirname, MARQUEUR = '/*@@REGLES@@*/';
 
 // Insère les règles dans un gabarit (texte). Utilisé aussi par cerveau/js/jouer.cjs.
+const WEB_CERVEAU = '/*@@CERVEAU_WEB@@*/';
 function assembler(texte, nom = 'gabarit') {
   if (texte.split(MARQUEUR).length !== 2) throw new Error(`${nom} : il faut exactement un marqueur ${MARQUEUR}`);
   const regles = fs.readFileSync(path.join(ici, 'regles/regles.js'), 'utf8');
@@ -20,7 +21,10 @@ const sorties = [
 ];
 
 for (const [gabarit, sortie] of sorties) {
-  const resultat = assembler(fs.readFileSync(path.join(ici, gabarit), 'utf8'), gabarit);
+  let resultat = assembler(fs.readFileSync(path.join(ici, gabarit), 'utf8'), gabarit);
+  if (sortie.endsWith('/index.html')) {
+    resultat = resultat.replace(WEB_CERVEAU, () => fs.readFileSync(path.join(ici, 'gabarits/cerveau-web.js'), 'utf8'));
+  }
   fs.mkdirSync(path.dirname(path.join(ici, sortie)), { recursive: true });
   fs.writeFileSync(path.join(ici, sortie), resultat);
   if (sortie.endsWith('.js')) {
