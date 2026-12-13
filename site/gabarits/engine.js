@@ -31,7 +31,7 @@ requireIt(s.ap>0,'Termine le déplacement : aucune autre action disponible.');
 switch(a.op){
 case 'attack':{let p=coord(a),k=a.k;requireIt(['shoot','knife','burst'].includes(k));requireIt(k!=='burst'||u.w==='Assaut'&&s.ap>=2);requireIt(attack(u,p,k),'Tir impossible.');spend(k==='burst'?2:1);return}
 case 'grenade':requireIt(!u.dog&&throwGrenade(u,coord(a),a.k),'Grenade impossible.');spend();return;
-case 'watch':requireIt(Number.isInteger(a.d)&&a.d>=0&&a.d<8&&canWatch(u));activateWatch(u,a.d);return;
+case 'watch':requireIt(activateWatch(u,a.d),'Surveillance impossible : choisis une direction sans ennemi que tu peux déjà toucher.');return;
 case 'reload':requireIt(!!W[u.w].reload&&!u.loaded);u.loaded=true;u.watch=null;spend();return;
 case 'rotate':requireIt(u.w==='Bouclier'&&[0,2,4,6].includes(a.d)&&a.d!==u.shield);u.shield=a.d;u.watch=null;spend();return;
 case 'cash':requireIt(collectCash(u),'Ramasser la mallette nécessite 2 actions et une unité sur sa case.');return;

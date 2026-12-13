@@ -934,15 +934,15 @@ function attack(u, p, kind = 'shoot', reaction = false) {
   check();
   return true;
 }
-function watchTarget(u) {
+function watchTarget(u, d = u.watch) {
   return live(enemy(u.t))
-    .filter(v => direction(u, v) === u.watch && canAttack(u, v))
+    .filter(v => direction(u, v) === d && canAttack(u, v))
     .sort((a, b) => dist(u, a) - dist(u, b) || a.id.localeCompare(b.id))[0];
 }
 function reactions() {
   let guard = 0;
   while (s.stage === 'play' && guard++ < 50) {
-    const candidates = s.units.filter(u => alive(u) && u.watch !== null && watchTarget(u));
+    const candidates = s.units.filter(u => alive(u) && u.t !== s.turn && u.watch !== null && watchTarget(u));
     if (!candidates.length) break;
     let u = candidates[0],
       v = watchTarget(u);
@@ -1267,14 +1267,16 @@ function watchCells(u, d) {
   return out;
 }
 function activateWatch(u, d) {
-  if (!canWatch(u) || s.ap < 1) return;
+  if (!canWatchDirection(u, d) || s.ap < 1) return false;
   u.watch = d;
   previewWatch = null;
   mode = 'move';
   log(u.id + ' surveille ' + dn[d] + '.');
-  let v = watchTarget(u);
-  if (v) attack(u, v, 'shoot', true);
   spend();
+  return true;
+}
+function canWatchDirection(u, d) {
+  return Number.isInteger(d) && d >= 0 && d < dirs.length && canWatch(u) && !watchTarget(u, d);
 }
 function canWatch(u) {
   return !u.dog && !['Bouclier', 'Nonos'].includes(u.w) && u.loaded && !u.blind;
