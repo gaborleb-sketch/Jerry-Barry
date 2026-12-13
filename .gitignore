@@ -32,3 +32,4 @@ site/lib/engine.js
 # Cerveau : compilation et parties enregistrées
 cerveau/target/
 cerveau/parties/
+/site/public/v2/

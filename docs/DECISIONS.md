@@ -28,3 +28,6 @@
 - **Contrôles :** 80 parties de référence (site) et comparaison coup par coup Rust/JS (cerveau), lancés par GitHub Actions.
 - **Conséquences :** l'ancien simulateur Python V2.2 (règles périmées) et les anciens scripts de build sont archivés. Le cerveau doit être utilisé depuis le dépôt.
 - **Limite :** la logique Rust reste une traduction ; une nouvelle mécanique doit être recopiée dans `cerveau/src/engine.rs` (le contrôle signale tout oubli).
+
+## 13 décembre — Rendu expérimental
+Phaser Canvas et TypeScript dans site/v2. Exposer les sélecteurs du moteur généré au build, sans dupliquer les règles ni toucher au serveur.

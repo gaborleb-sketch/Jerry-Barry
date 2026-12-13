@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="fr">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Jerry contre Barry • Hangar 17</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at center, #20323d, #090f16 80%);
+      color: #ecf4fa;
+      font: 14px Arial;
+      --J: #50e4df;
+      --B: #ffa464;
+      --gold: #ffda70;
+    }
+    header,
+    footer,
+    main,
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+    header {
+      height: 66px;
+      background: #101a24;
+      border-bottom: 1px solid #36434e;
+      gap: 3vw;
+      font: bold 17px monospace;
+    }
+    strong {
+      font-size: 26px;
+    }
+    small,
+    h4 {
+      font: bold 12px monospace;
+      letter-spacing: 1.6px;
+      color: #99acbd;
+    }
+    h4 {
+      margin: 0 0 14px;
+    }
+    h2 {
+      margin: 8px 0;
+    }
+    main {
+      margin: 12px auto;
+      gap: 2vw;
+    }
+    aside {
+      width: clamp(205px, 19vw, 300px);
+      max-height: calc(100vh - 245px);
+      overflow: auto;
+      scrollbar-width: thin;
+    }
+    section,
+    button,
+    .card {
+      background: #15212c;
+      border: 1px solid #30404e;
+      border-radius: 6px;
+      padding: 13px;
+      margin: 5px 0;
+    }
+    button,
+    .card {
+      cursor: pointer;
+      color: inherit;
+      font-weight: bold;
+      text-align: left;
+    }
+    button {
+      padding: 9px;
+      margin: 2px;
+    }
+    button:hover,
+    .on,
+    .card:hover {
+      border-color: var(--gold);
+      background: #35332b;
+    }
+    #board {
+      position: relative;
+      margin-top: 10px;
+      width: min(55vw, calc(100vh - 236px));
+      box-shadow:
+        0 0 0 4px #435563,
+        0 12px 50px #0009;
+    }
+    canvas {
+      width: 100% !important;
+      height: auto !important;
+      display: block;
+    }
+    footer {
+      padding: 0 1vw;
+      align-items: stretch;
+    }
+    article {
+      width: 49%;
+      color: var(--team);
+    }
+    nav {
+      gap: 4px;
+      align-items: stretch;
+    }
+    .card {
+      width: 20%;
+      padding: 7px;
+      border-top: 3px solid var(--team);
+      font: bold clamp(11px, 0.91vw, 16px) Arial;
+      overflow-wrap: anywhere;
+    }
+    .card b {
+      font: bold 17px monospace;
+    }
+    .card div {
+      margin: 5px 0;
+      color: white;
+    }
+    .dead {
+      filter: grayscale(1);
+      opacity: 0.66;
+    }
+    .picked {
+      outline: 2px solid var(--team);
+      background: #243845;
+    }
+    i {
+      color: var(--gold);
+      font-style: normal;
+    }
+    p {
+      line-height: 1.55;
+      margin: 7px 0;
+    }
+    svg {
+      vertical-align: middle;
+      fill: currentColor;
+    }
+    #msg {
+      color: #ffda70;
+    }
+    label {
+      float: right;
+    }
+    select {
+      background: #101a24;
+      color: white;
+      padding: 5px;
+    }
+    @media (max-width: 900px), (max-height: 640px) {
+      main {
+        flex-wrap: wrap;
+      }
+      #board {
+        order: -1;
+        width: min(95vw, 65vh);
+        margin: 0 20%;
+      }
+      aside {
+        width: 46%;
+        max-height: none;
+      }
+      footer {
+        display: block;
+      }
+      article {
+        width: 100%;
+      }
+      header {
+        flex-wrap: wrap;
+        font-size: 13px;
+        gap: 8px;
+      }
+    }
+    main.shop {
+      min-height: 55vh;
+    }
+    main.shop aside {
+      width: 37vw;
+    }
+    .shop button {
+      padding: 14px;
+    }
+  </style>
+  <header></header>
+  <main>
+    <aside id="left"></aside>
+    <div id="board"></div>
+    <aside id="right"></aside>
+  </main>
+  <footer></footer>
+  <script src="/v2/app.js"></script>
+</html>

@@ -1,1 +1,1 @@
-{"framework":null,"outputDirectory":"public","buildCommand":"node construire.cjs","functions":{"api/room.js":{"maxDuration":30},"api/realtime.js":{"maxDuration":300}},"regions":["cdg1"]}
+{"framework":null,"outputDirectory":"public","buildCommand":"npm run build","functions":{"api/room.js":{"maxDuration":30},"api/realtime.js":{"maxDuration":300}},"regions":["cdg1"]}
