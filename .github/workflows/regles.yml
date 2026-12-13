@@ -39,3 +39,5 @@ jobs:
         run: node js/regles.cjs
       - name: Moteur Rust identique aux règles du jeu
         run: node js/verifier.cjs
+      - name: Niveau normal du cerveau inchangé (gelé, sert de référence)
+        run: node js/empreinte.cjs verifier

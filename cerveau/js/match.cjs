@@ -4,11 +4,13 @@ const {spawn}=require('node:child_process'),readline=require('node:readline');
 const games=+process.argv[2]||2, bud=(process.argv[3]||`60,32,30,${require('node:os').cpus().length}`).split(',').join(' '), seed0=+process.argv[4]||1, foe=process.argv[5]||'omega';
 const set=globalThis.REGLAGES={molotov:'4_cases',prix_roquettes:500};
 globalThis.nb=0;const E=require('./engine.cjs'),C=require('./common.cjs')(E);
+// TRANSCRIPT=fichier : enregistre chaque demande (> ...) et réponse (< ...) du cerveau, pour js/empreinte.cjs.
+const TR=process.env.TRANSCRIPT,fs=require('node:fs');if(TR)fs.writeFileSync(TR,'');
 function brain(){
  const p=spawn(__dirname+'/../target/release/cerveau'+(process.platform==='win32'?'.exe':''),['serve'],{stdio:['pipe','pipe','pipe']});
  const rl=readline.createInterface({input:p.stdout});const waiting=[];rl.on('line',l=>waiting.shift()(l));
  p.stderr.on('data',d=>{if(process.env.VERBOSE)process.stderr.write(d)});
- return {ask:q=>new Promise(r=>{waiting.push(r);p.stdin.write(q+'\n')}),close:()=>p.kill()}
+ return {ask:q=>new Promise(r=>{waiting.push(a=>{if(TR)fs.appendFileSync(TR,'> '+q+'\n< '+a+'\n');r(a)});p.stdin.write(q+'\n')}),close:()=>p.kill()}
 }
 const hideShop=(s,me)=>{const x=E.aiCopy(s),k=E.known;for(const u of x.units)if(u.t!==me&&!u.dog){const z=k.units.find(v=>v.id===u.id);if(z)Object.assign(u,{w:z.w,armor:z.armor,inv:z.inv.slice()})}x.money[me==='J'?'B':'J']=k.money[me==='J'?'B':'J'];return x};
 const hideDeploy=(s,me)=>{const x=hideShop(s,me);for(const u of x.units)if(u.t!==me){u.x=-1;u.y=-1}return x};

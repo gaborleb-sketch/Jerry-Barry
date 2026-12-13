@@ -1,5 +1,12 @@
 # Décisions du projet
 
+## 13 décembre 2026 — Niveau « cerveau difficile », le niveau normal gelé comme référence
+
+- **Décision :** créer un niveau difficile, l'IA Rust la plus forte possible, sans toucher au niveau normal actuel.
+- **Mise en œuvre :** le code du niveau normal est dans `cerveau/src/normal/` (gelé), le difficile dans `cerveau/src/difficile/`. Le moteur de règles (`engine.rs`) reste commun. Le serveur choisit le niveau au lancement (`cerveau serve normal|difficile`).
+- **Contrôle :** `cerveau/tests/empreinte-normal.txt` garde toutes les réponses du niveau normal sur 4 parties ; `node js/empreinte.cjs verifier` doit donner 0 différence. Seul un changement de règles du jeu autorise à régénérer l'empreinte (`node js/empreinte.cjs generer`), dans la même pull request.
+- **Suite prévue :** arène (centaines de parties difficile contre normal et contre Omega, score Elo), puis recherche plus profonde, correction des défauts connus, réglage automatique de l'évaluation, éventuellement un réseau de neurones.
+
 ## 12 décembre 2026 — Moderniser le rendu du jeu web par étapes
 
 - **Décision :** garder le jeu dans le navigateur et faire évoluer progressivement le rendu vers Phaser + TypeScript; utiliser Tiled comme piste pour composer les maps.

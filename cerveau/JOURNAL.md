@@ -53,7 +53,7 @@ Décisions du 12 décembre :
 4. `JOUER.bat`, puis Ctrl+F5 dans le navigateur.
 5. Les parties sont enregistrées dans `parties\`. Les envoyer pour analyse.
 
-Vérifications : `node js\verifier.cjs` (Rust contre JavaScript, doit donner 0 différence), `node js\regles.cjs` (24 tests de règles), `node js\match.cjs 20` (cerveau contre Omega).
+Vérifications : `node js\verifier.cjs` (Rust contre JavaScript, doit donner 0 différence), `node js\regles.cjs` (24 tests de règles), `node js\empreinte.cjs verifier` (niveau normal inchangé), `node js\match.cjs 20` (cerveau contre Omega).
 
 ## 5. Ce que fait le cerveau
 - Plan de jeu, économie (économiser ou tout dépenser), explications de ses choix.
@@ -83,6 +83,13 @@ Vérifications : `node js\verifier.cjs` (Rust contre JavaScript, doit donner 0 d
 5. Équilibrage possible : blindage dominant (Lourde 300 € ou déplacement réduit ?), Pompe faible.
 6. Refonte graphique et lisibilité (Phaser + TypeScript, à côté de l'ancien site), quand tu donneras le go : bombe, kits et armes au sol bien visibles, liste « Au sol », badge de dégâts du Minigun (visible aussi sur l'ennemi).
 7. Rejouer une partie complète avec la dernière version et envoyer le fichier de partie pour analyse.
+
+## 8 bis. Niveau difficile (13 décembre 2026)
+- Objectif : un niveau « cerveau difficile », le plus fort possible, sans changer le niveau normal actuel, qui sert de référence.
+- PC : Ryzen 7 9800X3D (8 cœurs, SMT désactivé), 31 Go de mémoire, RTX 5080 16 Go, Rust 1.100.
+- Étape 1 faite (branche `claude/cerveau-difficile`) : le code de l'IA est rangé en deux niveaux, `src/normal/` (gelé) et `src/difficile/` (copie de départ). `cerveau serve` = normal, `cerveau serve difficile` = difficile.
+- Gel vérifié : `node js\empreinte.cjs verifier` rejoue 296 demandes enregistrées (4 parties contre Omega) ; l'ancien exécutable et le nouveau donnent exactement les mêmes réponses, et changer un seul poids du normal (0,25 → 0,26) est détecté.
+- Étapes suivantes : arène avec score Elo, recherche plus profonde, défauts connus (passivité en défense, Minigun), réglage automatique de l'évaluation, réseau de neurones plus tard (RTX 5080).
 
 ## 9. Règles de travail convenues
 - Aucune modification de la production sans ton accord ; travail sur des branches et des pull requests, sans fusionner dans `main` sans ton accord.

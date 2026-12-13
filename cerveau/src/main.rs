@@ -1,7 +1,10 @@
 mod engine;
-mod ai;
-mod econ;
+mod niveau;
+mod normal;
+mod difficile;
 use engine::*;
+use niveau::{Niveau, Reflexion};
+use normal::ai;
 use std::io::{BufRead, Write};
 use std::sync::atomic::Ordering::Relaxed;
 
@@ -37,17 +40,16 @@ fn verif(file: Option<String>) {
   std::io::stdout().flush().unwrap();
 }
 
-/// Serveur : lit une demande par ligne, répond par une ligne.
-fn serve() {
+/// Serveur : lit une demande par ligne, répond par une ligne. `N` : le niveau qui joue (normal ou difficile).
+fn serve<N: Niveau>() {
   let stdin = std::io::stdin();
   let mut out = std::io::stdout();
-  let mut plans = [ai::Plan::default(), ai::Plan::default()];
-  let params = ai::Params::default();
+  let mut plans: [N::Plan; 2] = Default::default();
   let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
-  let mut budget = ai::Budget { beam: 40, cands: 24, reply_beam: 20, threads };
+  let mut budget = Reflexion { beam: 40, cands: 24, reply_beam: 20, threads };
   let mut memory = [[0f32; 2]; 2]; // par camp : où l'adversaire s'est montré (A, B)
   let mut seen_round = [-1i32; 2];
-  let mut fixed: [Option<econ::Style>; 2] = [None, None]; // style imposé (banc d'essai) ; sinon tirage selon les mesures
+  let mut fixed: [Option<N::Style>; 2] = [None, None]; // style imposé (banc d'essai) ; sinon tirage selon les mesures
   let mut seed: u64 = 0x9E3779B97F4A7C15;
   for line in stdin.lock().lines() {
     let line = line.unwrap();
@@ -56,32 +58,28 @@ fn serve() {
     let reply = match cmd {
       "SET" => { let v: Vec<i32> = rest.split(' ').map(|x| x.parse().unwrap()).collect(); MOLOTOV_MODE.store(v[0] as u8, Relaxed); ROCKET_PRICE.store(v[1], Relaxed); "ok".to_string() }
       "SEED" => { seed = rest.trim().parse().unwrap_or(1); "ok".into() }
-      "BUDGET" => { let v: Vec<usize> = rest.split(' ').map(|x| x.parse().unwrap()).collect(); budget = ai::Budget { beam: v[0], cands: v[1], reply_beam: v[2], threads: v[3] }; "ok".into() }
+      "BUDGET" => { let v: Vec<usize> = rest.split(' ').map(|x| x.parse().unwrap()).collect(); budget = Reflexion { beam: v[0], cands: v[1], reply_beam: v[2], threads: v[3] }; "ok".into() }
       "NEW" => { plans = Default::default(); memory = [[0.0; 2]; 2]; seen_round = [-1; 2]; "ok".into() }
-      "STYLE" => { let v: Vec<&str> = rest.split(' ').collect(); let me: usize = v[0].parse().unwrap(); fixed[me] = if v[1] == "auto" { None } else { Some(econ::style_by_name(v[1])) }; "ok".into() }
+      "STYLE" => { let v: Vec<&str> = rest.split(' ').collect(); let me: usize = v[0].parse().unwrap(); fixed[me] = if v[1] == "auto" { None } else { Some(N::style_par_nom(v[1])) }; "ok".into() }
       "SHOP" => { let (t, st) = rest.split_once(' ').unwrap(); let me: u8 = t.parse().unwrap(); let s = parse_state(st).unwrap();
-        let sty = fixed[me as usize].unwrap_or_else(|| { let th: Vec<&Unit> = s.units.iter().filter(|u| u.team != me && !u.dog()).collect(); let fa = th.iter().map(|u| u.armor as f32).sum::<f32>() / th.len().max(1) as f32; econ::pick_style(me != s.attack, ((seed >> 20) % 1000) as f32 / 1000.0, fa) });
-        let (b, why) = econ::shop(&s, me, &sty);
+        let sty = fixed[me as usize].unwrap_or_else(|| { let th: Vec<&Unit> = s.units.iter().filter(|u| u.team != me && !u.dog()).collect(); let fa = th.iter().map(|u| u.armor as f32).sum::<f32>() / th.len().max(1) as f32; N::choisir_style(me != s.attack, ((seed >> 20) % 1000) as f32 / 1000.0, fa) });
+        let (b, why) = N::acheter(&s, me, &sty);
         format!("{}#{}", b.iter().map(|(u, k)| format!("{u} {k}")).collect::<Vec<_>>().join(";"), why) }
       "DEPLOY" => { let (t, st) = rest.split_once(' ').unwrap(); let me: u8 = t.parse().unwrap(); let s = parse_state(st).unwrap();
-        econ::deploy(&s, me, &mut plans[me as usize], seed >> 11, &memory[me as usize]).iter().map(|(u, c, d)| format!("{u} {c} {d}")).collect::<Vec<_>>().join(";") }
+        N::deployer(&s, me, &mut plans[me as usize], seed >> 11, &memory[me as usize]).iter().map(|(u, c, d)| format!("{u} {c} {d}")).collect::<Vec<_>>().join(";") }
       "PLAY" => { let s = parse_state(rest).unwrap(); let me = s.turn;
         if let Ok(f) = std::env::var("DUMP") { use std::io::Write as _; let mut fh = std::fs::OpenOptions::new().create(true).append(true).open(f).unwrap(); writeln!(fh, "{}", rest).unwrap(); }
         if seen_round[me as usize] != s.round {
           // première vue du round : on retient où l'adversaire s'est placé
           seen_round[me as usize] = s.round;
-          let maps = [ai::route(&s, 1000), ai::route(&s, 1001)];
           for u in s.units.iter().filter(|u| u.team != me && u.alive() && !u.dog()) {
-            let k = if ai::rd(&maps[0], u.x, u.y) <= ai::rd(&maps[1], u.x, u.y) { 0 } else { 1 };
+            let k = N::site_proche(&s, u.x, u.y);
             let m = &mut memory[me as usize]; m[0] *= 0.9; m[1] *= 0.9; m[k] += 0.2;
           }
         }
-        let plan = &mut plans[me as usize];
-        ai::update_plan(&s, plan, seed >> 7);
         let t0 = std::time::Instant::now();
-        let (acts, v, n) = ai::decide(&s, plan, &params, &budget);
-        eprintln!("tour : {} positions, valeur {:.1}, {} ms", n, v, t0.elapsed().as_millis());
-        let why = ai::explain_turn(&s, plan, &acts, v);
+        let (acts, _v, n, why) = N::jouer(&s, &mut plans[me as usize], seed >> 7, &budget);
+        eprintln!("tour : {} positions, valeur {:.1}, {} ms", n, _v, t0.elapsed().as_millis());
         format!("{}#{}", acts.iter().map(act_text).collect::<Vec<_>>().join(";"), why) }
       _ => "?".into(),
     };
@@ -112,5 +110,5 @@ fn explain(file: &str, line: usize) {
 
 fn main() {
   let mode = std::env::args().nth(1).unwrap_or_default();
-  match mode.as_str() { "verif" => verif(std::env::args().nth(2)), "serve" => serve(), "explain" => { let a: Vec<String> = std::env::args().collect(); explain(&a[2], a[3].parse().unwrap()) } _ => eprintln!("usage : cerveau verif | serve") }
+  match mode.as_str() { "verif" => verif(std::env::args().nth(2)), "serve" => match std::env::args().nth(2).as_deref() { None | Some("normal") => serve::<normal::Normal>(), Some("difficile") => serve::<difficile::Difficile>(), Some(n) => eprintln!("niveau inconnu : {n} (normal ou difficile)") }, "explain" => { let a: Vec<String> = std::env::args().collect(); explain(&a[2], a[3].parse().unwrap()) } _ => eprintln!("usage : cerveau verif | serve [normal|difficile] | explain fichier ligne") }
 }
