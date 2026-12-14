@@ -214,7 +214,10 @@ function cashIcon() {
   );
   return e;
 }
+// Clé d'inventaire stable pour les salons, replays et le codec Rust.
+function nomObjet(k) { return k === 'Dopant' ? 'Stéroïde' : k; }
 function groundIcon(k) {
+  if (k in OBJETS && typeof objetIcon === 'function') return objetIcon(k);
   if (W[k]) return svgIcon(k);
   let e = el('span', k === 'Bombe' ? '●' : k === 'Kit' ? 'K' : '◇');
   e.style.fontWeight = '900';
@@ -1185,7 +1188,7 @@ function endTurn() {
     if (u.dope > 0 && --u.dope === 0) {
       u.hp -= u.dopeHp;
       u.dopeHp = 0;
-      log(`${u.id} : fin du dopant.`);
+      log(`${u.id} : fin du stéroïde.`);
     }
   }
   for (let u of s.units) if (u.t === t && u.tase) Object.assign(u, { tase: 0, taseMove: false });
@@ -1269,7 +1272,7 @@ function pickup(u, k) {
   else if (W[k]) u.weaponInsuranceIds = ids;
   s.drops.splice(idx, 1);
   u.watch = null;
-  log(u.id + ' récupère ' + k + '.');
+  log(u.id + ' récupère ' + nomObjet(k) + '.');
   spend();
   return true;
 }
@@ -1323,7 +1326,7 @@ function defuse(u) {
 }
 // ============================================================================
 //  OBJETS — première série (14 décembre). Chaque objet s'utilise en 1 action par une unité (pas un chien),
-//  une seule fois. Démonter une caisse posée sans outil coûte 2 actions.
+//  une seule fois sauf le jetpack réutilisable. Démonter une caisse posée sans outil coûte 2 actions.
 // ============================================================================
 const soinsMax = u => (u.dog ? 1 : 2);
 // effets de la case où une unité entre (déplacement, lasso, atterrissage du jetpack)
@@ -1424,10 +1427,10 @@ function utiliserObjet(u, k, p, chemin = []) {
   let v = at(p.x, p.y, u.id);
   if (k === 'Lasso' && !cheminLasso(v, chemin)) return false;
   walkClose();
-  u.inv.splice(u.inv.indexOf(k), 1);
+  if (k !== 'Jetpack') u.inv.splice(u.inv.indexOf(k), 1);
   u.watch = null;
   onObjet(u, k, p, chemin);
-  log(`${u.id} utilise ${k}.`);
+  log(`${u.id} utilise ${nomObjet(k)}.`);
   if (k === 'Dopant') {
     u.dope = 3; // le tour d'activation ne compte pas : effet jusqu'à la fin des deux tours suivants de son équipe
     u.hp += 1;

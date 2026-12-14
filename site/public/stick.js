@@ -15,6 +15,8 @@ const Stick = (() => {
     walk: 950,
     run: 690,
     shoot: 640,
+    punch: 460,
+    surge: 480,
     knife: 490,
     watch: 1000,
     throw: 720,
@@ -220,29 +222,48 @@ const Stick = (() => {
       `<rect x="${x}" y="0" width="${width}" height="22" rx="5" fill="${bg}"/><text x="${x + width / 2}" y="17" font-family="Arial" font-weight="900" font-size="19" text-anchor="middle" fill="${fg}">${t}</text>`;
     const weapon = (name, box) =>
       `<g transform="translate(${box[0]} ${box[1]}) rotate(${box[3]} ${box[2] / 2} ${box[2] / 3}) scale(${box[2] / 24})"><path d="${icons[name] || icons.Pistolet}" fill="${ivory}" stroke="${dark}" stroke-width="1.55" paint-order="stroke" stroke-linejoin="round"/></g>`;
-    // dopé : membres plus épais, veines rouges, aura qui pulse, seringue plantée dans l'épaule, visière rouge
+    const angry = `<g stroke="${dark}" stroke-linejoin="round" stroke-width="3">
+      <path d="M32 29Q15 23 14 42L24 49Q30 46 32 41L37 60H63L68 41Q72 47 76 48L86 42Q85 23 68 29Q50 22 32 29Z" fill="${color}"/>
+      <path d="M24 37Q37 27 50 36Q64 26 76 37M50 36V47M31 43Q38 51 50 47Q63 51 69 43M41 54H59" fill="none" stroke-width="2.5"/>
+      <path d="M29 33l9-2m24 0 8 2" stroke="#fff" opacity=".65" stroke-linecap="round"/>
+      <path d="M34 10Q50-1 67 11L66 25L60 32H41L34 25Z" fill="${color}"/>
+      <path d="M37 13L50 18L64 12L61 21L50 22L39 21Z" fill="${dark}"/>
+      <path d="M41 17l6 2m7 0 6-3" stroke="#fff4b8"/>
+      <path d="M42 28l3-4h12l3 4z" fill="#fff" stroke-width="1.6"/>
+      <path d="M71 3l2 5 6-1m-6 10-1-5-5 1" stroke="#ff4731" fill="none"/>
+    </g>`;
     const limb = (cls, width) =>
-      `<g class="${cls}" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="${dark}" stroke-width="${width + 4 + (dope ? 3 : 0)}"/><path stroke="${color}" stroke-width="${width + (dope ? 3 : 0)}"/>${dope ? '<path class="vein" stroke="#ff4d3a" stroke-width="1.6"/>' : ""}</g>`;
+      `<g class="${cls}" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="${dark}" stroke-width="${width + 4 + (dope ? (cls.startsWith("arm") ? 10 : 4) : 0)}"/><path stroke="${color}" stroke-width="${width + (dope ? (cls.startsWith("arm") ? 10 : 4) : 0)}"/>${dope ? '<path class="vein" stroke="#ff4d3a" stroke-width="1.6"/>' : ""}</g>`;
     svg.innerHTML = `
     <ellipse cx="50" cy="82" rx="37" ry="7" fill="#05101999" stroke="${color}" stroke-width="2" class="baseRing"/>
-    ${dope ? '<ellipse class="dopeAura" cx="50" cy="46" rx="31" ry="38" fill="#ff5a3c22" stroke="#ff6a3c" stroke-width="3"/>' : ""}
+    ${dope ? '<ellipse class="dopeAura" cx="50" cy="46" rx="43" ry="41" fill="#ff5a3c22" stroke="#ff6a3c" stroke-width="3"/>' : ""}
     <g class="faceDir"><g class="bodyPose">
      ${limb("legL", 8)}${limb("legR", 8)}
      <g class="torso">
-     ${gear ? `<g class="pack" stroke="${dark}" stroke-width="2.4"><rect x="28" y="33" width="17" height="25" rx="5" fill="${jet ? "#87c6ee" : bomb ? "#ffcd53" : kit ? "#f7b751" : "#d78359"}"/><path d="M29 43h14M35 42v5" fill="none"/>${jet ? '<path d="M30 59l5 13 6-13" fill="#ff9b37"/>' : ""}</g>` : ""}
+     ${jet ? Equipment.pack : gear ? `<g class="pack" stroke="${dark}" stroke-width="2.4"><rect x="28" y="33" width="17" height="25" rx="5" fill="${bomb ? "#ffcd53" : kit ? "#f7b751" : "#d78359"}"/><path d="M29 43h14M35 42v5" fill="none"/></g>` : ""}
+     ${Equipment.worn(v)}
      <path d="M50 32V61" stroke="${dark}" stroke-width="15"/>
      <path d="M50 31V61" stroke="${color}" stroke-width="${dope ? 14 : 10}"/>
-     ${dope ? '<path d="M47 36l4 7-3 6 4 7" stroke="#ff4d3a" stroke-width="1.8" fill="none" stroke-linecap="round"/><g class="syringe" stroke="' + dark + '" stroke-width="1.6"><rect x="55" y="25" width="15" height="5" rx="1.5" fill="#bdf7ff" transform="rotate(-35 55 30)"/><path d="M53 32l3-2" stroke="#ddd"/><rect x="58" y="26" width="6" height="3" fill="#7dff6a" stroke="none" transform="rotate(-35 55 30)"/></g>' : ""}
      ${v.armor ? `<g class="plate"><path d="M${v.armor > 1 ? "33 36H67L62 60H37Z" : "39 37H61L58 57H42Z"}" fill="#355571" stroke="${dark}" stroke-width="2"/><path d="M44 40l6 4 6-4" stroke="#90d7ff" stroke-width="3" fill="none"/></g>` : ""}
      <g class="helmet"><circle cx="50" cy="21" r="13.5" fill="${color}" stroke="${dark}" stroke-width="2.5"/><path d="M46 21h16" stroke="${dark}" stroke-linecap="round" stroke-width="7"/><path d="M54 19.8h6" stroke="${dope ? "#ff3b30" : "#fff"}" stroke-width="${dope ? 3 : 2}" stroke-linecap="round"/></g>
+     ${dope ? angry : ""}
+     ${v.inv.includes("Ceinture explosive") ? Equipment.art("Ceinture explosive",32,43,36) : ""}
      ${limb("armL", 7)}${limb("armR", 7)}
      <g class="heldProp">${w === "Double" ? weapon("Pistolet", [21, 25, 48, -12]) + weapon("Pistolet", [57, 36, 45, 3]) : weapon(w, arms)}</g>
      <g fill="${color}" stroke="${dark}" stroke-width="2"><circle class="handL" r="4.3"/><circle class="handR" r="4.3"/></g>
+
      <g class="extra"></g></g><g class="feet" fill="none" stroke="${fast ? "#ffdc62" : color}" stroke-width="5" stroke-linecap="round"><path/><path/></g>
     </g></g>
     <g class="cue"></g>
     ${hud ? tag(0, 32, v.id, dark, color) + (bomb || kit ? tag(77, 23, bomb ? "B" : "K", "#ffdc78", dark) : "") : ""}`;
-    if (dope) svg.classList.add("doped");
+    if (dope) {
+      svg.classList.add("doped");
+      svg.querySelector(".helmet").style.display = "none";
+      for (const fist of svg.querySelectorAll(".handL,.handR")) {
+        fist.setAttribute("r", "10");
+        fist.setAttribute("stroke-width", "3");
+      }
+    }
     svg.dataset.equip = w;
     svg.dataset.fast = fast ? "1" : "";
     svg.dataset.left = v.t === "B" ? "1" : "";
@@ -473,6 +494,29 @@ const Stick = (() => {
       hide = t > 0.48;
       bodyPose.style.opacity = String(1 - ease((t - 0.63) * 3));
     } else bodyPose.style.opacity = "1";
+    const strong = svg.classList.contains("doped");
+    if (strong) {
+      hide = true;
+      if (!dead) {
+        const stride = run ? swing : 0;
+        const hit = act === "punch" ? ease((t-.18)*5) * (1-ease((t-.44)*2)) : 0;
+        const flex = act === "surge" ? pulse : 0;
+        if (run) { dy = -9 * Math.abs(stride); rot = 6 * stride; }
+        lean = 2 + 6 * stride + 11 * hit;
+        dx += 15 * hit;
+        ax = ay = angle = 0;
+        L = [18-6*stride, 54+12*stride-34*flex];
+        R = [82+6*stride+48*hit, 54-12*stride-19*hit-34*flex];
+        if (act === "punch" && Number(svg.dataset.vertical)) {
+          const vertical = Number(svg.dataset.vertical);
+          dx = 0;
+          dy += 12 * vertical * hit;
+          lean = -5 * vertical * hit;
+          R = [82 - 21 * hit, 54 + (vertical * 86 - 8) * hit];
+        }
+        if (run && Math.abs(stride)<.36) effect += '<path d="M9 80l11-3m57 1 12 3M5 74l9 1" stroke="#ffe0a2" stroke-width="4"/>';
+      }
+    }
     const path = (g, d) => {
       for (const child of g.children) child.setAttribute("d", d);
     };
@@ -488,11 +532,11 @@ const Stick = (() => {
     for (const [i, leg] of [legL, legR].entries()) {
       const sign = i ? 1 : -1,
         step = run ? swing * sign : 0;
-      const x = 50 + sign * width + step * 17,
+      const x = 50 + sign * (strong ? 18 : width) + step * 17,
         y = 81 - Math.max(0, -step) * 12;
       path(
         leg,
-        `M50 ${59 + drop}L${50 + sign * width * 0.64 + drop * 0.68 + step * 8} ${69 + drop * 0.4 - Math.max(0, step) * 10}L${x} ${y}h${sign * 6}`,
+        `M50 ${59 + drop}L${50 + sign * (strong ? 19 : width * 0.64) + drop * 0.68 + step * 8} ${69 + drop * 0.4 - Math.max(0, step) * 10}L${x} ${y}h${sign * 6}`,
       );
       feet.children[i].setAttribute("d", `M${x - 2} ${y}h${sign * 9}`);
       if (fast && run)
@@ -508,11 +552,12 @@ const Stick = (() => {
       const gx = 50 + ax + (x - 50) * Math.cos(a) - (y - 50) * sin(a),
         gy = 50 + ay + (x - 50) * sin(a) + (y - 50) * Math.cos(a),
         hand = i ? handR : handL;
-      if (w === "Double")
+      if (!strong && w === "Double")
         heldProp.children[i].style.translate =
           "0 " + (act === "shoot" ? y - (i ? ry : ly) : 0) + "px";
       path(
         i ? armR : armL,
+        strong ? `M${i?71:29} 36Q${i?94:6} ${(gy+24)/2} ${gx} ${gy}` :
         `M50 37L${(gx + 50) / 2 + (i ? 10 : -12)} ${(gy + 37) / 2 + 7}L${gx} ${gy}`,
       );
       hand.setAttribute("cx", gx);
@@ -591,7 +636,7 @@ const Stick = (() => {
       '.pawn[data-unit="' + CSS.escape(v.id) + '"] .actor',
     );
     if (!svg) return;
-    if (v.dog)
+    if (v.dog || act === "punch")
       svg.dataset.vertical =
         target && target.x === v.x ? Math.sign(target.y - v.y) : 0;
     if (target && target.x !== v.x)

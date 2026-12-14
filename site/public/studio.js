@@ -40,7 +40,7 @@
  <section class="config"><h2>Personnage</h2><div id="teams"></div>
  <h3>Armes et compagnon</h3><div id="weapons"></div>
  <div class="load"><label>Armure<select id="armour"><option value="0">Aucune</option><option value="1">Légère</option><option value="2">Lourde</option></select></label>
- <label>Accessoire<select id="outfit"><option>Aucun</option><option>Kit</option><option>Bombe</option><option>Chaussures rapides</option><option>Jetpack</option></select></label></div>
+ <label>Accessoire<select id="outfit"><option>Aucun</option><option>Kit</option><option>Bombe</option><option>Chaussures rapides</option>${Object.keys(OBJETS).map(k=>`<option value="${k}">${nomObjet(k)}</option>`).join("")}<option>Stéroïde actif</option></select></label></div>
  <div id="note"></div></section>
  <section class="preview"><div class="stage">
  <div class="stageTitle"><small id="identity"></small><b id="actTitle"></b></div>
@@ -125,7 +125,8 @@
     root.querySelector(".studioHead a").href = v.dog
       ? "/?chien=demo"
       : "/?rpg=demo";
-    const title = (k) => (v.dog && k === "shoot" ? "Morsure" : labels[k]);
+    const strong = !v.dog && get("outfit").value === "Stéroïde actif";
+    const title = (k) => strong && k === "shoot" ? "Coup de poing" : (v.dog && k === "shoot" ? "Morsure" : labels[k]);
     let index = 0;
     for (const b of get("actions").children) {
       const k = b.dataset.key;
@@ -138,7 +139,8 @@
     }
     v.armor = v.dog ? 0 : Number(get("armour").value);
     const item = v.dog ? "Aucun" : get("outfit").value;
-    v.inv = item === "Aucun" ? [] : [item];
+    v.dope = item === "Stéroïde actif" ? 2 : 0;
+    v.inv = v.dope || item === "Aucun" ? [] : [item];
     root.dataset.team = v.t;
     for (const b of root.querySelectorAll("button[data-key]"))
       b.setAttribute(
@@ -183,7 +185,7 @@
   }
   function paint() {
     const progress = Math.min(1, time / Stick.durations[act]);
-    for (const token of models) Stick.pose(token, act, progress);
+    for (const token of models) Stick.pose(token, v.dope && act==="shoot" ? "punch" : act, progress);
     get("seek").value = progress * 1000;
     get("pauseArt").textContent = playing ? "Pause" : "Lire";
   }
@@ -244,6 +246,7 @@
   }
   window.addEventListener("resize", resize);
   if (params.has("chien")) v.w = "Chien";
+  if (params.get("effet") === "steroide") get("outfit").value = "Stéroïde actif";
   resize();
   refresh();
   requestAnimationFrame(loop);

@@ -789,7 +789,8 @@ impl State {
     if self.stage != PLAY || self.units[ui].team != self.turn || self.ap < 1 || !self.cible_objet(ui, k, px, py) { return false }
     let v = self.at(px, py, Some(ui));
     if k == LASSO && !self.chemin_lasso(v.unwrap(), chemin) { return false }
-    self.units[ui].remove(k); self.units[ui].watch = -1;
+    if k != JETPACK { self.units[ui].remove(k); }
+    self.units[ui].watch = -1;
     let u = self.units[ui];
     match k {
       DOPANT => { let m = &mut self.units[ui]; m.dope = 3; m.hp += 1; m.dope_hp = 1 }

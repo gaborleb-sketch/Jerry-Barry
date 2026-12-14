@@ -127,6 +127,7 @@ T('atterrir dans une ligne surveillée déclenche le tir (1 fois)',U('B1').hp===
 scene([['J1',4,4,{inv:['Jetpack'],watch:2}],['B1',12,12],['B2',2,14]]);
 A({op:'item',id:'J1',k:'Jetpack',p:P(5,6)});
 T('utiliser le jetpack coupe sa propre surveillance',U('J1').watch===null);
+T('second vol avec le même jetpack',A({op:'item',id:'J1',k:'Jetpack',p:P(4,4)})&&U('J1').inv.includes('Jetpack')&&E.s.turn==='B');
 {let n=0,mauvais=0;
  for(let y=1;y<16&&n<40;y++)for(let x=1;x<16&&n<40;x++){
   scene([['J1',x,y,{w:'Double'}],['B1',x,y+2],['B2',2,14]]);

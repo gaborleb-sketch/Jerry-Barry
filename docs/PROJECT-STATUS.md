@@ -94,3 +94,7 @@ La punaise de la fiche s’applique à toutes les sélections jusqu’au retour 
 ## 14 décembre — Actualisation sur tablette
 
 Le menu affiche la version du déploiement. Le bouton interroge /version.json sans cache puis propose une actualisation si la version a changé. Aucun rechargement en cours de partie.
+
+## 14 décembre — Objets équipés et vol réutilisable en essai
+
+Branche codex/sprites-steroide-vol. Les dix pictogrammes sont dans site/public/equipment.js. Les postures sont dans stick.js et les effets sur le plateau dans combat-fx.js. Le lien /?studio=1&effet=steroide montre le nouveau personnage et son coup de poing. Le sélecteur d’accessoires permet aussi de vérifier les autres objets. Pour le jetpack, les tests du serveur et du cerveau vérifient deux vols avec un exemplaire. Aucun changement de prix.
