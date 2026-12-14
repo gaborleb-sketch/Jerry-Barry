@@ -66,10 +66,27 @@ fn buy(u: &mut Unit, k: u8, money: &mut i32) -> bool {
   true
 }
 
+/// Valeur d'achat des objets, en défense ou en attaque.
+fn objets(defense: bool) -> [(u8, f32); 10] {
+  let (a, d) = (!defense as u8 as f32, defense as u8 as f32);
+  [
+    (TROUSSE, 0.075),
+    (MINE, 0.08 + 0.04 * d),
+    (BARBELES, 0.04 + 0.025 * d),
+    (CAISSE, 0.015 + 0.01 * d),
+    (TASER, 0.13),
+    (LASSO, 0.13),
+    (JETPACK, 0.15 + 0.06 * a),
+    (DOPANT, 0.11),
+    (BRECHE, 0.03 + 0.04 * a),
+    (CEINTURE, 0.14),
+  ]
+}
+
 fn team_strength(units: &[Unit], defense: bool, sty: &Style) -> f32 {
   units.iter().map(|u| {
     let mut v = 1.0 + 0.22 * u.armor as f32 + sty.wv[u.w as usize];
-    for &k in u.inv() { v += match k { MOLOTOV => 0.12, EXPLOSIVE => 0.08, FLASH | FUMI => 0.06, SHOES => 0.05, KIT if defense => 0.1, _ => 0.0 } }
+    for &k in u.inv() { v += match k { MOLOTOV => 0.12, EXPLOSIVE => 0.08, FLASH | FUMI => 0.06, SHOES => 0.05, KIT if defense => 0.1, DOPANT..=CEINTURE => 0.05, _ => 0.0 } }
     v
   }).sum()
 }
@@ -94,6 +111,10 @@ fn greedy(units: &mut Vec<Unit>, ids: &[usize], money: &mut i32, budget: i32, de
         opts.push((FUMI, sty.util * (if defense { 0.05 } else { 0.07 }) * 0.85f32.powf(count(FUMI))));
         if !u.has(SHOES) { opts.push((SHOES, 0.05)) }
         if defense && count(KIT) < 2.0 && !u.has(KIT) { opts.push((KIT, 0.1)) }
+        // objets (série 1) : valeur modeste et vite décroissante, la recherche décide de leur usage en partie
+        for (k, v) in objets(defense) {
+          if !u.has(k) { opts.push((k, sty.util * v * 0.55f32.powf(count(k)))) }
+        }
       }
       for (k, v) in opts {
         let c = price(k);

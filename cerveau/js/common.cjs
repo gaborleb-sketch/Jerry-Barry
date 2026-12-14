@@ -17,13 +17,19 @@ module.exports=E=>{
   o.push(s.drops.length);for(const d of s.drops){const ids=d.insuranceIds||[];o.push(d.x,d.y,G(d.k),ids.length,...ids)}
   const ins=s.insurance||{seq:0,settled:false,lost:[]};o.push(ins.seq,+!!ins.settled,ins.lost.length);
   for(const l of ins.lost)o.push(l.id,T(l.t),G(l.k),l.value,+!!l.recovered);
+  // objets (14 décembre) : pièges, caisses posées, dopant et taser de chaque unité
+  const pg=s.pieges||[];o.push(pg.length);for(const q of pg)o.push(q.k==='Mine'?1:0,q.x,q.y,T(q.owner),+!!q.arme,uix(q.source));
+  const po=(s.posees||[]).map(k=>{let [x,y]=k.split(',').map(Number);return y*17+x}).sort((a,b)=>a-b);o.push(po.length,...po);
+  for(const u of s.units)o.push(u.dope||0,u.dopeHp||0,u.tase?1:0,+!!u.taseMove);
   return o.join(' ')
  }
  function actText(s,a){
   const u=s.units.findIndex(v=>v.id===a.id);
   switch(a.op){
    case 'move':return 'mv '+u+' '+a.path.map(ix).join(' ');
-   case 'attack':return `at ${u} ${ix(a.p)} ${{shoot:0,knife:1,burst:2}[a.k]}`;
+   case 'attack':return `at ${u} ${ix(a.p)} ${{shoot:0,knife:1,burst:2,poing:3}[a.k]}`;
+   case 'item':return `ob ${u} ${G(a.k)} ${ix(a.p)}`+(a.chemin||[]).map(q=>' '+ix(q)).join('');
+   case 'demonter':return `dm ${u} ${ix(a.p)}`;
    case 'grenade':return `gr ${u} ${ix(a.p)} ${G(a.k)}`;
    case 'watch':return `wa ${u} ${a.d}`;case 'reload':return 'rl '+u;case 'rotate':return `ro ${u} ${a.d}`;
    case 'cash':return 'ca '+u;case 'pickup':return `pk ${u} ${G(a.k)}`;case 'plant':return 'pl '+u;case 'defuse':return 'df '+u;
@@ -35,7 +41,9 @@ module.exports=E=>{
   const z=t.trim().split(/\s+/),n=i=>+z[i],P=i=>({x:n(i)%17,y:Math.floor(n(i)/17)}),id=i=>s.units[n(i)].id,K=i=>E.goods[n(i)];
   switch(z[0]){
    case 'mv':return {op:'move',id:id(1),path:z.slice(2).map((_,i)=>P(i+2))};
-   case 'at':return {op:'attack',id:id(1),p:P(2),k:['shoot','knife','burst'][n(3)]};
+   case 'at':return {op:'attack',id:id(1),p:P(2),k:['shoot','knife','burst','poing'][n(3)]};
+   case 'ob':{const a={op:'item',id:id(1),k:K(2),p:P(3)};if(a.k==='Lasso')a.chemin=z.slice(4).map((_,i)=>P(i+4));return a}
+   case 'dm':return {op:'demonter',id:id(1),p:P(2)};
    case 'gr':return {op:'grenade',id:id(1),p:P(2),k:K(3)};case 'wa':return {op:'watch',id:id(1),d:n(2)};
    case 'rl':return {op:'reload',id:id(1)};case 'ro':return {op:'rotate',id:id(1),d:n(2)};case 'ca':return {op:'cash',id:id(1)};
    case 'pk':return {op:'pickup',id:id(1),k:K(2)};case 'pl':return {op:'plant',id:id(1)};case 'df':return {op:'defuse',id:id(1)};

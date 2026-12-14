@@ -37,6 +37,20 @@ const W = {
 };
 const SHOES = 'Chaussures rapides';
 const accessories = { Explosive: 50, Fumigène: 50, Flashbang: 50, Molotov: 100, Kit: 50, [SHOES]: 150 };
+// OBJETS — première série (14 décembre). Rangés à part des accessories pour garder les numéros d'objets du cerveau.
+const OBJETS = {
+  Dopant: 100,
+  'Trousse de soins': 50,
+  Lasso: 100,
+  'Barbelés': 50,
+  Mine: 100,
+  Caisse: 25,
+  'Outil de brèche': 75,
+  Jetpack: 150,
+  Taser: 100,
+  'Ceinture explosive': 150
+};
+const prixObjet = k => accessories[k] ?? OBJETS[k];
 const inside = (x, y) => x >= 0 && y >= 0 && x < N && y < N,
   key = (x, y) => `${x},${y}`,
   edge = (x, y, a, b) => [key(x, y), key(a, b)].sort().join('|'),
@@ -322,7 +336,7 @@ function insureLoss(t, k, value) {
   return null;
 }
 function itemValue(k) {
-  return W[k]?.p || (k === 'Kit' || k === 'Bombe' ? 0 : accessories[k] || 0);
+  return W[k]?.p || (k === 'Kit' || k === 'Bombe' ? 0 : prixObjet(k) || 0);
 }
 function markRecovery(o, t) {
   if (!o?.insuranceIds) return [];
@@ -394,6 +408,32 @@ const free = u => 2 - u.inv.length;
 const carry = u => u.inv.includes('Bombe');
 // La bombe appartient à l'attaque et le kit à la défense : l'autre camp ne peut pas les ramasser.
 const objetDuCamp = (u, k) => (k === 'Bombe' ? u.t === s.attack : k === 'Kit' ? u.t !== s.attack : true);
+// Dopant actif ou taser : l'unité ne peut que se déplacer (et frapper au poing si elle est dopée).
+const gene = u => !!(u && (u.dope > 0 || u.tase));
+const piegeEn = (x, y) => s.pieges.find(o => o.x === x && o.y === y);
+// Un état enregistré avant les objets (partie sauvegardée, replay, salon en cours) reçoit les champs manquants.
+function completerEtat() {
+  if (!s || typeof s !== 'object') return;
+  s.pieges ??= [];
+  s.posees ??= [];
+  for (let u of s.units || []) {
+    u.dope ??= 0;
+    u.dopeHp ??= 0;
+    u.tase ??= 0;
+    u.taseMove ??= false;
+  }
+}
+// case voisine (8 directions) sans mur entre les deux ; la case visée peut être une caisse
+const voisin = (u, p) => dist(u, p) === 1 && ray(u, p, { range: 1, through: true, smoke: true, empty: true });
+// case libre pour poser barbelés, mine ou caisse
+const casePose = (u, p, k) =>
+  inside(p.x, p.y) &&
+  voisin(u, p) &&
+  !solid(p.x, p.y) &&
+  !at(p.x, p.y) &&
+  !piegeEn(p.x, p.y) &&
+  !(s.bomb && s.bomb.x === p.x && s.bomb.y === p.y) &&
+  !(k === 'Caisse' && (s.drops.some(o => o.x === p.x && o.y === p.y) || (p.x === CASH.x && p.y === CASH.y)));
 // MODE DE JEU (13 décembre) : « chrono » (chronomètre en temps réel, par défaut, inchangé) ou « tours » (compteur de tours).
 // Compteur de tours : il part de `avant` (40) et baisse de 1 à la fin de chaque tour des ATTAQUANTS ; à la pose de la
 // bombe il repart à `apres` (40) et baisse de 1 à la fin de chaque tour des DÉFENSEURS. Les actions, réactions et
@@ -443,6 +483,8 @@ function fresh(ai = true, options) {
     effects: [],
     pending: [],
     drops: [],
+    pieges: [],
+    posees: [],
     brief: true,
     bomb: null,
     clock: { attack: 600, defuse: 600 },
@@ -468,7 +510,11 @@ function fresh(ai = true, options) {
         cad: 0,
         watch: null,
         shield: 0,
-        blind: 0
+        blind: 0,
+        dope: 0,
+        dopeHp: 0,
+        tase: 0,
+        taseMove: false
       });
   prepareRound(true);
 }
@@ -491,6 +537,8 @@ function prepareRound(first = false) {
   s.effects = [];
   s.pending = [];
   s.drops = [];
+  s.pieges = [];
+  s.posees = [];
   s.brief = true;
   s.bomb = null;
   s.clock = { attack: 600, defuse: 600 };
@@ -506,7 +554,7 @@ function prepareRound(first = false) {
       u.inv = [];
     }
     u.inv = u.inv.filter(v => v !== 'Bombe');
-    Object.assign(u, { hp: 2, x: -1, y: -1, loaded: true, cad: 0, watch: null, blind: 0 });
+    Object.assign(u, { hp: 2, x: -1, y: -1, loaded: true, cad: 0, watch: null, blind: 0, dope: 0, dopeHp: 0, tase: 0, taseMove: false });
   }
   const def = humans(enemy(s.attack));
   let kit = def.find(u => free(u) > 0);
@@ -560,8 +608,8 @@ function shopBuy(u, k) {
     cost = ARMURES[k];
     if (s.money[u.t] < cost) return;
     u.armor = target;
-  } else if (k in accessories) {
-    cost = accessories[k];
+  } else if (k in accessories || k in OBJETS) {
+    cost = prixObjet(k);
     if (free(u) <= 0 || s.money[u.t] < cost || (k === SHOES && u.inv.includes(SHOES))) return;
     u.inv.push(k);
   } else return;
@@ -599,7 +647,11 @@ function deployDefaults(t) {
           cad: 0,
           watch: null,
           blind: 0,
-          shield: 0
+          shield: 0,
+          dope: 0,
+          dopeHp: 0,
+          tase: 0,
+          taseMove: false
         });
   s.units.push(...dogs);
   const zs = deployZones[t === s.attack ? 'attack' : 'defense'];
@@ -753,7 +805,10 @@ function walkClose() {
 }
 function canStartWalk(u) {
   return (
-    s.stage === 'play' && alive(u) && u.t === s.turn && ((s.walk?.id === u.id && s.walk.left > 0) || s.ap > 0)
+    s.stage === 'play' &&
+    alive(u) &&
+    u.t === s.turn &&
+    ((s.walk?.id === u.id && s.walk.left > 0) || (s.ap > 0 && !(u.tase && u.taseMove)))
   );
 }
 function walkStep(u, p, hook = () => {}) {
@@ -770,6 +825,7 @@ function walkStep(u, p, hook = () => {}) {
     s.ap--;
     s.walk = { id: u.id, left: mobility(u), total: mobility(u) };
     u.watch = null;
+    if (u.tase) u.taseMove = true;
   }
   s.walk.left--;
   movementStep(u, p);
@@ -848,8 +904,17 @@ function damage(u, d, source, { knife = false, ballistic = false, from = null, p
     u.armor -= a;
     n -= a;
   }
+  if (u.dopeHp > 0) u.dopeHp -= Math.min(u.dopeHp, n); // le PV temporaire du dopant part en premier
   if (n >= u.hp) {
+    // ceinture explosive : un tir mortel la fait exploser sur la case du porteur
+    const ceinture = ballistic && !u.dog && u.inv.includes('Ceinture explosive');
     kill(u, source, knife);
+    if (ceinture) {
+      animate(u, u, 'beltShot', 'CEINTURE !');
+      log(`${u.id} : la ceinture explosive se déclenche.`);
+      noteCause('Ceinture explosive');
+      explosion({ x: u.x, y: u.y }, u);
+    }
   } else u.hp -= n;
   log(`${u.id} : ${d} dégât(s).`);
 }
@@ -887,6 +952,9 @@ function canAttack(u, p, kind = 'shoot') {
     if (!foe || !alive(foe) || foe.t === u.t) return false;
   }
   if (!alive(u) || !inside(p.x, p.y) || !aligned(u, p) || dist(u, p) === 0) return false;
+  if (kind === 'poing')
+    return !u.dog && u.dope > 0 && !u.tase && !!at(p.x, p.y, u.id) && dist(u, p) === 1 && ray(u, p, { range: 1, smoke: true });
+  if (gene(u)) return false;
   let v = at(p.x, p.y, u.id),
     melee = kind === 'knife' || u.dog || u.w === 'Nonos' || u.w === 'Bouclier';
   if (melee) {
@@ -908,6 +976,7 @@ function explosion(p, source, d = 2) {
   const destroyed = new Set(cells);
   for (let v of vehicles) if (v.cells.some(k => destroyed.has(k))) for (let k of v.cells) destroyed.add(k);
   s.crates = s.crates.filter(k => !destroyed.has(k));
+  s.posees = s.posees.filter(k => !destroyed.has(k));
   log('Explosion : zone résolue.');
 }
 function fireLine(u, p) {
@@ -935,9 +1004,11 @@ function attack(u, p, kind = 'shoot', reaction = false) {
   if (!canAttack(u, p, kind)) return false;
   let v = reaction && p.id ? unit(p.id) : at(p.x, p.y, u.id);
   u.watch = null;
-  noteCause(kind === 'knife' ? 'Couteau' : u.w);
-  animate(u, p, kind === 'knife' ? 'knife' : u.w === 'Flammes' ? 'flameJet' : 'shot');
-  if (kind === 'knife') {
+  noteCause(kind === 'knife' ? 'Couteau' : kind === 'poing' ? 'Poing' : u.w);
+  animate(u, p, kind === 'knife' ? 'knife' : kind === 'poing' ? 'punch' : u.w === 'Flammes' ? 'flameJet' : 'shot');
+  if (kind === 'poing') {
+    damage(v, 2, u);
+  } else if (kind === 'knife') {
     damage(v, 1, u, { knife: true });
   } else if (u.w === 'Roquettes') {
     u.loaded = false;
@@ -989,6 +1060,7 @@ function movementStep(u, q) {
   let e = s.effects.find(e => e.type === 'fire' && e.cells.includes(key(q.x, q.y)));
   if (e) noteCause(e.flame ? 'Flammes' : 'Molotov');
   if (e) damage(u, 1, unit(e.source) || { t: e.owner }, { pierce: !!e.flame, from: { x: u.x, y: u.y } });
+  entrerPiege(u);
   reactions();
   if (!alive(u) && occupied) {
     u.x = prev.x;
@@ -1072,6 +1144,7 @@ function molotovArea(p) {
 }
 function throwGrenade(u, p, k) {
   if (
+    gene(u) ||
     !u.inv.includes(k) ||
     !['Explosive', 'Fumigène', 'Flashbang', 'Molotov'].includes(k) ||
     man(u, p) > 4 ||
@@ -1109,7 +1182,14 @@ function endTurn() {
     if (e) noteCause(e.flame ? 'Flammes' : 'Molotov');
     if (e) damage(u, 1, unit(e.source) || { t: e.owner }, { pierce: !!e.flame, from: { x: u.x, y: u.y } });
     if (u.blind > 0) u.blind--;
+    if (u.dope > 0 && --u.dope === 0) {
+      u.hp -= u.dopeHp;
+      u.dopeHp = 0;
+      log(`${u.id} : fin du dopant.`);
+    }
   }
+  for (let u of s.units) if (u.t === t && u.tase) Object.assign(u, { tase: 0, taseMove: false });
+  for (let o of s.pieges) if (o.k === 'Mine' && o.owner === t) o.arme = true;
   let detonating = s.pending.filter(e => e.owner !== t);
   s.pending = s.pending.filter(e => e.owner === t);
   for (let e of detonating) {
@@ -1150,7 +1230,7 @@ function endTurn() {
   schedule();
 }
 function collectCash(u) {
-  if (s.ap < CASH.cost || !s.brief || u.x !== CASH.x || u.y !== CASH.y) return false;
+  if (gene(u) || s.ap < CASH.cost || !s.brief || u.x !== CASH.x || u.y !== CASH.y) return false;
   s.brief = false;
   earn(u.t, 'brief', CASH.reward);
   u.watch = null;
@@ -1171,7 +1251,7 @@ function spend(n = 1) {
 }
 function pickup(u, k) {
   let idx = s.drops.findIndex(o => o.x === u.x && o.y === u.y && o.k === k);
-  if (idx < 0 || !objetDuCamp(u, k)) return false;
+  if (idx < 0 || !objetDuCamp(u, k) || gene(u)) return false;
   if (u.dog) {
     if (u.inv.length) return false;
     u.inv.push(k);
@@ -1194,7 +1274,7 @@ function pickup(u, k) {
   return true;
 }
 function hand(u, v, k) {
-  if (!u || !v || u.t !== v.t || dist(u, v) !== 1 || !u.inv.includes(k)) return false;
+  if (!u || !v || u.t !== v.t || dist(u, v) !== 1 || !u.inv.includes(k) || gene(u)) return false;
   if (v.dog) {
     if (v.inv.length) return false;
     v.inv.push(k);
@@ -1218,7 +1298,7 @@ function hand(u, v, k) {
   return true;
 }
 function plant(u) {
-  if (u.dog || !carry(u) || !site(u.x, u.y) || s.bomb || s.ap < 2) return;
+  if (u.dog || gene(u) || !carry(u) || !site(u.x, u.y) || s.bomb || s.ap < 2) return;
   u.inv.splice(u.inv.indexOf('Bombe'), 1);
   u.watch = null;
   s.bomb = { x: u.x, y: u.y };
@@ -1230,6 +1310,7 @@ function defuse(u) {
   if (
     !s.bomb ||
     u.dog ||
+    gene(u) ||
     u.t === s.attack ||
     !u.inv.includes('Kit') ||
     s.ap < 2 ||
@@ -1239,6 +1320,235 @@ function defuse(u) {
     return;
   finish(u.t, 'bombe désamorcée');
   render();
+}
+// ============================================================================
+//  OBJETS — première série (14 décembre). Chaque objet s'utilise en 1 action par une unité (pas un chien),
+//  une seule fois. Démonter une caisse posée sans outil coûte 2 actions.
+// ============================================================================
+const soinsMax = u => (u.dog ? 1 : 2);
+// effets de la case où une unité entre (déplacement, lasso, atterrissage du jetpack)
+function entrerPiege(u) {
+  if (!alive(u)) return;
+  let o = piegeEn(u.x, u.y);
+  if (!o) return;
+  let source = unit(o.source) || { t: o.owner };
+  if (o.k === 'Barbelés') {
+    noteCause('Barbelés');
+    animate(u, u, 'wire', 'BARBELÉS');
+    log(`${u.id} traverse des barbelés.`);
+    damage(u, 1, source, { from: { x: u.x, y: u.y } });
+  } else if (o.arme) {
+    s.pieges.splice(s.pieges.indexOf(o), 1);
+    animate(o, o, 'mine', 'MINE');
+    noteCause('Mine');
+    log('Une mine explose.');
+    explosion({ x: o.x, y: o.y }, source);
+  }
+}
+// la case p est-elle une cible valable de l'objet k pour l'unité u ?
+function cibleObjet(u, k, p) {
+  if (!alive(u) || u.dog || gene(u) || !u.inv.includes(k) || !(k in OBJETS) || !p || !inside(p.x, p.y)) return false;
+  let v = at(p.x, p.y, u.id),
+    ici = p.x === u.x && p.y === u.y;
+  switch (k) {
+    case 'Dopant':
+    case 'Ceinture explosive':
+      return ici;
+    case 'Trousse de soins':
+      return !!v && v.t === u.t && voisin(u, p) && v.hp - (v.dopeHp || 0) < soinsMax(v);
+    case 'Taser':
+      return !!v && v.t !== u.t && dist(u, p) === 1 && ray(u, p, { range: 1, smoke: true });
+    case 'Lasso':
+      return !!v && dist(u, p) <= 3 && ray(u, p, { range: 3 });
+    case 'Barbelés':
+    case 'Mine':
+    case 'Caisse':
+      return casePose(u, p, k);
+    case 'Outil de brèche':
+      return voisin(u, p) && (s.crates.includes(key(p.x, p.y)) || !!piegeEn(p.x, p.y));
+    case 'Jetpack':
+      return !ici && man(u, p) <= mobility(u) && !solid(p.x, p.y) && !at(p.x, p.y);
+  }
+  return false;
+}
+function ciblesObjet(u, k) {
+  let out = [];
+  if (!alive(u) || u.dog || gene(u) || !u.inv.includes(k)) return out;
+  let r = k === 'Jetpack' ? mobility(u) : k === 'Lasso' ? 3 : 1;
+  for (let y = u.y - r; y <= u.y + r; y++)
+    for (let x = u.x - r; x <= u.x + r; x++) if (cibleObjet(u, k, { x, y })) out.push({ x, y });
+  return out;
+}
+// trajet du lasso : 1 à 3 pas orthogonaux depuis la case de la cible, sans repasser, sans mur, obstacle ni unité
+function cheminLasso(v, chemin) {
+  if (!Array.isArray(chemin) || chemin.length < 1 || chemin.length > 3) return false;
+  let prev = { x: v.x, y: v.y },
+    vus = new Set([key(v.x, v.y)]);
+  for (let q of chemin) {
+    if (!q || !Number.isInteger(q.x) || !Number.isInteger(q.y) || !inside(q.x, q.y)) return false;
+    if (man(prev, q) !== 1 || solid(q.x, q.y) || blocked(prev.x, prev.y, q.x, q.y) || at(q.x, q.y, v.id)) return false;
+    if (vus.has(key(q.x, q.y))) return false;
+    vus.add(key(q.x, q.y));
+    prev = q;
+  }
+  return true;
+}
+// tous les trajets possibles (pour l'IA et l'affichage), dans un ordre fixe
+function cheminsLasso(v) {
+  let out = [];
+  const suite = (prev, chemin, vus) => {
+    for (let [dx, dy] of orth) {
+      let q = { x: prev.x + dx, y: prev.y + dy },
+        k = key(q.x, q.y);
+      if (!inside(q.x, q.y) || solid(q.x, q.y) || blocked(prev.x, prev.y, q.x, q.y) || at(q.x, q.y, v.id) || vus.has(k))
+        continue;
+      let c = [...chemin, q];
+      out.push(c);
+      if (c.length < 3) suite(q, c, new Set([...vus, k]));
+    }
+  };
+  suite({ x: v.x, y: v.y }, [], new Set([key(v.x, v.y)]));
+  return out;
+}
+function retirerCaisse(k) {
+  let cells = new Set([k]);
+  for (let v of vehicles) if (v.cells.includes(k)) for (let c of v.cells) cells.add(c);
+  s.crates = s.crates.filter(c => !cells.has(c));
+  s.posees = s.posees.filter(c => !cells.has(c));
+}
+function utiliserObjet(u, k, p, chemin = []) {
+  if (s.stage !== 'play' || u?.t !== s.turn || s.ap < 1 || !cibleObjet(u, k, p)) return false;
+  let v = at(p.x, p.y, u.id);
+  if (k === 'Lasso' && !cheminLasso(v, chemin)) return false;
+  walkClose();
+  u.inv.splice(u.inv.indexOf(k), 1);
+  u.watch = null;
+  onObjet(u, k, p, chemin);
+  log(`${u.id} utilise ${k}.`);
+  if (k === 'Dopant') {
+    u.dope = 3; // le tour d'activation ne compte pas : effet jusqu'à la fin des deux tours suivants de son équipe
+    u.hp += 1;
+    u.dopeHp = 1;
+    animate(u, u, 'dope', '+1 PV');
+  } else if (k === 'Trousse de soins') {
+    v.hp += 1;
+    animate(u, v, 'heal', '+1 PV');
+  } else if (k === 'Taser') {
+    animate(u, v, 'taser');
+    if (shieldBlocks(u, v)) {
+      animate(u, v, 'blocked', 'BLOQUÉ');
+      log(`${v.id} bloque le taser.`);
+    } else {
+      v.watch = null;
+      v.tase = 1;
+      v.taseMove = false;
+      log(`${v.id} est neutralisé : un seul déplacement à son prochain tour.`);
+    }
+  } else if (k === 'Barbelés' || k === 'Mine') {
+    s.pieges.push({ k, x: p.x, y: p.y, owner: u.t, source: u.id, arme: false });
+    animate(u, p, k === 'Mine' ? 'mineSet' : 'wireSet', k === 'Mine' ? 'MINE POSÉE' : 'BARBELÉS');
+  } else if (k === 'Caisse') {
+    s.crates.push(key(p.x, p.y));
+    s.posees.push(key(p.x, p.y));
+    animate(u, p, 'crateSet', 'CAISSE');
+  } else if (k === 'Outil de brèche') {
+    let c = key(p.x, p.y);
+    animate(u, p, 'breach', s.crates.includes(c) ? 'BRÈCHE' : piegeEn(p.x, p.y).k === 'Mine' ? 'MINE DÉSAMORCÉE' : 'BARBELÉS RETIRÉS');
+    if (s.crates.includes(c)) retirerCaisse(c);
+    else s.pieges.splice(s.pieges.indexOf(piegeEn(p.x, p.y)), 1);
+  } else if (k === 'Jetpack') {
+    animate(u, p, 'jetpack');
+    movementStep(u, p);
+  } else if (k === 'Lasso') {
+    animate(u, v, 'lasso');
+    for (let q of chemin) {
+      if (!alive(v) || s.stage !== 'play') break;
+      let avant = { x: v.x, y: v.y };
+      movementStep(v, q);
+      if (v.x !== avant.x || v.y !== avant.y) animate(avant, { x: v.x, y: v.y }, 'drag');
+    }
+  } else if (k === 'Ceinture explosive') {
+    animate(u, u, 'belt', 'CEINTURE');
+    noteCause('Ceinture explosive');
+    kill(u, u);
+    explosion({ x: u.x, y: u.y }, u);
+  }
+  check();
+  spend();
+  return true;
+}
+// démonter une caisse posée, depuis une case voisine, sans outil : 2 actions
+function peutDemonter(u, p) {
+  return (
+    s.stage === 'play' &&
+    alive(u) &&
+    u.t === s.turn &&
+    !u.dog &&
+    !gene(u) &&
+    s.ap >= 2 &&
+    !!p &&
+    voisin(u, p) &&
+    s.posees.includes(key(p.x, p.y))
+  );
+}
+function demonter(u, p) {
+  if (!peutDemonter(u, p)) return false;
+  walkClose();
+  u.watch = null;
+  animate(u, p, 'crateOff', 'DÉMONTÉE');
+  retirerCaisse(key(p.x, p.y));
+  log(`${u.id} démonte une caisse.`);
+  spend(2);
+  return true;
+}
+// recharger et tourner le bouclier : aussi interdits sous dopant ou taser
+const peutRecharger = u => s.ap >= 1 && !gene(u) && !u.loaded && !!W[u.w].reload;
+const peutTourner = (u, d) => s.ap >= 1 && !gene(u) && u.w === 'Bouclier' && u.shield !== d;
+// --- interface des objets : choix de la cible (page locale et salon en ligne) ---
+let lasso = null; // { cible, chemin } pendant le choix du trajet du lasso
+// renvoie l'action prête à jouer, true si le choix continue (trajet du lasso), false si la case ne convient pas
+function actionObjet(u, p) {
+  if (mode === 'poing') return canAttack(u, p, 'poing') ? { op: 'attack', id: u.id, p, k: 'poing' } : false;
+  if (mode === 'demonter') return peutDemonter(u, p) ? { op: 'demonter', id: u.id, p } : false;
+  if (mode !== 'objet') return false;
+  if (item !== 'Lasso') return cibleObjet(u, item, p) ? { op: 'item', id: u.id, k: item, p } : false;
+  if (!lasso) {
+    if (!cibleObjet(u, 'Lasso', p)) return false;
+    lasso = { cible: { x: p.x, y: p.y }, chemin: [] };
+    return true;
+  }
+  let v = at(lasso.cible.x, lasso.cible.y),
+    c = [...lasso.chemin, { x: p.x, y: p.y }];
+  if (!v || !cheminLasso(v, c)) return false;
+  lasso.chemin = c;
+  return c.length === 3 ? actionLasso(u) : true;
+}
+function actionLasso(u) {
+  if (!lasso?.chemin.length) return false;
+  let a = { op: 'item', id: u.id, k: 'Lasso', p: lasso.cible, chemin: lasso.chemin };
+  lasso = null;
+  return a;
+}
+// aspect d'une case pendant le choix : 'target' (cible possible), 'path' (trajet du lasso déjà choisi)
+function caseObjet(u, p) {
+  if (!u || u.t !== s.turn) return '';
+  if (mode === 'poing') return canAttack(u, p, 'poing') ? 'target' : '';
+  if (mode === 'demonter') return peutDemonter(u, p) ? 'target' : '';
+  if (mode !== 'objet') return '';
+  if (item !== 'Lasso' || !lasso) return cibleObjet(u, item, p) ? 'target' : '';
+  if (lasso.chemin.some(q => q.x === p.x && q.y === p.y)) return 'path';
+  if (p.x === lasso.cible.x && p.y === lasso.cible.y) return 'lassoTarget';
+  let v = at(lasso.cible.x, lasso.cible.y);
+  return v && lasso.chemin.length < 3 && cheminLasso(v, [...lasso.chemin, p]) ? 'target' : '';
+}
+function jouerObjet(a) {
+  let u = unit(a.id);
+  mode = 'move';
+  item = '';
+  lasso = null;
+  if (a.op === 'attack') return attack(u, a.p, a.k) ? (spend(), true) : (render(), false);
+  if (a.op === 'demonter') return demonter(u, a.p) || (render(), false);
+  return utiliserObjet(u, a.k, a.p, a.chemin || []) || (render(), false);
 }
 function actionCell(x, y) {
   if (moving) return;
@@ -1261,6 +1571,11 @@ function actionCell(x, y) {
   if (s.stage !== 'play' || paused || (s.ai && s.turn === 'B')) return;
   inspectedGround = p;
   if (s.ap === 0 && mode !== 'move') return;
+  if (u && ['objet', 'poing', 'demonter'].includes(mode)) {
+    let a = actionObjet(u, p);
+    if (a === true) return render();
+    if (a) return jouerObjet(a);
+  }
   if (u && mode === 'hand' && v && hand(u, v, item)) return;
   if (u && mode === 'grenade' && throwGrenade(u, p, item)) {
     spend();
@@ -1327,7 +1642,7 @@ function canWatchDirection(u, d) {
   return Number.isInteger(d) && d >= 0 && d < dirs.length && canWatch(u) && !watchTarget(u, d);
 }
 function canWatch(u) {
-  return !u.dog && !['Bouclier', 'Nonos'].includes(u.w) && u.loaded && !u.blind;
+  return !u.dog && !gene(u) && !['Bouclier', 'Nonos'].includes(u.w) && u.loaded && !u.blind;
 }
 function schedule() {
   if (!s.ai || s.stage !== 'play' || s.turn !== 'B' || paused || aiBusy || moving) return;

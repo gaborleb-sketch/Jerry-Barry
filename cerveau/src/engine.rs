@@ -14,8 +14,12 @@ pub const BOUCLIER: u8 = 8; pub const MINIGUN: u8 = 9; pub const CHIEN: u8 = 10;
 pub const EXPLOSIVE: u8 = 11; pub const FUMI: u8 = 12; pub const FLASH: u8 = 13; pub const MOLOTOV: u8 = 14;
 pub const KIT: u8 = 15; pub const SHOES: u8 = 16; pub const BOMBE: u8 = 17; pub const LEGERE: u8 = 18; pub const LOURDE: u8 = 19;
 pub const ARMURE_RESTANTE: u8 = 20;
-pub const NAMES: [&str; 21] = ["Pistolet","Pompe","Assaut","Nonos","Roquettes","AWP","Double","Flammes","Bouclier","Minigun","Chien",
-  "Explosive","Fumigène","Flashbang","Molotov","Kit","Chaussures rapides","Bombe","Légère","Lourde","Armure restante"];
+// objets de la première série (14 décembre), après « Armure restante » : même ordre que OBJETS côté JavaScript
+pub const DOPANT: u8 = 21; pub const TROUSSE: u8 = 22; pub const LASSO: u8 = 23; pub const BARBELES: u8 = 24; pub const MINE: u8 = 25;
+pub const CAISSE: u8 = 26; pub const BRECHE: u8 = 27; pub const JETPACK: u8 = 28; pub const TASER: u8 = 29; pub const CEINTURE: u8 = 30;
+pub const NAMES: [&str; 31] = ["Pistolet","Pompe","Assaut","Nonos","Roquettes","AWP","Double","Flammes","Bouclier","Minigun","Chien",
+  "Explosive","Fumigène","Flashbang","Molotov","Kit","Chaussures rapides","Bombe","Légère","Lourde","Armure restante",
+  "Dopant","Trousse de soins","Lasso","Barbelés","Mine","Caisse","Outil de brèche","Jetpack","Taser","Ceinture explosive"];
 
 pub struct Wp { pub d: i32, pub r: i32, pub m: i32, pub p: i32, pub reload: bool }
 // Tableaux de règles (armes, prix, carte) : générés depuis site/regles/regles.js par build.rs.
@@ -26,11 +30,12 @@ pub fn w(k: u8) -> &'static Wp { &WS[k as usize] }
 pub fn price(k: u8) -> i32 {
   match k { ROQUETTES => ROCKET_PRICE.load(Relaxed), 0..=10 => WS[k as usize].p,
     EXPLOSIVE => PRIX_EXPLOSIVE, FUMI => PRIX_FUMI, FLASH => PRIX_FLASH, MOLOTOV => PRIX_MOLOTOV, KIT => PRIX_KIT,
-    SHOES => PRIX_SHOES, LEGERE => PRIX_LEGERE, LOURDE => PRIX_LOURDE, _ => 0 }
+    SHOES => PRIX_SHOES, LEGERE => PRIX_LEGERE, LOURDE => PRIX_LOURDE, DOPANT..=CEINTURE => PRIX_OBJETS[(k - DOPANT) as usize], _ => 0 }
 }
 pub fn item_value(k: u8) -> i32 { match k { KIT|BOMBE => 0, _ => price(k) } }
 pub fn is_weapon(k: u8) -> bool { k <= CHIEN }
 pub fn is_grenade(k: u8) -> bool { (EXPLOSIVE..=MOLOTOV).contains(&k) }
+pub fn is_objet(k: u8) -> bool { (DOPANT..=CEINTURE).contains(&k) }
 
 // ---------- carte ----------
 #[derive(Clone, Copy, Default, PartialEq, Eq, Hash, Debug)]
@@ -93,6 +98,8 @@ pub struct Unit {
   pub team: u8, pub n: u8, pub c: u8, pub x: i32, pub y: i32, pub hp: i32, pub armor: i32, pub w: u8,
   pub loaded: bool, pub cad: i32, pub watch: i32, pub shield: i32, pub blind: i32,
   pub inv: [u8; 2], pub ninv: u8, pub wids: Ids, pub cids: Ids,
+  // dopant : tours restants et PV temporaire restant ; taser : neutralisé (un seul déplacement) et déplacement déjà fait
+  pub dope: i32, pub dope_hp: i32, pub tase: bool, pub tase_move: bool,
 }
 impl Unit {
   #[inline] pub fn alive(&self) -> bool { self.hp > 0 }
@@ -105,7 +112,9 @@ impl Unit {
   pub fn remove_at(&mut self, i: usize) { for j in i..self.ninv as usize - 1 { self.inv[j] = self.inv[j + 1] } self.ninv -= 1 }
   pub fn carry(&self) -> bool { self.has(BOMBE) }
   pub fn mobility(&self) -> i32 { w(self.w).m + if !self.dog() && self.has(SHOES) { 1 } else { 0 } }
-  pub fn can_watch(&self) -> bool { !self.dog() && self.w != BOUCLIER && self.w != NONOS && self.loaded && self.blind == 0 }
+  pub fn can_watch(&self) -> bool { !self.dog() && !self.gene() && self.w != BOUCLIER && self.w != NONOS && self.loaded && self.blind == 0 }
+  /// dopant actif ou taser : l'unité ne peut que se déplacer (et frapper au poing si elle est dopée)
+  #[inline] pub fn gene(&self) -> bool { self.dope > 0 || self.tase }
   pub fn key(&self) -> (u8, u8) { (self.n, self.c) }
 }
 #[derive(Clone, Copy, Debug)]
@@ -114,6 +123,8 @@ pub struct Effect { pub fire: bool, pub molotov: bool, pub fd: i32, pub owner: u
 pub struct Pending { pub explosive: bool, pub x: i32, pub y: i32, pub owner: u8, pub src: i32 }
 #[derive(Clone, Copy, Debug)]
 pub struct Drop { pub x: i32, pub y: i32, pub k: u8, pub ids: Ids }
+#[derive(Clone, Copy, Debug)]
+pub struct Piege { pub mine: bool, pub x: i32, pub y: i32, pub owner: u8, pub arme: bool, pub src: i32 }
 #[derive(Clone, Copy, Debug)]
 pub struct Lost { pub id: u16, pub t: u8, pub k: u8, pub value: i32, pub recovered: bool }
 
@@ -126,6 +137,7 @@ pub struct State {
   pub clock: [i32; 2], pub brief: bool, pub bomb: Option<(i32, i32)>, pub crates: Cells,
   pub units: Vec<Unit>, pub effects: Vec<Effect>, pub pending: Vec<Pending>, pub drops: Vec<Drop>,
   pub lost: Vec<Lost>, pub seq: u16, pub settled: bool,
+  pub pieges: Vec<Piege>, pub posees: Cells,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -138,13 +150,15 @@ pub enum Act {
   Grenade { u: u8, p: u16, k: u8 },
   Watch { u: u8, d: u8 }, Reload { u: u8 }, Rotate { u: u8, d: u8 }, Cash { u: u8 },
   Pickup { u: u8, k: u8 }, Plant { u: u8 }, Defuse { u: u8 }, Hand { u: u8, to: u8, k: u8 }, End,
+  Item { u: u8, k: u8, p: u16, path: [u16; 3], len: u8 }, // objet utilisé sur la case p (lasso : trajet de la cible)
+  Demonter { u: u8, p: u16 },
 }
 impl Act {
   pub fn unit(&self) -> Option<usize> {
     use Act::*;
-    match *self { Move{u,..}|Attack{u,..}|Grenade{u,..}|Watch{u,..}|Reload{u}|Rotate{u,..}|Cash{u}|Pickup{u,..}|Plant{u}|Defuse{u}|Hand{u,..} => Some(u as usize), End => None }
+    match *self { Move{u,..}|Attack{u,..}|Grenade{u,..}|Watch{u,..}|Reload{u}|Rotate{u,..}|Cash{u}|Pickup{u,..}|Plant{u}|Defuse{u}|Hand{u,..}|Item{u,..}|Demonter{u,..} => Some(u as usize), End => None }
   }
-  pub fn cost(&self) -> i32 { match *self { Act::Attack{kind:2,..}|Act::Cash{..}|Act::Plant{..}|Act::Defuse{..} => 2, Act::End => 0, _ => 1 } }
+  pub fn cost(&self) -> i32 { match *self { Act::Attack{kind:2,..}|Act::Cash{..}|Act::Plant{..}|Act::Defuse{..}|Act::Demonter{..} => 2, Act::End => 0, _ => 1 } }
 }
 
 pub fn enemy(t: u8) -> u8 { 1 - t }
@@ -263,7 +277,7 @@ impl State {
     let st = self.src_team(src);
     if st != u.team { self.earn(st, 1, if u.dog() { 0 } else if knife { 300 } else { 100 }) }
   }
-  fn damage(&mut self, vi: usize, d: i32, src: Src, knife: bool, _ballistic: bool, from: Option<(i32, i32)>, pierce: bool) {
+  fn damage(&mut self, vi: usize, d: i32, src: Src, knife: bool, ballistic: bool, from: Option<(i32, i32)>, pierce: bool) {
     let u = self.units[vi];
     if !u.alive() { return }
     if u.w == BOUCLIER {
@@ -275,7 +289,12 @@ impl State {
     }
     let mut n = d;
     if !knife && !pierce { let a = u.armor.min(n); self.units[vi].armor -= a; n -= a }
-    if n >= self.units[vi].hp { self.kill(vi, src, knife) } else { self.units[vi].hp -= n }
+    if self.units[vi].dope_hp > 0 { let c = self.units[vi].dope_hp.min(n); self.units[vi].dope_hp -= c }
+    if n >= self.units[vi].hp {
+      let ceinture = ballistic && !u.dog() && u.has(CEINTURE);
+      self.kill(vi, src, knife);
+      if ceinture { self.explosion(u.x, u.y, Src::U(vi), 2) }
+    } else { self.units[vi].hp -= n }
   }
   fn settle(&mut self) {
     if self.settled { return }
@@ -313,6 +332,8 @@ impl State {
       match self.at(px, py, Some(ui)) { Some(f) if self.units[f].team != u.team => {}, _ => return false }
     }
     if !u.alive() || !inside(px, py) || !aligned(u.x, u.y, px, py) || dist(u.x, u.y, px, py) == 0 { return false }
+    if kind == 3 { return !u.dog() && u.dope > 0 && !u.tase && self.at(px, py, Some(ui)).is_some() && dist(u.x, u.y, px, py) == 1 && self.ray(u.x, u.y, Some(ui), px, py, 1, false, true, false) }
+    if u.gene() { return false }
     let v = self.at(px, py, Some(ui));
     let melee = kind == 1 || u.dog() || u.w == NONOS || u.w == BOUCLIER;
     if melee {
@@ -333,7 +354,7 @@ impl State {
     }
     let mut destroyed = cells;
     for v in VEHICLES { if v.iter().any(|&(x, y)| destroyed.has(idx(x, y))) { for &(x, y) in v.iter() { destroyed.set(idx(x, y)) } } }
-    for i in destroyed.iter().collect::<Vec<_>>() { self.crates.clear(i) }
+    for i in destroyed.iter().collect::<Vec<_>>() { self.crates.clear(i); self.posees.clear(i) }
   }
   fn fire_line(&mut self, ui: usize, px: i32, py: i32) {
     let u = self.units[ui];
@@ -352,7 +373,8 @@ impl State {
     let v = if reaction.is_some() { reaction } else { self.at(px, py, Some(ui)) };
     self.units[ui].watch = -1;
     let u = self.units[ui];
-    if kind == 1 { self.damage(v.unwrap(), 1, Src::U(ui), true, false, None, false) }
+    if kind == 3 { self.damage(v.unwrap(), 2, Src::U(ui), false, false, None, false) }
+    else if kind == 1 { self.damage(v.unwrap(), 1, Src::U(ui), true, false, None, false) }
     else if u.w == ROQUETTES { self.units[ui].loaded = false; self.explosion(px, py, Src::U(ui), 2) }
     else if u.w == FLAMMES { self.fire_line(ui, px, py) }
     else if u.w == DOUBLE && reaction.is_none() {
@@ -410,13 +432,14 @@ impl State {
     let (px, py) = (self.units[ui].x, self.units[ui].y);
     self.units[ui].x = x; self.units[ui].y = y;
     if let Some((s, fl, fr)) = self.fire_src(x, y, false) { self.damage(ui, 1, s, false, false, Some(fr), fl) }
+    self.entrer_piege(ui);
     self.reactions();
     if !self.units[ui].alive() && occupied { self.units[ui].x = px; self.units[ui].y = py }
     self.check();
   }
   pub fn throw_grenade(&mut self, ui: usize, px: i32, py: i32, k: u8) -> bool {
     let u = self.units[ui];
-    if !u.has(k) || !is_grenade(k) || man(u.x, u.y, px, py) > 4 || man(u.x, u.y, px, py) == 0 || self.solid(px, py) { return false }
+    if u.gene() || !u.has(k) || !is_grenade(k) || man(u.x, u.y, px, py) > 4 || man(u.x, u.y, px, py) == 0 || self.solid(px, py) { return false }
     self.units[ui].remove(k); self.units[ui].watch = -1;
     if k == FUMI || k == MOLOTOV {
       let cells = if k == MOLOTOV && MOLOTOV_MODE.load(Relaxed) == 2 { self.square(px, py) } else { self.area(px, py) };
@@ -433,7 +456,10 @@ impl State {
       if u.team != t || !u.alive() { continue }
       if inside(u.x, u.y) { if let Some((s, fl, fr)) = self.fire_src(u.x, u.y, true) { self.damage(i, 1, s, false, false, Some(fr), fl) } }
       if self.units[i].blind > 0 { self.units[i].blind -= 1 }
+      if self.units[i].dope > 0 { self.units[i].dope -= 1; if self.units[i].dope == 0 { let h = self.units[i].dope_hp; self.units[i].hp -= h; self.units[i].dope_hp = 0 } }
     }
+    for u in self.units.iter_mut() { if u.team == t && u.tase { u.tase = false; u.tase_move = false } }
+    for o in self.pieges.iter_mut() { if o.mine && o.owner == t { o.arme = true } }
     let det: Vec<Pending> = self.pending.iter().filter(|e| e.owner != t).copied().collect();
     self.pending.retain(|e| e.owner == t);
     for e in det {
@@ -476,7 +502,7 @@ impl State {
   fn pickup(&mut self, ui: usize, k: u8) -> bool {
     let u = self.units[ui];
     let Some(di) = self.drops.iter().position(|o| o.x == u.x && o.y == u.y && o.k == k) else { return false };
-    if !self.objet_du_camp(u.team, k) { return false }
+    if !self.objet_du_camp(u.team, k) || u.gene() { return false }
     if u.dog() { if u.ninv > 0 { return false } self.units[ui].push(k) }
     else if is_weapon(k) { self.drop_item(ui, u.w); let m = &mut self.units[ui]; m.w = k; m.loaded = true; m.cad = 0 }
     else { if u.free() <= 0 || k == SHOES && u.has(SHOES) { return false } self.units[ui].push(k) }
@@ -495,7 +521,7 @@ impl State {
   }
   fn hand(&mut self, ui: usize, vi: usize, k: u8) -> bool {
     let (u, v) = (self.units[ui], self.units[vi]);
-    if u.team != v.team || dist(u.x, u.y, v.x, v.y) != 1 || !u.has(k) { return false }
+    if u.team != v.team || dist(u.x, u.y, v.x, v.y) != 1 || !u.has(k) || u.gene() { return false }
     if v.dog() { if v.ninv > 0 { return false } self.units[vi].push(k) }
     else if is_weapon(k) { self.drop_item(vi, v.w); let m = &mut self.units[vi]; m.w = k; m.loaded = true; m.cad = 0 }
     else { if v.free() <= 0 || k == SHOES && v.has(SHOES) { return false } self.units[vi].push(k) }
@@ -534,10 +560,10 @@ impl State {
           for &c in &path[..len as usize] {
             if self.stage != PLAY || self.turn != t || !self.units[ui].alive() { break }
             let (px, py) = ((c % 17) as i32, (c / 17) as i32);
-            let can = self.units[ui].alive() && self.turn == t && (walk.map_or(false, |l| l > 0) || self.ap > 0);
             let uu = self.units[ui];
+            let can = uu.alive() && self.turn == t && (walk.map_or(false, |l| l > 0) || self.ap > 0 && !(uu.tase && uu.tase_move));
             if !can || man(uu.x, uu.y, px, py) != 1 || self.solid(px, py) || blocked(uu.x, uu.y, px, py) || self.at(px, py, Some(ui)).is_some() { ok = false; break }
-            if walk.is_none() { self.ap -= 1; walk = Some(uu.mobility()); self.units[ui].watch = -1 }
+            if walk.is_none() { self.ap -= 1; walk = Some(uu.mobility()); self.units[ui].watch = -1; if uu.tase { self.units[ui].tase_move = true } }
             let l = walk.unwrap() - 1; walk = Some(l);
             self.movement_step(ui, px, py);
             if self.stage != PLAY || !self.units[ui].alive() || l == 0 { walk = None; if self.stage == PLAY && self.ap == 0 { self.end_turn() } }
@@ -559,19 +585,21 @@ impl State {
         }
       }
       Act::Reload { u } => { let ui = u as usize; let x = self.units[ui];
-        if self.ap < 1 || x.loaded || !w(x.w).reload { false } else { self.units[ui].loaded = true; self.units[ui].watch = -1; self.spend(1); true } }
+        if self.ap < 1 || x.gene() || x.loaded || !w(x.w).reload { false } else { self.units[ui].loaded = true; self.units[ui].watch = -1; self.spend(1); true } }
       Act::Rotate { u, d } => { let ui = u as usize; let x = self.units[ui];
-        if self.ap < 1 || x.w != BOUCLIER || x.shield == d as i32 { false } else { self.units[ui].shield = d as i32; self.units[ui].watch = -1; self.spend(1); true } }
+        if self.ap < 1 || x.gene() || x.w != BOUCLIER || x.shield == d as i32 { false } else { self.units[ui].shield = d as i32; self.units[ui].watch = -1; self.spend(1); true } }
       Act::Cash { u } => { let ui = u as usize; let x = self.units[ui];
-        if self.ap < CASH_COUT || !self.brief || (x.x, x.y) != CASH { false } else { self.brief = false; self.earn(x.team, 2, CASH_GAIN * 2); self.units[ui].watch = -1; self.spend(CASH_COUT); true } }
+        if x.gene() || self.ap < CASH_COUT || !self.brief || (x.x, x.y) != CASH { false } else { self.brief = false; self.earn(x.team, 2, CASH_GAIN * 2); self.units[ui].watch = -1; self.spend(CASH_COUT); true } }
       Act::Pickup { u, k } => self.ap > 0 && self.pickup(u as usize, k),
       Act::Plant { u } => { let ui = u as usize; let x = self.units[ui];
-        if t != self.attack || x.dog() || self.ap < 2 || !x.carry() || site(x.x, x.y) == 0 || self.bomb.is_some() { false } else {
+        if t != self.attack || x.dog() || x.gene() || self.ap < 2 || !x.carry() || site(x.x, x.y) == 0 || self.bomb.is_some() { false } else {
           self.units[ui].remove(BOMBE); self.units[ui].watch = -1; self.bomb = Some((x.x, x.y)); self.spend(2); true } }
       Act::Defuse { u } => { let ui = u as usize; let x = self.units[ui];
-        if t == self.attack || x.dog() || self.ap < 2 || self.bomb != Some((x.x, x.y)) || !x.has(KIT) || self.effect(x.x, x.y, true) { false } else { self.finish(x.team); true } }
+        if t == self.attack || x.dog() || x.gene() || self.ap < 2 || self.bomb != Some((x.x, x.y)) || !x.has(KIT) || self.effect(x.x, x.y, true) { false } else { self.finish(x.team); true } }
       Act::Hand { u, to, k } => self.ap > 0 && (to as usize) < self.units.len() && self.units[to as usize].alive() && self.hand(u as usize, to as usize, k),
       Act::End => { if !self.can_pass() { return false } self.end_turn(); true }
+      Act::Item { u, k, p, path, len } => self.utiliser_objet(u as usize, k, (p % 17) as i32, (p / 17) as i32, &path[..len as usize]),
+      Act::Demonter { u, p } => self.demonter(u as usize, (p % 17) as i32, (p / 17) as i32),
     };
     if ok { self.tick(t) }
     ok
@@ -581,7 +609,7 @@ impl State {
   pub fn detours(&self, ui: usize) -> Vec<Vec<u16>> {
     let u = &self.units[ui];
     let watched = self.watched_cells(u.team);
-    let bad = |c: usize| { let (x, y) = ((c % 17) as i32, (c / 17) as i32); self.effect(x, y, true) || watched.has(c) };
+    let bad = |c: usize| { let (x, y) = ((c % 17) as i32, (c / 17) as i32); self.effect(x, y, true) || watched.has(c) || self.piege_en(x, y).is_some() };
     let risky: Vec<(usize, Vec<u16>)> = self.paths(ui, u.mobility(), true).into_iter().filter(|(_, p)| p.iter().any(|&c| bad(c as usize))).collect();
     if risky.is_empty() { return vec![] }
     let limit = u.mobility();
@@ -611,22 +639,33 @@ impl State {
       let u = self.units[ui];
       if u.team != t || !u.alive() { continue }
       let a = ui as u8;
-      if self.ap > 0 {
+      let g = u.gene();
+      if self.ap > 0 && !(u.tase && u.tase_move) {
         for (_, p) in self.paths(ui, u.mobility(), true) { out.push(Self::mk_move(ui, &p)) }
         for p in self.detours(ui) { out.push(Self::mk_move(ui, &p)) }
       }
       if self.ap == 0 { continue }
-      if self.ap >= 2 && !u.dog() {
+      if self.ap >= 2 && !u.dog() && !g {
         if t == self.attack && self.bomb.is_none() && u.carry() && site(u.x, u.y) != 0 { out.push(Act::Plant { u: a }) }
         if t != self.attack && self.bomb == Some((u.x, u.y)) && u.has(KIT) && !self.effect(u.x, u.y, true) { out.push(Act::Defuse { u: a }) }
       }
-      if self.brief && self.ap >= CASH_COUT && (u.x, u.y) == CASH { out.push(Act::Cash { u: a }) }
+      if !g && self.brief && self.ap >= CASH_COUT && (u.x, u.y) == CASH { out.push(Act::Cash { u: a }) }
       let mut ks: Vec<u8> = vec![];
       for o in &self.drops { if o.x == u.x && o.y == u.y && !ks.contains(&o.k) { ks.push(o.k) } }
-      for k in ks { if Self::item_ok(&u, k) && self.objet_du_camp(t, k) { out.push(Act::Pickup { u: a, k }) } }
+      if !g { for k in ks { if Self::item_ok(&u, k) && self.objet_du_camp(t, k) { out.push(Act::Pickup { u: a, k }) } } }
       let mut inv: Vec<u8> = vec![];
       for &k in u.inv() { if !inv.contains(&k) { inv.push(k) } }
       for k in inv {
+        if is_objet(k) {
+          for (px, py) in self.cibles_objet(ui, k) {
+            let p = idx(px, py) as u16;
+            if k == LASSO {
+              let v = self.at(px, py, Some(ui)).unwrap();
+              for c in self.chemins_lasso(v) { let mut path = [0u16; 3]; path[..c.len()].copy_from_slice(&c); out.push(Act::Item { u: a, k, p, path, len: c.len() as u8 }) }
+            } else { out.push(Act::Item { u: a, k, p, path: [0; 3], len: 0 }) }
+          }
+        }
+        if g { continue }
         for vi in self.live(t) { let v = &self.units[vi]; if dist(v.x, v.y, u.x, u.y) == 1 && Self::item_ok(v, k) { out.push(Act::Hand { u: a, to: vi as u8, k }) } }
         if !u.dog() && is_grenade(k) {
           for dx in -4..=4 { for dy in -4..=4 {
@@ -635,8 +674,13 @@ impl State {
           }}
         }
       }
-      if !u.loaded && w(u.w).reload { out.push(Act::Reload { u: a }) }
-      if u.w == BOUCLIER { for d in CARDINAL { if d != u.shield { out.push(Act::Rotate { u: a, d: d as u8 }) } } }
+      if !g && !u.loaded && w(u.w).reload { out.push(Act::Reload { u: a }) }
+      if !g && u.w == BOUCLIER { for d in CARDINAL { if d != u.shield { out.push(Act::Rotate { u: a, d: d as u8 }) } } }
+      for &(dx, dy) in DIRS.iter() {
+        let (px, py) = (u.x + dx, u.y + dy);
+        if self.peut_demonter(ui, px, py) { out.push(Act::Demonter { u: a, p: idx(px, py) as u16 }) }
+        if inside(px, py) && self.can_attack(ui, px, py, 3) { out.push(Act::Attack { u: a, p: idx(px, py) as u16, kind: 3 }) }
+      }
       for (d, &(dx, dy)) in DIRS.iter().enumerate() {
         if self.can_watch_direction(ui, d) && self.ray(u.x, u.y, Some(ui), u.x + dx, u.y + dy, 1, true, true, false) { out.push(Act::Watch { u: a, d: d as u8 }) }
         for i in 1..=w(u.w).r.max(1) {
@@ -656,7 +700,123 @@ impl State {
   }
   /// RÈGLE (13 décembre) : interdit de passer son tour tant qu'une de ses unités peut se déplacer (site/regles/regles.js, canPass).
   pub fn can_pass(&self) -> bool {
-    self.stage == PLAY && (self.ap <= 0 || !(0..self.units.len()).any(|ui| { let u = &self.units[ui]; u.team == self.turn && u.alive() && !self.paths(ui, u.mobility(), true).is_empty() }))
+    self.stage == PLAY && (self.ap <= 0 || !(0..self.units.len()).any(|ui| { let u = &self.units[ui]; u.team == self.turn && u.alive() && !(u.tase && u.tase_move) && !self.paths(ui, u.mobility(), true).is_empty() }))
+  }
+
+  // ---------- objets, première série (14 décembre) : site/regles/regles.js ----------
+  pub fn piege_en(&self, x: i32, y: i32) -> Option<usize> { self.pieges.iter().position(|o| o.x == x && o.y == y) }
+  /// case voisine (8 directions) sans mur entre les deux ; la case visée peut être une caisse
+  pub fn voisin(&self, ux: i32, uy: i32, px: i32, py: i32) -> bool { dist(ux, uy, px, py) == 1 && self.ray(ux, uy, None, px, py, 1, true, true, true) }
+  fn case_pose(&self, ui: usize, px: i32, py: i32, k: u8) -> bool {
+    let u = &self.units[ui];
+    inside(px, py) && self.voisin(u.x, u.y, px, py) && !self.solid(px, py) && self.at(px, py, None).is_none() && self.piege_en(px, py).is_none()
+      && self.bomb != Some((px, py)) && !(k == CAISSE && (self.drops.iter().any(|o| o.x == px && o.y == py) || (px, py) == CASH))
+  }
+  fn shield_blocks(&self, ui: usize, vi: usize) -> bool {
+    let (u, v) = (&self.units[ui], &self.units[vi]);
+    let d = direction(v.x, v.y, u.x, u.y);
+    v.w == BOUCLIER && (d == v.shield || d == (v.shield + 1) % 8 || d == (v.shield + 7) % 8)
+  }
+  fn entrer_piege(&mut self, ui: usize) {
+    let u = self.units[ui];
+    if !u.alive() { return }
+    let Some(i) = self.piege_en(u.x, u.y) else { return };
+    let o = self.pieges[i];
+    let src = if o.src >= 0 { Src::U(o.src as usize) } else { Src::T(o.owner) };
+    if !o.mine { self.damage(ui, 1, src, false, false, Some((u.x, u.y)), false) }
+    else if o.arme { self.pieges.remove(i); self.explosion(o.x, o.y, src, 2) }
+  }
+  pub fn cible_objet(&self, ui: usize, k: u8, px: i32, py: i32) -> bool {
+    let u = &self.units[ui];
+    if !u.alive() || u.dog() || u.gene() || !u.has(k) || !is_objet(k) || !inside(px, py) { return false }
+    let v = self.at(px, py, Some(ui));
+    let ici = px == u.x && py == u.y;
+    match k {
+      DOPANT | CEINTURE => ici,
+      TROUSSE => v.map_or(false, |v| { let v = &self.units[v]; v.team == u.team && v.hp - v.dope_hp < if v.dog() { 1 } else { 2 } }) && self.voisin(u.x, u.y, px, py),
+      TASER => v.map_or(false, |v| self.units[v].team != u.team) && dist(u.x, u.y, px, py) == 1 && self.ray(u.x, u.y, Some(ui), px, py, 1, false, true, false),
+      LASSO => v.is_some() && dist(u.x, u.y, px, py) <= 3 && self.ray(u.x, u.y, Some(ui), px, py, 3, false, false, false),
+      BARBELES | MINE | CAISSE => self.case_pose(ui, px, py, k),
+      BRECHE => self.voisin(u.x, u.y, px, py) && (self.crates.has(idx(px, py)) || self.piege_en(px, py).is_some()),
+      JETPACK => !ici && man(u.x, u.y, px, py) <= u.mobility() && !self.solid(px, py) && self.at(px, py, None).is_none(),
+      _ => false,
+    }
+  }
+  pub fn cibles_objet(&self, ui: usize, k: u8) -> Vec<(i32, i32)> {
+    let u = &self.units[ui];
+    let mut out = vec![];
+    if !u.alive() || u.dog() || u.gene() || !u.has(k) { return out }
+    let r = if k == JETPACK { u.mobility() } else if k == LASSO { 3 } else { 1 };
+    for y in u.y - r..=u.y + r { for x in u.x - r..=u.x + r { if self.cible_objet(ui, k, x, y) { out.push((x, y)) } } }
+    out
+  }
+  pub fn chemin_lasso(&self, vi: usize, chemin: &[u16]) -> bool {
+    if chemin.is_empty() || chemin.len() > 3 { return false }
+    let v = &self.units[vi];
+    let (mut x, mut y) = (v.x, v.y);
+    let mut vus = vec![idx(v.x, v.y)];
+    for &c in chemin {
+      let (qx, qy) = ((c % 17) as i32, (c / 17) as i32);
+      if c >= 289 || man(x, y, qx, qy) != 1 || self.solid(qx, qy) || blocked(x, y, qx, qy) || self.at(qx, qy, Some(vi)).is_some() || vus.contains(&(c as usize)) { return false }
+      vus.push(c as usize); x = qx; y = qy;
+    }
+    true
+  }
+  pub fn chemins_lasso(&self, vi: usize) -> Vec<Vec<u16>> {
+    let mut out = vec![];
+    let v = &self.units[vi];
+    let mut pile: Vec<(i32, i32, Vec<u16>)> = vec![(v.x, v.y, vec![])];
+    while let Some((x, y, c)) = pile.pop() {
+      for (dx, dy) in ORTH {
+        let (qx, qy) = (x + dx, y + dy);
+        if !inside(qx, qy) || self.solid(qx, qy) || blocked(x, y, qx, qy) || self.at(qx, qy, Some(vi)).is_some() { continue }
+        let k = idx(qx, qy);
+        if k == idx(v.x, v.y) || c.contains(&(k as u16)) { continue }
+        let mut n = c.clone(); n.push(k as u16);
+        if n.len() < 3 { pile.push((qx, qy, n.clone())) }
+        out.push(n);
+      }
+    }
+    out
+  }
+  fn retirer_caisse(&mut self, c: usize) {
+    let mut cells = Cells::default(); cells.set(c);
+    let (x, y) = ((c % 17) as i32, (c / 17) as i32);
+    for v in VEHICLES { if v.iter().any(|&(a, b)| (a, b) == (x, y)) { for &(a, b) in v.iter() { cells.set(idx(a, b)) } } }
+    for i in cells.iter().collect::<Vec<_>>() { self.crates.clear(i); self.posees.clear(i) }
+  }
+  pub fn utiliser_objet(&mut self, ui: usize, k: u8, px: i32, py: i32, chemin: &[u16]) -> bool {
+    if self.stage != PLAY || self.units[ui].team != self.turn || self.ap < 1 || !self.cible_objet(ui, k, px, py) { return false }
+    let v = self.at(px, py, Some(ui));
+    if k == LASSO && !self.chemin_lasso(v.unwrap(), chemin) { return false }
+    self.units[ui].remove(k); self.units[ui].watch = -1;
+    let u = self.units[ui];
+    match k {
+      DOPANT => { let m = &mut self.units[ui]; m.dope = 3; m.hp += 1; m.dope_hp = 1 }
+      TROUSSE => { self.units[v.unwrap()].hp += 1 }
+      TASER => { let vi = v.unwrap(); if !self.shield_blocks(ui, vi) { let m = &mut self.units[vi]; m.watch = -1; m.tase = true; m.tase_move = false } }
+      BARBELES | MINE => self.pieges.push(Piege { mine: k == MINE, x: px, y: py, owner: u.team, arme: false, src: ui as i32 }),
+      CAISSE => { self.crates.set(idx(px, py)); self.posees.set(idx(px, py)) }
+      BRECHE => { let c = idx(px, py); if self.crates.has(c) { self.retirer_caisse(c) } else if let Some(i) = self.piege_en(px, py) { self.pieges.remove(i); } }
+      JETPACK => self.movement_step(ui, px, py),
+      LASSO => { let vi = v.unwrap(); for &c in chemin { if !self.units[vi].alive() || self.stage != PLAY { break } self.movement_step(vi, (c % 17) as i32, (c / 17) as i32) } }
+      CEINTURE => { self.kill(ui, Src::U(ui), false); self.explosion(u.x, u.y, Src::U(ui), 2) }
+      _ => {}
+    }
+    self.check();
+    self.spend(1);
+    true
+  }
+  pub fn peut_demonter(&self, ui: usize, px: i32, py: i32) -> bool {
+    let u = &self.units[ui];
+    self.stage == PLAY && u.alive() && u.team == self.turn && !u.dog() && !u.gene() && self.ap >= 2 && inside(px, py) && self.voisin(u.x, u.y, px, py) && self.posees.has(idx(px, py))
+  }
+  fn demonter(&mut self, ui: usize, px: i32, py: i32) -> bool {
+    if !self.peut_demonter(ui, px, py) { return false }
+    self.units[ui].watch = -1;
+    self.retirer_caisse(idx(px, py));
+    self.spend(2);
+    true
   }
 }
 
@@ -670,6 +830,8 @@ pub fn act_text(a: &Act) -> String {
     Act::Rotate { u, d } => format!("ro {} {}", u, d), Act::Cash { u } => format!("ca {}", u),
     Act::Pickup { u, k } => format!("pk {} {}", u, k), Act::Plant { u } => format!("pl {}", u),
     Act::Defuse { u } => format!("df {}", u), Act::Hand { u, to, k } => format!("ha {} {} {}", u, to, k), Act::End => "en".into(),
+    Act::Item { u, k, p, path, len } => format!("ob {} {} {}{}", u, k, p, path[..len as usize].iter().map(|c| format!(" {}", c)).collect::<String>()),
+    Act::Demonter { u, p } => format!("dm {} {}", u, p),
   }
 }
 pub fn parse_act(s: &str) -> Option<Act> {
@@ -683,7 +845,10 @@ pub fn parse_act(s: &str) -> Option<Act> {
     "ro" => Act::Rotate { u: n(1)? as u8, d: n(2)? as u8 }, "ca" => Act::Cash { u: n(1)? as u8 },
     "pk" => Act::Pickup { u: n(1)? as u8, k: n(2)? as u8 }, "pl" => Act::Plant { u: n(1)? as u8 },
     "df" => Act::Defuse { u: n(1)? as u8 }, "ha" => Act::Hand { u: n(1)? as u8, to: n(2)? as u8, k: n(3)? as u8 },
-    "en" => Act::End, _ => return None,
+    "en" => Act::End,
+    "ob" => { let c: Vec<u16> = t[4..].iter().filter_map(|x| x.parse().ok()).collect(); if c.len() > 3 { return None } let mut path = [0u16; 3]; path[..c.len()].copy_from_slice(&c); Act::Item { u: n(1)? as u8, k: n(2)? as u8, p: n(3)?, path, len: c.len() as u8 } }
+    "dm" => Act::Demonter { u: n(1)? as u8, p: n(2)? },
+    _ => return None,
   })
 }
 
@@ -708,6 +873,10 @@ pub fn ser(s: &State) -> String {
   for d in &s.drops { o.extend([d.x, d.y, d.k as i32, d.ids.n as i32].map(|x| x.to_string())); o.extend(d.ids.sl().iter().map(|x| x.to_string())) }
   o.push(s.seq.to_string()); o.push(b(s.settled)); o.push(s.lost.len().to_string());
   for l in &s.lost { o.extend([l.id as i32, l.t as i32, l.k as i32, l.value, l.recovered as i32].map(|x| x.to_string())) }
+  o.push(s.pieges.len().to_string());
+  for q in &s.pieges { o.extend([q.mine as i32, q.x, q.y, q.owner as i32, q.arme as i32, q.src].map(|x| x.to_string())) }
+  let po: Vec<usize> = s.posees.iter().collect(); o.push(po.len().to_string()); o.extend(po.iter().map(|x| x.to_string()));
+  for u in &s.units { o.extend([u.dope, u.dope_hp, u.tase as i32, u.tase_move as i32].map(|x| x.to_string())) }
   o.join(" ")
 }
 pub fn parse_state(text: &str) -> Option<State> {
@@ -715,7 +884,7 @@ pub fn parse_state(text: &str) -> Option<State> {
   let mut g = || -> Option<i32> { it.next()? };
   let mut s = State { round: g()?, score: [g()?, g()?], money: [g()?, g()?], attack: g()? as u8, turn: g()? as u8, ap: g()?, stage: g()? as u8,
     rwinner: g()?, winner: g()?, clock: [g()?, g()?], brief: g()? == 1, bomb: None, crates: Cells::default(),
-    units: vec![], effects: vec![], pending: vec![], drops: vec![], lost: vec![], seq: 0, settled: false };
+    units: vec![], effects: vec![], pending: vec![], drops: vec![], lost: vec![], seq: 0, settled: false, pieges: vec![], posees: Cells::default() };
   let (bx, by) = (g()?, g()?); if bx >= 0 { s.bomb = Some((bx, by)) }
   for _ in 0..g()? { s.crates.set(g()? as usize) }
   for _ in 0..g()? {
@@ -735,5 +904,9 @@ pub fn parse_state(text: &str) -> Option<State> {
   for _ in 0..g()? { let mut d = Drop { x: g()?, y: g()?, k: g()? as u8, ids: Ids::default() }; for _ in 0..g()? { d.ids.push(g()? as u16) } s.drops.push(d) }
   s.seq = g()? as u16; s.settled = g()? == 1;
   for _ in 0..g()? { s.lost.push(Lost { id: g()? as u16, t: g()? as u8, k: g()? as u8, value: g()?, recovered: g()? == 1 }) }
+  // objets (14 décembre) : absents des états enregistrés avant eux, valent alors 0
+  for _ in 0..g().unwrap_or(0) { s.pieges.push(Piege { mine: g()? == 1, x: g()?, y: g()?, owner: g()? as u8, arme: g()? == 1, src: g()? }) }
+  for _ in 0..g().unwrap_or(0) { s.posees.set(g()? as usize) }
+  for u in s.units.iter_mut() { u.dope = g().unwrap_or(0); u.dope_hp = g().unwrap_or(0); u.tase = g().unwrap_or(0) == 1; u.tase_move = g().unwrap_or(0) == 1 }
   Some(s)
 }

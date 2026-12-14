@@ -4,6 +4,8 @@ Mis à jour le 13 décembre 2026.
 
 ## Maintenant
 
+- **Objets, série 1 (14 décembre, branche `claude/objets-serie-1`, page d'essai avant fusion)** : 10 objets achetables (rubrique « Objets » de la boutique), utilisables en jeu avec choix de la cible, animations et pièges visibles sur la carte. Règles dans `site/regles/regles.js`, recopiées dans `cerveau/src/engine.rs`. Tests : `cerveau/js/test-objets.cjs` (44 scénarios, dont lasso sur mine armée, jetpack puis action restante, taser en 1 contre 1, ceinture sur tir mortel au milieu d'alliés, et parties au hasard avec objets comparées au moteur Rust) et `site/tests/objets-serveur.mjs` (serveur des salons). Décisions : voir `docs/DECISIONS.md`.
+
 - **Les règles du jeu sont écrites à un seul endroit : `site/regles/regles.js`.** Le site (page, IA Omega du navigateur, serveur des salons en ligne) et l'IA Rust « cerveau » sont tous construits à partir de ce fichier. Mode d'emploi : `site/regles/LISEZMOI.md`.
 - Le site est publié sur Vercel. Le projet Vercel est relié au dépôt GitHub (branche de production `main`, Root Directory `site`) : chaque branche poussée obtient une page d'essai (Preview). **Toute fusion dans `main` part en production.** Les Previews utilisent le stockage Blob `jb-online-salons-test`; la production garde `jb-online-salons`.
 - Au déploiement, Vercel lance `bash construire-vercel.sh` : il installe Rust, compile le cerveau en WebAssembly (`node construire-cerveau.cjs` → `public/cerveau.wasm`, `public/cerveau-worker.js`), puis lance `node construire.cjs`, qui assemble `public/index.html`, `public/omega-410-worker.js` et `lib/engine.js` à partir de `site/regles/regles.js` et des gabarits `site/gabarits/`. Ces fichiers sont générés et ne sont pas dans Git.

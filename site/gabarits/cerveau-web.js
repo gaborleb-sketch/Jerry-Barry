@@ -20,7 +20,7 @@
     normal: { nom: 'Cerveau (normal)', budget: '60 32 30 1' },
     difficile: { nom: 'Cerveau (difficile)', budget: '120 64 60 1' }
   };
-  const goods = [...Object.keys(W), ...Object.keys(accessories), 'Bombe', ...Object.keys(ARMURES)];
+  const goods = [...Object.keys(W), ...Object.keys(accessories), 'Bombe', ...Object.keys(ARMURES), 'Armure restante', ...Object.keys(OBJETS)];
   const isRustGame = () => !net && !replayData && s?.ai && s.adversaire === 'cerveau';
   const niveauPartie = () => NIVEAUX[s?.cerveauNiveau] ? s.cerveauNiveau : 'normal';
   let workers = [], ready, readyNiveau, handlers, sequence = 0, shopping, turn, queued = [];

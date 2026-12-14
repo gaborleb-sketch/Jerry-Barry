@@ -10,7 +10,7 @@ let CAUSE='';
 function groundPanel(parent,p){let stuff=s.drops.filter(o=>o.x===p.x&&o.y===p.y),cash=s.brief&&p.x===CASH.x&&p.y===CASH.y;if(!stuff.length&&!cash)return;let a=panel(parent,'Objets au sol · '+String.fromCharCode(65+p.x)+(p.y+1)),list=el('div','','lootList');if(cash){let rr=el('div','','lootRow');rr.append(cashIcon(),el('span','Mallette : +'+CASH.reward+' €'));list.append(rr)}for(let o of stuff){let rr=el('div','','lootRow');rr.append(groundIcon(o.k),el('span',o.k));list.append(rr)}a.append(list);label(a,'Place une unité sur cette case puis utilise une action pour ramasser.');return a}
 function shotRange(u,p,kind){if(!alive(u)||!aligned(u,p)||dist(u,p)===0)return false;let melee=kind==='knife'||u.dog||['Nonos','Bouclier'].includes(u.w);if(melee){if(u.blind&&kind!=='knife'&&!u.dog)return false;return dist(u,p)===1&&ray(u,p,{range:1,smoke:true})}if(u.blind||!u.loaded)return false;if(u.w==='AWP'&&live(enemy(u.t)).some(e=>dist(u,e)<=1))return false;return ray(u,p,{range:W[u.w].r,through:u.w==='Flammes',smoke:u.w==='Flammes',empty:u.w==='Roquettes'})}
 function showLedger(parent){let p=panel(parent,'Détail économique du round');for(let t of teams){let a=ledger()[t],q=el('div','','ledger');q.append(el('strong',names[t]));for(let [k,l] of [['start','Solde initial'],['shop','Achats'],['kills','Éliminations classiques'],['knife','Éliminations au couteau'],['dogs','Chiens éliminés'],['brief','Mallette'],['result','Résultat du round'],['insurance','Indemnité équipement (50 %)']]){let d=el('div');d.append(el('span',l),el('b',(k==='shop'?'-':k==='start'?'':'+')+(a[k]||0)+' €'));q.append(d)}let d=el('div');d.append(el('strong','Solde'),el('strong',s.money[t]+' €'));q.append(d);p.append(q,el('hr'))}label(p,'Budget de départ 750 €. Victoire +600 € · défaite +750 € pour le round suivant. Round 1 : élimination +50 € · couteau +150 €. Dès le round 2 : +75 € · +225 €. Mallette +500 € (2 actions). Les survivants gardent leur équipement. Indemnité : 50 % du matériel perdu, hors consommables utilisés et armure détruite.')}
-function noteCause(c){CAUSE=c}function onKill(u){if(!u.dog&&stats?.kills)stats.kills[CAUSE]=(stats.kills[CAUSE]||0)+1}function onToss(){}
+function noteCause(c){CAUSE=c}function onKill(u){if(!u.dog&&stats?.kills)stats.kills[CAUSE]=(stats.kills[CAUSE]||0)+1}function onToss(){}function onObjet(){}
 function aiStep(){let own=live('B'),foes=live('J');if(s.bomb&&s.attack!=='B'&&s.ap===2){let u=own.find(u=>!u.dog&&u.inv.includes('Kit')&&dist(u,s.bomb)===0&&!effect(s.bomb.x,s.bomb.y,'fire'));if(u){defuse(u);return}}if(!s.bomb&&s.attack==='B'&&s.ap===2){let u=own.find(u=>!u.dog&&carry(u)&&site(u.x,u.y));if(u){plant(u);return}}let b=s.ap>=CASH.cost&&own.find(u=>u.x===CASH.x&&u.y===CASH.y&&s.brief);if(b){collectCash(b);return}
 let best={value:0};for(let u of own){let t=tactical(u);if(t.value>best.value)best={...t,do:'attack'};if(!u.dog){for(let k of new Set(u.inv)){if(!['Explosive','Molotov','Flashbang'].includes(k))continue;for(let x=Math.max(0,u.x-4);x<=Math.min(16,u.x+4);x++)for(let y=Math.max(0,u.y-4);y<=Math.min(16,u.y+4);y++){let p={x,y};if(man(u,p)>4||man(u,p)===0||solid(x,y))continue;let cells=area(p),v=0;for(let e of s.units.filter(alive)){let affected=k==='Flashbang'?man(e,p)<=4&&(dist(e,p)===0||ray(e,p,{range:4})):cells.includes(key(e.x,e.y));if(!affected)continue;let n=k==='Explosive'?impact(u,e,2)*.65:k==='Molotov'?impact(u,e,1)*.7:(!e.dog&&!e.blind?2:0);v+=(e.t==='B'?-1.6:1)*n}if(v>best.value)best={value:v,u,p,k,do:'grenade'}}}}
 if(!u.loaded&&!u.blind){let val=foes.some(e=>dist(u,e)<=W[u.w].r&&ray(u,e,{range:W[u.w].r})&&!shieldBlocks(u,e))?4:1.2;if(val>best.value)best={value:val,u,do:'reload'}}
@@ -27,12 +27,14 @@ case 'move':if(!canStartWalk(u)||!a.path?.length)return false;for(let p of a.pat
 case 'attack':if(s.ap<(a.k==='burst'?2:1)||!attack(u,a.p,a.k))return false;spend(a.k==='burst'?2:1);return true;
 case 'grenade':if(s.ap<1||!throwGrenade(u,a.p,a.k))return false;spend();return true;
 case 'watch':return activateWatch(u,a.d);
-case 'reload':if(s.ap<1||u.loaded||!W[u.w].reload)return false;u.loaded=true;u.watch=null;spend();return true;
-case 'rotate':if(s.ap<1||u.w!=='Bouclier'||u.shield===a.d)return false;u.shield=a.d;u.watch=null;spend();return true;
+case 'reload':if(!peutRecharger(u))return false;u.loaded=true;u.watch=null;spend();return true;
+case 'rotate':if(!peutTourner(u,a.d))return false;u.shield=a.d;u.watch=null;spend();return true;
+case 'item':return utiliserObjet(u,a.k,a.p,a.chemin||[]);
+case 'demonter':return demonter(u,a.p);
 case 'cash':return collectCash(u);
 case 'pickup':return s.ap>0&&pickup(u,a.k);
-case 'plant':if(t!==s.attack||u.dog||s.ap<2||!carry(u)||!site(u.x,u.y)||s.bomb)return false;plant(u);return true;
-case 'defuse':if(t===s.attack||u.dog||s.ap<2||!s.bomb||!u.inv.includes('Kit')||dist(u,s.bomb)!==0||effect(u.x,u.y,'fire'))return false;defuse(u);return true;
+case 'plant':if(t!==s.attack||u.dog||gene(u)||s.ap<2||!carry(u)||!site(u.x,u.y)||s.bomb)return false;plant(u);return true;
+case 'defuse':if(t===s.attack||u.dog||gene(u)||s.ap<2||!s.bomb||!u.inv.includes('Kit')||dist(u,s.bomb)!==0||effect(u.x,u.y,'fire'))return false;defuse(u);return true;
 case 'end':if(!canPass())return false;endTurn();return true;default:return false}}
 function aiTransition(st,a){return aiWith(st,()=>aiApply(a)?aiCopy(s):null)}
 function aiThreat(u,foes){let max=0;for(let e of foes){if(!alive(e))continue;let v=attackValue(e,u,'shoot');if(dist(e,u)===1)v=Math.max(v,attackValue(e,u,'knife'));if(e.w==='Assaut')v=Math.max(v,attackValue(e,u,'burst')*.80);max=Math.max(max,v)}return max}
@@ -705,8 +707,8 @@ self.onmessage=e=>{let m=e.data;try{if(m.rules){for(let k of Object.keys(W))if(m
 
 // Adaptateur V2. Le réseau choisit exclusivement un indice parmi les actions publiques.
 const assert=require('node:assert/strict'), io=require('node:readline');
-const kinds=['Explosive','Fumigène','Flashbang','Molotov'], goods=[...Object.keys(W),...Object.keys(accessories),'Bombe','Légère','Lourde'];
-const price={...Object.fromEntries(Object.entries(W).map(([k,v])=>[k,v.p])),...accessories,Bombe:0,...ARMURES};
+const kinds=['Explosive','Fumigène','Flashbang','Molotov'], goods=[...Object.keys(W),...Object.keys(accessories),'Bombe','Légère','Lourde','Armure restante',...Object.keys(OBJETS)];
+const price={...Object.fromEntries(Object.entries(W).map(([k,v])=>[k,v.p])),...accessories,...OBJETS,Bombe:0,...ARMURES};
 const ops=['buy','transfer','shopReset','finishShop','deploy','deployShield','deployDone','move','step','walkDone','attack','grenade','hand','pickup','reload','watch','rotate','plant','defuse','cash','end'];
 const cardinal=[0,2,4,6], teamNow=()=>s.stage==='play'?s.turn:s.shopTeam;
 let origin, known, options, frames, omega, history, plan, nsteps;
@@ -812,7 +814,7 @@ function init(q){
 }
 function watchedCells(t){const out=new Set();for(const e of live(enemy(t)))if(e.watch!=null)for(const k of watchCells(e,e.watch))out.add(k);return out}
 function detours(u){
- const watched=watchedCells(u.t),bad=p=>effect(p.x,p.y,'fire')||watched.has(key(p.x,p.y));
+ const watched=watchedCells(u.t),bad=p=>effect(p.x,p.y,'fire')||watched.has(key(p.x,p.y))||!!piegeEn(p.x,p.y);
  const risky=[...walkPaths(u)].filter(([,path])=>path.some(bad));
  if(!risky.length)return [];
  const limit=movementLeft(u),safe=new Map([[key(u.x,u.y),[]]]),queue=[{x:u.x,y:u.y,path:[]}];
@@ -831,7 +833,7 @@ function choices(){
  if(s.stage==='shop'){
   for(const u of humans(t)){
    for(const k of goods){
-    if(['Chien','Bombe'].includes(k)||price[k]>s.money[t]||forced?.team===t&&W[k]&&u.w!=='Pistolet')continue;
+    if(['Chien','Bombe','Armure restante'].includes(k)||price[k]>s.money[t]||forced?.team===t&&W[k]&&u.w!=='Pistolet')continue;
     if(W[k]?k!==u.w:k==='Légère'?u.armor<1:k==='Lourde'?u.armor<2:itemOK(u,k))add('buy',u,{k});
    }
   }
@@ -855,20 +857,26 @@ function choices(){
    for(const path of detours(u))add('move',u,{path})
   }
   if(!s.ap)continue;
-  if(s.ap>=2&&!u.dog){
+  const g=gene(u);
+  if(s.ap>=2&&!u.dog&&!g){
    if(t===s.attack&&!s.bomb&&carry(u)&&site(u.x,u.y))add('plant',u);
    if(t!==s.attack&&s.bomb&&u.inv.includes('Kit')&&!dist(u,s.bomb)&&!effect(u.x,u.y,'fire'))add('defuse',u)
   }
-  if(s.brief&&s.ap>=CASH.cost&&!dist(u,CASH))add('cash',u);
-  for(const k of new Set(s.drops.filter(o=>!dist(o,u)).map(o=>o.k)))if(itemOK(u,k)&&objetDuCamp(u,k))add('pickup',u,{k});
+  if(!g&&s.brief&&s.ap>=CASH.cost&&!dist(u,CASH))add('cash',u);
+  for(const k of new Set(s.drops.filter(o=>!dist(o,u)).map(o=>o.k)))if(!g&&itemOK(u,k)&&objetDuCamp(u,k))add('pickup',u,{k});
   for(const k of new Set(u.inv)){
+   if(g)continue;
    for(const v of live(t))if(dist(v,u)===1&&itemOK(v,k))add('hand',u,{to:v.id,k});
    if(!u.dog&&kinds.includes(k))for(let dx=-4;dx<=4;dx++)for(let dy=-4;dy<=4;dy++){
     let p={x:u.x+dx,y:u.y+dy};if(man(u,p)>0&&man(u,p)<=4&&!solid(p.x,p.y))add('grenade',u,{p,k})
    }
   }
-  if(!u.loaded&&W[u.w].reload)add('reload',u);
-  if(u.w==='Bouclier')for(const d of cardinal)if(d!==u.shield)add('rotate',u,{d});
+  if(peutRecharger(u))add('reload',u);
+  if(u.w==='Bouclier')for(const d of cardinal)if(peutTourner(u,d))add('rotate',u,{d});
+  for(const k of new Set(u.inv))if(k in OBJETS)for(const p of ciblesObjet(u,k)){
+   if(k==='Lasso'){const v=at(p.x,p.y,u.id);for(const chemin of cheminsLasso(v))add('item',u,{k,p,chemin})}else add('item',u,{k,p})
+  }
+  for(const [dx,dy] of dirs){const p={x:u.x+dx,y:u.y+dy};if(peutDemonter(u,p))add('demonter',u,{p});if(canAttack(u,p,'poing'))add('attack',u,{p,k:'poing'})}
   for(const [d,[dx,dy]] of dirs.entries()){
    // inutile de proposer une surveillance collee a un mur, une caisse ou au bord
    if(canWatchDirection(u,d)&&ray(u,{x:u.x+dx,y:u.y+dy},{range:1,through:true,smoke:true}))add('watch',u,{d});
@@ -1080,4 +1088,4 @@ function verify(){
  rw=[0,0];return {trials,max,ops:tested.size}
 }
 
-module.exports={get rounds(){return rounds},get s(){return s},set s(v){s=v},init,choices,playAction,aiApply,aiLabTick,hand,unit,goods,W,kinds,openShop,prepareRound,om410Choose,om410Shop,OM410_PROFILE,v2Position,deployDefaults,shopBuy,slots,spawn,site,humans,live,alive,enemy,aiCopy,price,accessories,deployZones,inZone,routeDistances,dist,man,key,fresh,check,get known(){return known},get origin(){return origin},setDrill(d){drill=d},setForced(f){forced=f},setOmega(o){omega=o},get history(){return history},setHistory(h){history=h},get plan(){return plan},setPlan(p){plan=p},REGLAGES};
+module.exports={get rounds(){return rounds},get s(){return s},set s(v){s=v},init,choices,playAction,aiApply,aiLabTick,hand,unit,goods,W,kinds,openShop,prepareRound,om410Choose,om410Shop,OM410_PROFILE,v2Position,deployDefaults,shopBuy,slots,spawn,site,humans,live,alive,enemy,aiCopy,price,accessories,OBJETS,deployZones,inZone,routeDistances,dist,man,key,fresh,check,get known(){return known},get origin(){return origin},setDrill(d){drill=d},setForced(f){forced=f},setOmega(o){omega=o},get history(){return history},setHistory(h){history=h},get plan(){return plan},setPlan(p){plan=p},REGLAGES};

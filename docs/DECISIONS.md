@@ -1,5 +1,12 @@
 # Décisions du projet
 
+## 14 décembre 2026 — Première série de 10 objets
+
+- **Décision :** ajouter Dopant, Trousse de soins, Lasso, Barbelés, Mine, Caisse, Outil de brèche, Jetpack, Taser et Ceinture explosive (prix et effets : `OBJETS` et `utiliserObjet` dans `site/regles/regles.js`). Un objet prend une place d'accessoire, réservé aux humains, assuré à la mort comme les grenades.
+- **Choix de Gabin :** Lasso à trajet libre (le trajet peut tourner, revenir vers le lanceur) ; une unité qui survit à une mine continue son déplacement ; dopé = seulement se déplacer et frapper au poing (ni grenade, ni objet, ni ramassage, ni don, ni pose, ni désamorçage) ; le taser coupe la surveillance tout de suite et un bouclier tourné vers l'attaquant le bloque.
+- **Choix par défaut (à confirmer) :** l'outil de brèche sur un véhicule retire tout le véhicule (comme une explosion) ; les explosions ne détruisent ni mines ni barbelés ; le dopé ne peut pas non plus utiliser le jetpack ni un autre objet ; « tir » pour la ceinture = arme à balles (Pistolet, Pompe, Assaut, AWP, Double, Minigun, surveillance et rafale comprises), pas les flammes, roquettes, couteau, poing, feu ni explosions ; « voisin » = 8 directions sans mur entre les deux ; une case de pose doit être libre (pas de mur, caisse, unité, piège, ni case de la bombe ; la caisse ni sur un objet au sol ni sur la mallette) ; le lasso n'est pas bloqué par le bouclier et vise en ligne dégagée comme un tir ; un coup de poing mortel rapporte la prime normale.
+- **IA :** le cerveau Rust sait exécuter tous les objets (le moteur Rust est contrôlé coup par coup contre les règles, objets compris) ; la recherche du niveau difficile les envisage comme les autres coups, et sa boutique en achète un peu. Le niveau normal reste gelé : il n'en achète pas. Oméga (facile) n'achète ni n'utilise d'objets.
+
 ## 13 décembre 2026 — Niveau « cerveau difficile », le niveau normal gelé comme référence
 
 - **Décision :** créer un niveau difficile, l'IA Rust la plus forte possible, sans toucher au niveau normal actuel.

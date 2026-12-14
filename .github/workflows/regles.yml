@@ -22,6 +22,8 @@ jobs:
         run: node tests/parties-reference.mjs verifier
       - name: Mode compteur de tours (moteur et salon en ligne)
         run: node tests/compteur-tours.mjs && node --import ./tests/faux/chargeur.mjs tests/salon-tours.mjs
+      - name: Objets (série 1) acceptés et validés par le serveur des salons
+        run: node tests/objets-serveur.mjs
 
   cerveau:
     # Le moteur Rust du cerveau doit donner exactement les mêmes coups que les règles du jeu.
@@ -43,6 +45,8 @@ jobs:
         run: node js/regles.cjs
       - name: Moteur Rust identique aux règles du jeu
         run: node js/verifier.cjs
+      - name: Objets (série 1) - scénarios et moteur Rust identique avec objets
+        run: node js/test-objets.cjs
       - name: Niveau normal du cerveau inchangé (gelé, sert de référence)
         run: node js/empreinte.cjs verifier
       - name: Copie rapide du niveau normal (utilisée par l'arène) identique au normal
