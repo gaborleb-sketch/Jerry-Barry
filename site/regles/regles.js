@@ -906,8 +906,8 @@ function damage(u, d, source, { knife = false, ballistic = false, from = null, p
   }
   if (u.dopeHp > 0) u.dopeHp -= Math.min(u.dopeHp, n); // le PV temporaire du dopant part en premier
   if (n >= u.hp) {
-    // ceinture explosive : un tir mortel la fait exploser sur la case du porteur
-    const ceinture = ballistic && !u.dog && u.inv.includes('Ceinture explosive');
+    // ceinture explosive : tout dégât mortel (sauf le couteau) la fait exploser sur la case du porteur
+    const ceinture = !knife && !u.dog && u.inv.includes('Ceinture explosive');
     kill(u, source, knife);
     if (ceinture) {
       animate(u, u, 'beltShot', 'CEINTURE !');
@@ -1365,7 +1365,10 @@ function cibleObjet(u, k, p) {
     case 'Caisse':
       return casePose(u, p, k);
     case 'Outil de brèche':
-      return voisin(u, p) && (s.crates.includes(key(p.x, p.y)) || !!piegeEn(p.x, p.y));
+      return (
+        voisin(u, p) &&
+        ((s.crates.includes(key(p.x, p.y)) && !vehicles.some(w => w.cells.includes(key(p.x, p.y)))) || !!piegeEn(p.x, p.y))
+      );
     case 'Jetpack':
       return !ici && man(u, p) <= mobility(u) && !solid(p.x, p.y) && !at(p.x, p.y);
   }
@@ -1461,6 +1464,10 @@ function utiliserObjet(u, k, p, chemin = []) {
     movementStep(u, p);
   } else if (k === 'Lasso') {
     animate(u, v, 'lasso');
+    if (shieldBlocks(u, v)) {
+      animate(u, v, 'blocked', 'BLOQUÉ');
+      log(`${v.id} bloque le lasso.`);
+    } else
     for (let q of chemin) {
       if (!alive(v) || s.stage !== 'play') break;
       let avant = { x: v.x, y: v.y };

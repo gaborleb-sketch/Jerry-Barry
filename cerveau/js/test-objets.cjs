@@ -80,6 +80,11 @@ scene([['J1',8,6,{inv:['Taser']}],['B1',8,7,{w:'Bouclier',shield:0}]]);
 A({op:'item',id:'J1',k:'Taser',p:P(8,7)});
 T('le bouclier de face bloque le taser (objet utilisé)',!U('B1').tase&&!U('J1').inv.length);
 
+scene([['J1',8,6,{inv:['Lasso']}],['B1',8,8,{w:'Bouclier',shield:0}]]);
+T('lasso sur un bouclier tourné vers le lanceur : bloqué (objet utilisé)',A({op:'item',id:'J1',k:'Lasso',p:P(8,8),chemin:[P(9,8)]})&&U('B1').x===8&&!U('J1').inv.length);
+scene([['J1',8,6,{inv:['Lasso']}],['B1',8,8,{w:'Bouclier',shield:4}]]);
+T('lasso sur un bouclier tourné ailleurs : tiré',A({op:'item',id:'J1',k:'Lasso',p:P(8,8),chemin:[P(9,8)]})&&U('B1').x===9);
+
 console.log('— CAS 4 : tir mortel sur un porteur de ceinture entouré d’alliés');
 scene([['J1',8,6,{w:'Assaut'}],['B1',8,9,{inv:['Ceinture explosive']}],['B2',7,9],['B3',9,10,{armor:1}],['B4',8,11],['J2',9,8]]);
 T('tir mortel (rafale)',A({op:'attack',id:'J1',p:P(8,9),k:'burst'})&&U('B1').hp===0);
@@ -89,6 +94,12 @@ T('hors zone : pas touché',U('B4').hp===2);
 scene([['J1',8,8,{w:'Pistolet'}],['B1',8,9,{inv:['Ceinture explosive'],hp:1}],['B2',7,9]]);
 A({op:'attack',id:'J1',p:P(8,9),k:'knife'});
 T('élimination au couteau : la ceinture n’explose pas',U('B1').hp===0&&U('B2').hp===2);
+scene([['J1',8,8,{w:'Pistolet',dope:2}],['B1',8,9,{inv:['Ceinture explosive'],hp:1}],['B2',7,9]]);
+A({op:'attack',id:'J1',p:P(8,9),k:'poing'});
+T('coup de poing mortel : la ceinture explose aussi',U('B1').hp===0&&U('B2').hp===0&&U('J1').hp===0);
+scene([['J1',8,6,{w:'Roquettes'}],['B1',8,9,{inv:['Ceinture explosive'],hp:1}],['B2',7,10,{armor:2}]]);
+A({op:'attack',id:'J1',p:P(8,9),k:'shoot'});
+T('roquette mortelle : la ceinture explose (B2 blindé achevé par la ceinture)',U('B1').hp===0&&U('B2').hp===0);
 scene([['J1',8,8,{inv:['Ceinture explosive'],armor:2}],['J2',8,7],['B1',9,9],['B2',12,12]]);
 A({op:'item',id:'J1',k:'Ceinture explosive',p:P(8,8)});
 T('activation volontaire : le porteur meurt malgré l’armure',U('J1').hp===0&&U('B1').hp===0&&U('J2').hp===0);
@@ -103,9 +114,9 @@ A(find(x=>x.op==='move'&&x.id==='B1'));A(find(x=>x.op==='move'&&x.id==='B1'));
 A({op:'move',id:'J2',path:[P(8,8),P(8,7),P(9,7)]});
 T('traverser les barbelés : 1 dégât, le déplacement continue, ils restent',U('J2').hp===1&&U('J2').x===9&&E.s.pieges.length===1);
 scene([['J1',8,6,{inv:['Outil de brèche']}],['J2',3,6,{inv:['Outil de brèche']}],['B1',2,14]],{crates:['9,6','2,7','3,7','4,7']});
+const J2has=()=>U('J2').inv.includes('Outil de brèche');
 T('outil : ouvre une caisse jaune (1 action)',A({op:'item',id:'J1',k:'Outil de brèche',p:P(9,6)})&&!E.s.crates.includes('9,6')&&E.s.ap===1);
-A({op:'item',id:'J2',k:'Outil de brèche',p:P(3,7)});
-T('outil sur la camionnette : tout le véhicule est retiré',!['2,7','3,7','4,7'].some(k=>E.s.crates.includes(k)));
+T('outil sur la camionnette : refusé, le véhicule reste',!A({op:'item',id:'J2',k:'Outil de brèche',p:P(3,7)})&&['2,7','3,7','4,7'].every(k=>E.s.crates.includes(k))&&J2has());
 scene([['J1',8,6,{inv:['Outil de brèche']}],['B1',2,14]]);E.s.pieges.push({k:'Mine',x:9,y:6,owner:'B',source:'B1',arme:true});
 T('outil : désamorce une mine',A({op:'item',id:'J1',k:'Outil de brèche',p:P(9,6)})&&!E.s.pieges.length);
 

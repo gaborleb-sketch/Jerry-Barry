@@ -277,7 +277,7 @@ impl State {
     let st = self.src_team(src);
     if st != u.team { self.earn(st, 1, if u.dog() { 0 } else if knife { 300 } else { 100 }) }
   }
-  fn damage(&mut self, vi: usize, d: i32, src: Src, knife: bool, ballistic: bool, from: Option<(i32, i32)>, pierce: bool) {
+  fn damage(&mut self, vi: usize, d: i32, src: Src, knife: bool, _ballistic: bool, from: Option<(i32, i32)>, pierce: bool) {
     let u = self.units[vi];
     if !u.alive() { return }
     if u.w == BOUCLIER {
@@ -291,7 +291,7 @@ impl State {
     if !knife && !pierce { let a = u.armor.min(n); self.units[vi].armor -= a; n -= a }
     if self.units[vi].dope_hp > 0 { let c = self.units[vi].dope_hp.min(n); self.units[vi].dope_hp -= c }
     if n >= self.units[vi].hp {
-      let ceinture = ballistic && !u.dog() && u.has(CEINTURE);
+      let ceinture = !knife && !u.dog() && u.has(CEINTURE);
       self.kill(vi, src, knife);
       if ceinture { self.explosion(u.x, u.y, Src::U(vi), 2) }
     } else { self.units[vi].hp -= n }
@@ -737,7 +737,7 @@ impl State {
       TASER => v.map_or(false, |v| self.units[v].team != u.team) && dist(u.x, u.y, px, py) == 1 && self.ray(u.x, u.y, Some(ui), px, py, 1, false, true, false),
       LASSO => v.is_some() && dist(u.x, u.y, px, py) <= 3 && self.ray(u.x, u.y, Some(ui), px, py, 3, false, false, false),
       BARBELES | MINE | CAISSE => self.case_pose(ui, px, py, k),
-      BRECHE => self.voisin(u.x, u.y, px, py) && (self.crates.has(idx(px, py)) || self.piege_en(px, py).is_some()),
+      BRECHE => self.voisin(u.x, u.y, px, py) && ((self.crates.has(idx(px, py)) && !VEHICLES.iter().any(|v| v.iter().any(|&(a, b)| (a, b) == (px, py)))) || self.piege_en(px, py).is_some()),
       JETPACK => !ici && man(u.x, u.y, px, py) <= u.mobility() && !self.solid(px, py) && self.at(px, py, None).is_none(),
       _ => false,
     }
@@ -799,7 +799,7 @@ impl State {
       CAISSE => { self.crates.set(idx(px, py)); self.posees.set(idx(px, py)) }
       BRECHE => { let c = idx(px, py); if self.crates.has(c) { self.retirer_caisse(c) } else if let Some(i) = self.piege_en(px, py) { self.pieges.remove(i); } }
       JETPACK => self.movement_step(ui, px, py),
-      LASSO => { let vi = v.unwrap(); for &c in chemin { if !self.units[vi].alive() || self.stage != PLAY { break } self.movement_step(vi, (c % 17) as i32, (c / 17) as i32) } }
+      LASSO => { let vi = v.unwrap(); if !self.shield_blocks(ui, vi) { for &c in chemin { if !self.units[vi].alive() || self.stage != PLAY { break } self.movement_step(vi, (c % 17) as i32, (c / 17) as i32) } } }
       CEINTURE => { self.kill(ui, Src::U(ui), false); self.explosion(u.x, u.y, Src::U(ui), 2) }
       _ => {}
     }
