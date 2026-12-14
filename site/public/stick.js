@@ -210,7 +210,8 @@ const Stick = (() => {
     const kit = v.inv.includes("Kit"),
       bomb = v.inv.includes("Bombe"),
       fast = v.inv.includes(SHOES),
-      jet = v.inv.includes("Jetpack");
+      jet = v.inv.includes("Jetpack"),
+      dope = v.dope > 0;
     const color = colors[v.t],
       w = v.w,
       arms = poses[w] || poses.Pistolet;
@@ -219,18 +220,21 @@ const Stick = (() => {
       `<rect x="${x}" y="0" width="${width}" height="22" rx="5" fill="${bg}"/><text x="${x + width / 2}" y="17" font-family="Arial" font-weight="900" font-size="19" text-anchor="middle" fill="${fg}">${t}</text>`;
     const weapon = (name, box) =>
       `<g transform="translate(${box[0]} ${box[1]}) rotate(${box[3]} ${box[2] / 2} ${box[2] / 3}) scale(${box[2] / 24})"><path d="${icons[name] || icons.Pistolet}" fill="${ivory}" stroke="${dark}" stroke-width="1.55" paint-order="stroke" stroke-linejoin="round"/></g>`;
+    // dopé : membres plus épais, veines rouges, aura qui pulse, seringue plantée dans l'épaule, visière rouge
     const limb = (cls, width) =>
-      `<g class="${cls}" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="${dark}" stroke-width="${width + 4}"/><path stroke="${color}" stroke-width="${width}"/></g>`;
+      `<g class="${cls}" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="${dark}" stroke-width="${width + 4 + (dope ? 3 : 0)}"/><path stroke="${color}" stroke-width="${width + (dope ? 3 : 0)}"/>${dope ? '<path class="vein" stroke="#ff4d3a" stroke-width="1.6"/>' : ""}</g>`;
     svg.innerHTML = `
     <ellipse cx="50" cy="82" rx="37" ry="7" fill="#05101999" stroke="${color}" stroke-width="2" class="baseRing"/>
+    ${dope ? '<ellipse class="dopeAura" cx="50" cy="46" rx="31" ry="38" fill="#ff5a3c22" stroke="#ff6a3c" stroke-width="3"/>' : ""}
     <g class="faceDir"><g class="bodyPose">
      ${limb("legL", 8)}${limb("legR", 8)}
      <g class="torso">
      ${gear ? `<g class="pack" stroke="${dark}" stroke-width="2.4"><rect x="28" y="33" width="17" height="25" rx="5" fill="${jet ? "#87c6ee" : bomb ? "#ffcd53" : kit ? "#f7b751" : "#d78359"}"/><path d="M29 43h14M35 42v5" fill="none"/>${jet ? '<path d="M30 59l5 13 6-13" fill="#ff9b37"/>' : ""}</g>` : ""}
      <path d="M50 32V61" stroke="${dark}" stroke-width="15"/>
-     <path d="M50 31V61" stroke="${color}" stroke-width="10"/>
+     <path d="M50 31V61" stroke="${color}" stroke-width="${dope ? 14 : 10}"/>
+     ${dope ? '<path d="M47 36l4 7-3 6 4 7" stroke="#ff4d3a" stroke-width="1.8" fill="none" stroke-linecap="round"/><g class="syringe" stroke="' + dark + '" stroke-width="1.6"><rect x="55" y="25" width="15" height="5" rx="1.5" fill="#bdf7ff" transform="rotate(-35 55 30)"/><path d="M53 32l3-2" stroke="#ddd"/><rect x="58" y="26" width="6" height="3" fill="#7dff6a" stroke="none" transform="rotate(-35 55 30)"/></g>' : ""}
      ${v.armor ? `<g class="plate"><path d="M${v.armor > 1 ? "33 36H67L62 60H37Z" : "39 37H61L58 57H42Z"}" fill="#355571" stroke="${dark}" stroke-width="2"/><path d="M44 40l6 4 6-4" stroke="#90d7ff" stroke-width="3" fill="none"/></g>` : ""}
-     <g class="helmet"><circle cx="50" cy="21" r="13.5" fill="${color}" stroke="${dark}" stroke-width="2.5"/><path d="M46 21h16" stroke="${dark}" stroke-linecap="round" stroke-width="7"/><path d="M54 19.8h6" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g>
+     <g class="helmet"><circle cx="50" cy="21" r="13.5" fill="${color}" stroke="${dark}" stroke-width="2.5"/><path d="M46 21h16" stroke="${dark}" stroke-linecap="round" stroke-width="7"/><path d="M54 19.8h6" stroke="${dope ? "#ff3b30" : "#fff"}" stroke-width="${dope ? 3 : 2}" stroke-linecap="round"/></g>
      ${limb("armL", 7)}${limb("armR", 7)}
      <g class="heldProp">${w === "Double" ? weapon("Pistolet", [21, 25, 48, -12]) + weapon("Pistolet", [57, 36, 45, 3]) : weapon(w, arms)}</g>
      <g fill="${color}" stroke="${dark}" stroke-width="2"><circle class="handL" r="4.3"/><circle class="handR" r="4.3"/></g>
@@ -238,6 +242,7 @@ const Stick = (() => {
     </g></g>
     <g class="cue"></g>
     ${hud ? tag(0, 32, v.id, dark, color) + (bomb || kit ? tag(77, 23, bomb ? "B" : "K", "#ffdc78", dark) : "") : ""}`;
+    if (dope) svg.classList.add("doped");
     svg.dataset.equip = w;
     svg.dataset.fast = fast ? "1" : "";
     svg.dataset.left = v.t === "B" ? "1" : "";
@@ -601,7 +606,7 @@ const Stick = (() => {
       if (!v) continue;
       const svg = create(v);
       const keep = [
-        ...node.querySelectorAll(".hpDots,.watchArrow,.shieldFront"),
+        ...node.querySelectorAll(".hpDots,.watchArrow,.shieldFront,.dopeBadge,.taseBadge"),
       ];
       node.classList.add("stickPawn");
       node.replaceChildren(svg, ...keep);

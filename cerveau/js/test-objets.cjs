@@ -120,6 +120,20 @@ T('outil sur la camionnette : refusé, le véhicule reste',!A({op:'item',id:'J2'
 scene([['J1',8,6,{inv:['Outil de brèche']}],['B1',2,14]]);E.s.pieges.push({k:'Mine',x:9,y:6,owner:'B',source:'B1',arme:true});
 T('outil : désamorce une mine',A({op:'item',id:'J1',k:'Outil de brèche',p:P(9,6)})&&!E.s.pieges.length);
 
+console.log('— Jetpack et surveillance');
+scene([['J1',8,2,{watch:4}],['B1',6,5,{inv:['Jetpack']}],['B2',2,14]],{turn:'B'});
+A({op:'item',id:'B1',k:'Jetpack',p:P(8,4)});
+T('atterrir dans une ligne surveillée déclenche le tir (1 fois)',U('B1').hp===1&&U('J1').watch===null);
+scene([['J1',4,4,{inv:['Jetpack'],watch:2}],['B1',12,12],['B2',2,14]]);
+A({op:'item',id:'J1',k:'Jetpack',p:P(5,6)});
+T('utiliser le jetpack coupe sa propre surveillance',U('J1').watch===null);
+{let n=0,mauvais=0;
+ for(let y=1;y<16&&n<40;y++)for(let x=1;x<16&&n<40;x++){
+  scene([['J1',x,y,{w:'Double'}],['B1',x,y+2],['B2',2,14]]);
+  if(!E.choices().some(a=>a.op==='attack'&&a.id==='J1'))continue;
+  n++;if(E.choices().some(a=>a.op==='watch'&&a.id==='J1'&&a.d===4)||A({op:'watch',id:'J1',d:4}))mauvais++}
+ T('double pistolet : pas de surveillance vers un ennemi déjà touchable ('+n+' positions)',n===40&&!mauvais)}
+
 // ---------- parties au hasard avec objets, rejouées par le moteur Rust ----------
 const parties=+process.argv[2]||40,graine=+process.argv[3]||3;
 let r=graine;Math.random=()=>((r=(r*1103515245+12345)%2147483648)/2147483648);
