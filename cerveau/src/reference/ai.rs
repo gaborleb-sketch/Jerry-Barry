@@ -485,6 +485,8 @@ pub fn explain_turn(s: &State, plan: &Plan, acts: &[Act], value: f32) -> String 
       Act::Cash { u } => format!("{} prend la mallette", name(u as usize)),
       Act::Rotate { u, .. } => format!("{} tourne son bouclier", name(u as usize)),
       Act::End => "fin du tour".into(),
+      Act::Item { u, k, p, .. } => format!("{} utilise {} en ({},{})", name(u as usize), NAMES[k as usize], p % 17, p / 17),
+      Act::Demonter { u, .. } => format!("{} démonte une caisse", name(u as usize)),
     };
     out.push(t);
   }

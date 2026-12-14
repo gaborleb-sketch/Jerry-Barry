@@ -100,3 +100,16 @@
     }
   }
 }
+
+/* dopant : aura rouge qui pulse autour du personnage */
+.actor.doped .dopeAura {
+  animation: dopePulse 0.9s ease-in-out infinite alternate;
+  transform-origin: 50px 46px;
+}
+@keyframes dopePulse {
+  from { opacity: 0.45; transform: scale(0.94); }
+  to { opacity: 1; transform: scale(1.04); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .actor.doped .dopeAura { animation: none; }
+}

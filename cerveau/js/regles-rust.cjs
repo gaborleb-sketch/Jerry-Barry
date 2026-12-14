@@ -5,7 +5,7 @@ const fs = require('node:fs'), path = require('node:path'), vm = require('node:v
 const REGLES = path.join(__dirname, '..', '..', 'site', 'regles', 'regles.js');
 const ctx = vm.createContext({});
 // Les règles appellent quelques fonctions d'affichage ou d'accroche : elles ne sont pas exécutées ici.
-vm.runInContext(fs.readFileSync(REGLES, 'utf8') + '\n;globalThis.__r={W,accessories,ARMURES,CASH,SHOES,hallSegments,baseCrates,vehicles,vehicleCells,deployZones};', ctx);
+vm.runInContext(fs.readFileSync(REGLES, 'utf8') + '\n;globalThis.__r={W,accessories,OBJETS,ARMURES,CASH,SHOES,hallSegments,baseCrates,vehicles,vehicleCells,deployZones};', ctx);
 const R = ctx.__r;
 
 const ARMES = ['Pistolet', 'Pompe', 'Assaut', 'Nonos', 'Roquettes', 'AWP', 'Double', 'Flammes', 'Bouclier', 'Minigun', 'Chien'];
@@ -14,6 +14,8 @@ const erreur = m => { throw new Error('regles-rust : ' + m + '\nLe moteur Rust (
 if (JSON.stringify(Object.keys(R.W)) !== JSON.stringify(ARMES)) erreur('la liste des armes a changé : ' + Object.keys(R.W).join(', '));
 for (const k of Object.values(OBJETS)) if (!(k in R.accessories)) erreur('accessoire absent : ' + k);
 if (Object.keys(R.accessories).length !== 6) erreur('la liste des accessoires a changé : ' + Object.keys(R.accessories).join(', '));
+const NOUVEAUX = ['Dopant', 'Trousse de soins', 'Lasso', 'Barbelés', 'Mine', 'Caisse', 'Outil de brèche', 'Jetpack', 'Taser', 'Ceinture explosive'];
+if (JSON.stringify(Object.keys(R.OBJETS)) !== JSON.stringify(NOUVEAUX)) erreur('la liste des objets a changé : ' + Object.keys(R.OBJETS).join(', '));
 if (JSON.stringify(Object.keys(R.ARMURES)) !== '["Légère","Lourde"]') erreur('la liste des armures a changé');
 for (const [k, a] of Object.entries(R.W)) for (const c of Object.keys(a)) if (!['d', 'r', 'm', 'p', 'reload'].includes(c)) erreur(`propriété d'arme inconnue ${k}.${c}`);
 
@@ -23,6 +25,7 @@ const zone = z => `Zone{x:${z.x},y:${z.y},w:${z.w},h:${z.h},site:b'${z.site}'}`;
 const rs = `// FICHIER GÉNÉRÉ depuis site/regles/regles.js par cerveau/js/regles-rust.cjs : ne pas modifier.
 pub const WS: [Wp; 11] = [${ARMES.map(k => { const a = R.W[k]; return `Wp{d:${a.d},r:${a.r},m:${a.m},p:${a.p},reload:${!!a.reload}}`; }).join(', ')}];
 ${Object.entries(OBJETS).map(([c, k]) => `pub const PRIX_${c}: i32 = ${R.accessories[k]};`).join('\n')}
+pub const PRIX_OBJETS: [i32; 10] = [${NOUVEAUX.map(k => R.OBJETS[k]).join(', ')}];
 pub const PRIX_LEGERE: i32 = ${R.ARMURES['Légère']};
 pub const PRIX_LOURDE: i32 = ${R.ARMURES['Lourde']};
 pub const CASH: (i32, i32) = (${R.CASH.x}, ${R.CASH.y});

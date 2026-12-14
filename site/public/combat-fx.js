@@ -127,7 +127,8 @@ const combatFX = (() => {
     const hits = new Map(),
       shots = new Set(),
       delayByCell = new Map();
-    let impact = 0;
+    let impact = 0,
+      dragDelay = 0;
     for (const e of fresh) {
       const { a, b, kind, txt } = e,
         k = key(b.x, b.y);
@@ -178,6 +179,11 @@ const combatFX = (() => {
           )
         )
           burst(b, "Explosive", impact);
+      } else if (OBJETS_FX[kind]) {
+        // objets (14 décembre) : chaque animation suit ce que le moteur a appliqué
+        const d = kind === "drag" ? (dragDelay += 150) : 0;
+        OBJETS_FX[kind](a, b, d, board, state, old);
+        if (txt) caption(b, [[txt, OBJETS_COL[kind] || "#fff2cd"]], d, "objet");
       } else if (txt) caption(b, [[txt, "#fff2cd"]], 0, "notice");
     }
     for (const [k, e] of hits) {
@@ -288,6 +294,71 @@ const combatFX = (() => {
       };
     }
   }
+  const OBJETS_COL = {
+    dope: "#9fe6b0", heal: "#9fe6b0", taser: "#ffe066", punch: "#ffd27a", wire: "#d4dbe0",
+    belt: "#ff8675", beltShot: "#ff8675", mine: "#ff8b38", mineSet: "#ffbd60", wireSet: "#d4dbe0",
+    crateSet: "#e3b23c", crateOff: "#e3b23c", breach: "#c3ccd4",
+  };
+  function ring(p, col, delay, r = 46) {
+    const c = shape("circle", { cx: 0, cy: 0, r, fill: "none", stroke: col, "stroke-width": 7 });
+    const t = tr(X(p), Y(p));
+    motion(c, [{ transform: t + " scale(.3)", opacity: 0.95 }, { transform: t + " scale(1.15)", opacity: 0 }], 520, delay);
+  }
+  function trait(a, b, col, delay, width = 7, dash = null, duration = 420) {
+    const l = shape("line", { x1: X(a), y1: Y(a), x2: X(b), y2: Y(b), stroke: col, "stroke-width": width, "stroke-linecap": "round", ...(dash ? { "stroke-dasharray": dash } : {}) });
+    motion(l, [{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], duration, delay);
+  }
+  function jeton(a, b, col, delay, duration, arc = 0) {
+    const g = shape("g", {});
+    shape("circle", { cx: 0, cy: 0, r: 26, fill: col, stroke: ink, "stroke-width": 5, opacity: 0.85 }, g);
+    const frames = [];
+    for (let i = 0; i <= 8; i++) {
+      const f = i / 8, x = X(a) + (X(b) - X(a)) * f, y = Y(a) + (Y(b) - Y(a)) * f - arc * Math.sin(Math.PI * f);
+      frames.push({ transform: tr(x, y) + " scale(" + (1 + (arc ? 0.35 * Math.sin(Math.PI * f) : 0)) + ")", offset: f });
+    }
+    motion(g, frames, duration, delay);
+  }
+  const OBJETS_FX = {
+    punch: (a, b, d, board, state, old) => {
+      const src = old.find((u) => u.hp && atPoint(u, a)) || state.units.find((u) => atPoint(u, a));
+      Stick.cue(board, src, "knife", 0, b);
+      const fist = shape("circle", { cx: 0, cy: 0, r: 20, fill: "#ffd27a", stroke: ink, "stroke-width": 5 });
+      motion(fist, [{ transform: tr(X(a), Y(a)) }, { transform: tr(X(b), Y(b)) + " scale(1.3)", offset: 0.6 }, { transform: tr(X(b), Y(b)), opacity: 0 }], 260, 0);
+      sparks(b, 160, "#ffd27a");
+    },
+    dope: (a, b, d) => { ring(b, "#9fe6b0", d); ring(b, "#e7fff0", d + 160, 34); },
+    heal: (a, b, d) => { trait(a, b, "#9fe6b0", d, 6, "14 10"); ring(b, "#9fe6b0", d + 200); },
+    taser: (a, b, d) => {
+      const mx = (X(a) + X(b)) / 2, my = (Y(a) + Y(b)) / 2;
+      const z = shape("polyline", { points: [X(a), Y(a), mx + 14, my - 18, mx - 14, my + 18, X(b), Y(b)].join(" "), fill: "none", stroke: "#ffe066", "stroke-width": 6, "stroke-linejoin": "bevel" });
+      motion(z, [{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 0.2, offset: 0.35 }, { opacity: 1, offset: 0.55 }, { opacity: 0 }], 420, d);
+      sparks(b, d + 120, "#ffe066");
+    },
+    lasso: (a, b, d) => {
+      const mx = (X(a) + X(b)) / 2, my = (Y(a) + Y(b)) / 2 - 40;
+      const c = shape("path", { d: "M" + X(a) + " " + Y(a) + " Q" + mx + " " + my + " " + X(b) + " " + Y(b), fill: "none", stroke: "#d9a25c", "stroke-width": 6, "stroke-dasharray": "600", "stroke-dashoffset": "600" });
+      motion(c, [{ strokeDashoffset: 600, opacity: 1 }, { strokeDashoffset: 0, opacity: 1, offset: 0.45 }, { strokeDashoffset: 0, opacity: 1, offset: 0.8 }, { strokeDashoffset: 0, opacity: 0 }], 700, d);
+      ring(b, "#d9a25c", d + 300, 38);
+    },
+    drag: (a, b, d) => { trait(a, b, "#d9a25c", d + 150, 5, "10 8", 320); jeton(a, b, "#d9a25c", d + 150, 170); },
+    jetpack: (a, b, d) => {
+      jeton(a, b, "#9fb6c8", d, 520, 120);
+      const mx = (X(a) + X(b)) / 2, my = (Y(a) + Y(b)) / 2 - 120;
+      const trail = shape("path", { d: "M" + X(a) + " " + Y(a) + " Q" + mx + " " + my + " " + X(b) + " " + Y(b), fill: "none", stroke: "#ff8b38", "stroke-width": 5, "stroke-dasharray": "8 12" });
+      motion(trail, [{ opacity: 0 }, { opacity: 0.9, offset: 0.3 }, { opacity: 0 }], 700, d);
+      ring(a, "#ff8b38", d, 34);
+      ring(b, "#9fb6c8", d + 500, 40);
+    },
+    wire: (a, b, d) => sparks(b, d, "#d4dbe0"),
+    mine: (a, b, d) => ring(b, "#ff8b38", d, 30),
+    belt: (a, b, d) => { ring(b, "#ff8675", d, 30); ring(b, "#ff8675", d + 140, 50); },
+    beltShot: (a, b, d) => { sparks(b, d + 120, "#ff8675"); ring(b, "#ff8675", d + 180, 50); },
+    wireSet: (a, b, d) => { trait(a, b, "#d4dbe0", d, 4, "6 6", 300); ring(b, "#d4dbe0", d + 120, 34); },
+    mineSet: (a, b, d) => { trait(a, b, "#ffbd60", d, 4, "6 6", 300); ring(b, "#ffbd60", d + 120, 34); },
+    crateSet: (a, b, d) => { trait(a, b, "#e3b23c", d, 4, "6 6", 300); ring(b, "#e3b23c", d + 120, 44); },
+    crateOff: (a, b, d) => { sparks(b, d, "#e3b23c"); ring(b, "#e3b23c", d + 80, 44); },
+    breach: (a, b, d) => { trait(a, b, "#c3ccd4", d, 6, null, 260); sparks(b, d + 160, "#c3ccd4"); },
+  };
   function sparks(p, delay, col) {
     if (reduced.matches) return;
     const group = shape("g", {});

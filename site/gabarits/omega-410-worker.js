@@ -1,6 +1,6 @@
 
 /*@@REGLES@@*/
-function noteCause(){}function onKill(){}function onToss(){}
+function noteCause(){}function onKill(){}function onToss(){}function onObjet(){}
 function groundPanel(parent,p){let stuff=s.drops.filter(o=>o.x===p.x&&o.y===p.y),cash=s.brief&&p.x===CASH.x&&p.y===CASH.y;if(!stuff.length&&!cash)return;let a=panel(parent,'Objets au sol · '+String.fromCharCode(65+p.x)+(p.y+1)),list=el('div','','lootList');if(cash){let rr=el('div','','lootRow');rr.append(cashIcon(),el('span','Mallette : +'+CASH.reward+' €'));list.append(rr)}for(let o of stuff){let rr=el('div','','lootRow');rr.append(groundIcon(o.k),el('span',o.k));list.append(rr)}a.append(list);label(a,'Place une unité sur cette case puis utilise une action pour ramasser.');return a}
 function shotRange(u,p,kind){if(!alive(u)||!aligned(u,p)||dist(u,p)===0)return false;let melee=kind==='knife'||u.dog||['Nonos','Bouclier'].includes(u.w);if(melee){if(u.blind&&kind!=='knife'&&!u.dog)return false;return dist(u,p)===1&&ray(u,p,{range:1,smoke:true})}if(u.blind||!u.loaded)return false;if(u.w==='AWP'&&live(enemy(u.t)).some(e=>dist(u,e)<=1))return false;return ray(u,p,{range:W[u.w].r,through:u.w==='Flammes',smoke:u.w==='Flammes',empty:u.w==='Roquettes'})}
 function showLedger(parent){let p=panel(parent,'Détail économique du round');for(let t of teams){let a=ledger()[t],q=el('div','','ledger');q.append(el('strong',names[t]));for(let [k,l] of [['start','Solde initial'],['shop','Achats'],['kills','Éliminations classiques'],['knife','Éliminations au couteau'],['dogs','Chiens éliminés'],['brief','Mallette'],['result','Résultat du round'],['insurance','Indemnité équipement (50 %)']]){let d=el('div');d.append(el('span',l),el('b',(k==='shop'?'-':k==='start'?'':'+')+(a[k]||0)+' €'));q.append(d)}let d=el('div');d.append(el('strong','Solde'),el('strong',s.money[t]+' €'));q.append(d);p.append(q,el('hr'))}label(p,'Budget de départ 750 €. Victoire +600 € · défaite +750 € pour le round suivant. Round 1 : élimination +50 € · couteau +150 €. Dès le round 2 : +75 € · +225 €. Mallette +500 € (2 actions). Les survivants gardent leur équipement. Indemnité : 50 % du matériel perdu, hors consommables utilisés et armure détruite.')}
@@ -20,12 +20,14 @@ case 'move':if(!canStartWalk(u)||!a.path?.length)return false;for(let p of a.pat
 case 'attack':if(s.ap<(a.k==='burst'?2:1)||!attack(u,a.p,a.k))return false;spend(a.k==='burst'?2:1);return true;
 case 'grenade':if(s.ap<1||!throwGrenade(u,a.p,a.k))return false;spend();return true;
 case 'watch':return activateWatch(u,a.d);
-case 'reload':if(s.ap<1||u.loaded||!W[u.w].reload)return false;u.loaded=true;u.watch=null;spend();return true;
-case 'rotate':if(s.ap<1||u.w!=='Bouclier'||u.shield===a.d)return false;u.shield=a.d;u.watch=null;spend();return true;
+case 'reload':if(!peutRecharger(u))return false;u.loaded=true;u.watch=null;spend();return true;
+case 'rotate':if(!peutTourner(u,a.d))return false;u.shield=a.d;u.watch=null;spend();return true;
+case 'item':return utiliserObjet(u,a.k,a.p,a.chemin||[]);
+case 'demonter':return demonter(u,a.p);
 case 'cash':return collectCash(u);
 case 'pickup':return s.ap>0&&pickup(u,a.k);
-case 'plant':if(t!==s.attack||u.dog||s.ap<2||!carry(u)||!site(u.x,u.y)||s.bomb)return false;plant(u);return true;
-case 'defuse':if(t===s.attack||u.dog||s.ap<2||!s.bomb||!u.inv.includes('Kit')||dist(u,s.bomb)!==0||effect(u.x,u.y,'fire'))return false;defuse(u);return true;
+case 'plant':if(t!==s.attack||u.dog||gene(u)||s.ap<2||!carry(u)||!site(u.x,u.y)||s.bomb)return false;plant(u);return true;
+case 'defuse':if(t===s.attack||u.dog||gene(u)||s.ap<2||!s.bomb||!u.inv.includes('Kit')||dist(u,s.bomb)!==0||effect(u.x,u.y,'fire'))return false;defuse(u);return true;
 case 'end':if(!canPass())return false;endTurn();return true;default:return false}}
 function aiTransition(st,a){return aiWith(st,()=>aiApply(a)?aiCopy(s):null)}
 function aiThreat(u,foes){let max=0;for(let e of foes){if(!alive(e))continue;let v=attackValue(e,u,'shoot');if(dist(e,u)===1)v=Math.max(v,attackValue(e,u,'knife'));if(e.w==='Assaut')v=Math.max(v,attackValue(e,u,'burst')*.80);max=Math.max(max,v)}return max}

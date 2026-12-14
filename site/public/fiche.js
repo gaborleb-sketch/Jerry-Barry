@@ -36,7 +36,8 @@ const fiche = (() => {
     if (item === "Kit" || item === "Bombe") cell.classList.add("rpgGoal");
     if (!item) cell.classList.add("rpgEmpty");
     const emblem = el("span");
-    emblem.append(symbol(paths[item] || "M8 16h16M16 8v16"));
+    if (item && typeof OBJETS !== "undefined" && item in OBJETS) emblem.append(objetIcon(item));
+    else emblem.append(symbol(paths[item] || "M8 16h16M16 8v16"));
     cell.append(
       el("small", "Équipement " + index),
       emblem,
@@ -75,7 +76,11 @@ const fiche = (() => {
       body = el("div", "", "rpgBody");
     top.append(
       el("strong", v.id),
-      meter(v.hp, "PV", "M16 27 5 16C-3 5 11 1 16 10C21 1 35 5 27 16Z"),
+      meter(
+        v.dopeHp > 0 ? v.hp - v.dopeHp + " + " + v.dopeHp : v.hp,
+        "PV",
+        "M16 27 5 16C-3 5 11 1 16 10C21 1 35 5 27 16Z",
+      ),
       meter(v.armor, "ARM", "M16 3 28 8V15Q27 24 16 29Q5 24 4 15V8Z M16 8V23"),
     );
     if (v.dog) {

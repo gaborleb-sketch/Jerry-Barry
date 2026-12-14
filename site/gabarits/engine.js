@@ -1,7 +1,7 @@
 export function game(initial=null,options=null){
 
 /*@@REGLES@@*/
-function noteCause(){}function onKill(){}function onToss(){}
+function noteCause(){}function onKill(){}function onToss(){}function onObjet(){}
 function groundPanel(parent,p){let stuff=s.drops.filter(o=>o.x===p.x&&o.y===p.y),cash=s.brief&&p.x===CASH.x&&p.y===CASH.y;if(!stuff.length&&!cash)return;let a=panel(parent,'Objets au sol · '+String.fromCharCode(65+p.x)+(p.y+1)),list=el('div','','lootList');if(cash){let rr=el('div','','lootRow');rr.append(cashIcon(),el('span','Mallette : +'+CASH.reward+' €'));list.append(rr)}for(let o of stuff){let rr=el('div','','lootRow');rr.append(groundIcon(o.k),el('span',o.k));list.append(rr)}a.append(list);label(a,'Place une unité sur cette case puis utilise une action pour ramasser.');return a}
 function shotRange(u,p,kind){if(!alive(u)||!aligned(u,p)||dist(u,p)===0)return false;let melee=kind==='knife'||u.dog||['Nonos','Bouclier'].includes(u.w);if(melee){if(u.blind&&kind!=='knife'&&!u.dog)return false;return dist(u,p)===1&&ray(u,p,{range:1,smoke:true})}if(u.blind||!u.loaded)return false;if(u.w==='AWP'&&live(enemy(u.t)).some(e=>dist(u,e)<=1))return false;return ray(u,p,{range:W[u.w].r,through:u.w==='Flammes',smoke:u.w==='Flammes',empty:u.w==='Roquettes'})}
 function showLedger(parent){let p=panel(parent,'Détail économique du round');for(let t of teams){let a=ledger()[t],q=el('div','','ledger');q.append(el('strong',names[t]));for(let [k,l] of [['start','Solde initial'],['shop','Achats'],['kills','Éliminations classiques'],['knife','Éliminations au couteau'],['dogs','Chiens éliminés'],['brief','Mallette'],['result','Résultat du round'],['insurance','Indemnité équipement (50 %)']]){let d=el('div');d.append(el('span',l),el('b',(k==='shop'?'-':k==='start'?'':'+')+(a[k]||0)+' €'));q.append(d)}let d=el('div');d.append(el('strong','Solde'),el('strong',s.money[t]+' €'));q.append(d);p.append(q,el('hr'))}label(p,'Budget de départ 750 €. Victoire +600 € · défaite +750 € pour le round suivant. Round 1 : élimination +50 € · couteau +150 € · chien +25 €. Dès le round 2 : +75 € · +225 € · +37,50 €. Mallette +500 € (2 actions). Les survivants gardent leur équipement. Indemnité : 50 % du matériel perdu, hors consommables utilisés et armure détruite.')}
@@ -20,7 +20,7 @@ function actor(t,a){let u=unit(a.id);requireIt(alive(u)&&u.t===t,'Unité non aut
 function phase(){if(s.stage==='handoff'){s.stage=s.nextStage;delete s.nextStage}}
 function apply(t,a){requireIt(a&&typeof a==='object'&&typeof a.op==='string');fx=[];trace=[];
 if(s.stage==='shop'){requireIt(t===s.shopTeam);if(a.op==='shopDone'){nextShop();phase();return}if(a.op==='shopReset'){requireIt(shopReset(t),'Annulation indisponible.');return}let u=actor(t,a);requireIt(!u.dog);
-if(a.op==='buy'){let k=a.k;requireIt(typeof k==='string'&&(Object.hasOwn(W,k)&&k!=='Chien'||Object.hasOwn(accessories,k)||['Légère','Lourde'].includes(k)));let old=JSON.stringify(u);shopBuy(u,k);requireIt(JSON.stringify(u)!==old,'Achat impossible.');return}
+if(a.op==='buy'){let k=a.k;requireIt(typeof k==='string'&&(Object.hasOwn(W,k)&&k!=='Chien'||Object.hasOwn(accessories,k)||Object.hasOwn(OBJETS,k)||['Légère','Lourde'].includes(k)));let old=JSON.stringify(u);shopBuy(u,k);requireIt(JSON.stringify(u)!==old,'Achat impossible.');return}
 if(a.op==='transfer'){let v=unit(a.to);requireIt(v&&v.t===t&&!v.dog&&v!==u);requireIt(['weapon','armor','item'].includes(a.kind));if(a.kind==='item')requireIt(Number.isInteger(a.index)&&a.index>=0&&a.index<u.inv.length&&free(v)>0&&!(u.inv[a.index]===SHOES&&v.inv.includes(SHOES)));transferShop(u,v,a.kind,a.index);return}reject('Action indisponible en boutique.')}
 if(s.stage==='deploy'){requireIt(t===s.shopTeam);if(a.op==='deployDone'){nextDeploy();phase();return}let u=actor(t,a);if(a.op==='deploy'){let p=coord(a);requireIt(spawn(t===s.attack,p.x,p.y)&&!solid(p.x,p.y)&&!at(p.x,p.y,u.id));Object.assign(u,p);return}if(a.op==='deployShield'){requireIt(u.w==='Bouclier'&&[0,2,4,6].includes(a.d));u.shield=a.d;return}reject('Action indisponible au déploiement.')}
 requireIt(s.stage==='play'&&t===s.turn,'Ce n’est pas ton tour.');
@@ -29,19 +29,21 @@ let u=actor(t,a);
 if(a.op==='move'){let p=coord(a),from={x:u.x,y:u.y},steps=[];requireIt(walkStep(u,p,(v,q)=>steps.push({x:q.x,y:q.y,events:fx.splice(0),hp:v.hp,armor:v.armor,alive:alive(v)})),'Choisis une case voisine libre et un déplacement disponible.');trace.push({id:u.id,from,steps});log(u.id+' avance d’une case.');return}
 requireIt(s.ap>0,'Termine le déplacement : aucune autre action disponible.');
 switch(a.op){
-case 'attack':{let p=coord(a),k=a.k;requireIt(['shoot','knife','burst'].includes(k));requireIt(k!=='burst'||u.w==='Assaut'&&s.ap>=2);requireIt(attack(u,p,k),'Tir impossible.');spend(k==='burst'?2:1);return}
+case 'attack':{let p=coord(a),k=a.k;requireIt(['shoot','knife','burst','poing'].includes(k));requireIt(k!=='burst'||u.w==='Assaut'&&s.ap>=2);requireIt(attack(u,p,k),'Tir impossible.');spend(k==='burst'?2:1);return}
 case 'grenade':requireIt(!u.dog&&throwGrenade(u,coord(a),a.k),'Grenade impossible.');spend();return;
 case 'watch':requireIt(activateWatch(u,a.d),'Surveillance impossible : choisis une direction sans ennemi que tu peux déjà toucher.');return;
-case 'reload':requireIt(!!W[u.w].reload&&!u.loaded);u.loaded=true;u.watch=null;spend();return;
-case 'rotate':requireIt(u.w==='Bouclier'&&[0,2,4,6].includes(a.d)&&a.d!==u.shield);u.shield=a.d;u.watch=null;spend();return;
+case 'reload':requireIt(peutRecharger(u));u.loaded=true;u.watch=null;spend();return;
+case 'rotate':requireIt([0,2,4,6].includes(a.d)&&peutTourner(u,a.d));u.shield=a.d;u.watch=null;spend();return;
 case 'cash':requireIt(collectCash(u),'Ramasser la mallette nécessite 2 actions et une unité sur sa case.');return;
 case 'pickup':requireIt(typeof a.k==='string'&&pickup(u,a.k));return;
 case 'hand':requireIt(typeof a.k==='string'&&hand(u,unit(a.to),a.k));return;
-case 'plant':requireIt(t===s.attack&&!u.dog&&carry(u)&&site(u.x,u.y)&&!s.bomb&&s.ap===2);plant(u);return;
-case 'defuse':requireIt(t!==s.attack&&!u.dog&&u.inv.includes('Kit')&&s.bomb&&dist(u,s.bomb)===0&&s.ap===2&&!effect(u.x,u.y,'fire'));walkClose();defuse(u);return;
+case 'plant':requireIt(t===s.attack&&!u.dog&&!gene(u)&&carry(u)&&site(u.x,u.y)&&!s.bomb&&s.ap===2);plant(u);return;
+case 'defuse':requireIt(t!==s.attack&&!u.dog&&!gene(u)&&u.inv.includes('Kit')&&s.bomb&&dist(u,s.bomb)===0&&s.ap===2&&!effect(u.x,u.y,'fire'));walkClose();defuse(u);return;
+case 'item':{let p=coord(a),k=a.k;requireIt(typeof k==='string'&&Object.hasOwn(OBJETS,k),'Objet inconnu.');let chemin=[];if(k==='Lasso'){requireIt(Array.isArray(a.chemin)&&a.chemin.length>=1&&a.chemin.length<=3,'Trajet du lasso invalide.');chemin=a.chemin.map(coord)}requireIt(utiliserObjet(u,k,p,chemin),'Objet impossible ici.');return}
+case 'demonter':requireIt(demonter(u,coord(a)),'Démontage impossible : 2 actions, depuis une case voisine d’une caisse posée.');return;
 default:reject('Action inconnue.');}}
 function advance(seconds){if(s.mode==='tours')return false;let changed=false;fx=[];trace=[];while(seconds>0&&s.stage==='play'){let press=s.bomb?enemy(s.attack):s.attack;if(s.turn===press){let k=s.bomb?'defuse':'attack';let d=Math.min(seconds,s.clock[k]);s.clock[k]-=d;seconds-=d;if(s.clock[k]===0){walkClose();finish(s.bomb?s.attack:enemy(s.attack),'temps écoulé');changed=true}}else{break}}return changed}
 function resetRound(){if(s.stage==='matchEnd')fresh(false);else if(s.stage==='roundEnd'){s.round++;prepareRound()}else reject('Round non terminé.')}
-if(initial){s=initial;s.ai=false}else fresh(false,options);
+if(initial){s=initial;s.ai=false;completerEtat()}else fresh(false,options);
 return {get:()=>s,apply,advance,resetRound,events:()=>fx,trace:()=>trace,legalPaths:id=>[...walkPaths(unit(id)).values()]};
 }
