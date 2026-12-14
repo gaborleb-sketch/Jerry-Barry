@@ -51,6 +51,7 @@ const combatFX = (() => {
         active.delete(node);
         return;
       }
+      if (node.dataset.traveller) maskArrival(layer.parentNode,node,duration/rate-elapsed);
       node.getAnimations().forEach((a) => a.cancel());
       const anim = node.animate(frames, {
         duration: duration / rate,
@@ -127,8 +128,9 @@ const combatFX = (() => {
     const hits = new Map(),
       shots = new Set(),
       delayByCell = new Map();
-    let impact = 0,
-      dragDelay = 0;
+    let impact = 0;
+    const steps=fresh.filter(e=>e.kind==="drag");
+    const carrier=p=>old.find(u=>u.hp&&atPoint(u,p))||state.units.find(u=>u.hp&&atPoint(u,p));
     for (const e of fresh) {
       const { a, b, kind, txt } = e,
         k = key(b.x, b.y);
@@ -179,10 +181,24 @@ const combatFX = (() => {
           )
         )
           burst(b, "Explosive", impact);
+      } else if (kind === "jetpack") {
+        travel(board,carrier(a),[a,b],true);
+        impact=reduced.matches?0:520;
+      } else if (kind === "drag") {
+        continue;
       } else if (OBJETS_FX[kind]) {
         // objets (14 décembre) : chaque animation suit ce que le moteur a appliqué
-        const d = kind === "drag" ? (dragDelay += 150) : 0;
+        if(kind==="lasso" && steps.length) {
+          travel(board,carrier(b),[b,...steps.map(z=>z.b)],false);
+        }
+        // Le moteur applique le piège avant d'émettre le pas correspondant.
+        const step=steps.findIndex(z=>atPoint(z.b,b));
+        if(step>=0 && ["mine","wire","beltShot"].includes(kind) && !reduced.matches)
+          impact=250+160*(step+1);
+        const d = impact;
         OBJETS_FX[kind](a, b, d, board, state, old);
+        if(kind==="punch") impact=155;
+        if(kind==="taser") impact=120;
         if (txt) caption(b, [[txt, OBJETS_COL[kind] || "#fff2cd"]], d, "objet");
       } else if (txt) caption(b, [[txt, "#fff2cd"]], 0, "notice");
     }
@@ -275,7 +291,8 @@ const combatFX = (() => {
         bomb: !!state.bomb,
         drops: state.drops.map((o) => ({ ...o })),
         units: state.units.map(
-          ({ id, x, y, w, hp, armor, watch, cad, t, inv, dog, blind }) => ({
+          ({ id, x, y, w, hp, armor, watch, cad, t, inv, dog, blind, dope }) => ({
+            dope,
             t,
             inv: [...inv],
             dog,
@@ -308,56 +325,115 @@ const combatFX = (() => {
     const l = shape("line", { x1: X(a), y1: Y(a), x2: X(b), y2: Y(b), stroke: col, "stroke-width": width, "stroke-linecap": "round", ...(dash ? { "stroke-dasharray": dash } : {}) });
     motion(l, [{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], duration, delay);
   }
-  function jeton(a, b, col, delay, duration, arc = 0) {
-    const g = shape("g", {});
-    shape("circle", { cx: 0, cy: 0, r: 26, fill: col, stroke: ink, "stroke-width": 5, opacity: 0.85 }, g);
-    const frames = [];
-    for (let i = 0; i <= 8; i++) {
-      const f = i / 8, x = X(a) + (X(b) - X(a)) * f, y = Y(a) + (Y(b) - Y(a)) * f - arc * Math.sin(Math.PI * f);
-      frames.push({ transform: tr(x, y) + " scale(" + (1 + (arc ? 0.35 * Math.sin(Math.PI * f) : 0)) + ")", offset: f });
+  // Transporter une seule silhouette. Le plateau peut être reconstruit en plein vol.
+  function maskArrival(board, node, ms) {
+    const pawn = board.querySelector('.pawn[data-unit="'+CSS.escape(node.dataset.traveller)+'"]');
+    if (pawn && ms>0) pawn.animate([{opacity:0},{opacity:0}],{duration:ms});
+  }
+  function travel(board, v, points, flight) {
+    if (!v || reduced.matches || points.length < 2) return;
+    for (const node of active.keys()) {
+      if (node.dataset.traveller !== v.id) continue;
+      node.remove();
+      active.delete(node);
     }
-    motion(g, frames, duration, delay);
+    const start=points[0], end=points.at(-1), duration=flight?540:250+160*(points.length-1);
+    const group=shape("g",{"data-traveller":v.id});
+    const token=Stick.create(v);
+    for(const [k,val] of Object.entries({width:100,height:100,x:-50,y:-50})) token.setAttribute(k,val);
+    token.querySelector(".baseRing")?.remove();
+    group.append(token);
+    const frames=[];
+    if(flight){
+      if(end.x!==start.x) token.dataset.left=end.x<start.x?"1":"";
+      Stick.pose(token,"idle",0);
+      const pack=token.querySelector(".pack");
+      if(pack) pack.insertAdjacentHTML("beforeend",'<path class="plume" stroke="#ff742b" stroke-width="5" fill="#ffef78" d="M5 40h12L10 73ZM20 36h12l-8 30Z"/>');
+      for(let i=0;i<=16;i++){
+        const f=i/16, h=Math.sin(f*Math.PI);
+        frames.push({transform:tr(X(start)+(X(end)-X(start))*f,Y(start)+(Y(end)-Y(start))*f-90*h)+' rotate('+(end.x<start.x?-17:17)*h+'deg) scale('+(1+.15*h)+')'});
+      }
+      ring(start,"#ffb341",0,35);
+      ring(end,"#b8eeff",duration-40,41);
+      sparks(end,duration-40,"#fec479");
+    }else{
+      shape("ellipse",{rx:37,ry:14,fill:"none",stroke:"#ffd184","stroke-width":6},group);
+      frames.push({transform:tr(X(start),Y(start))});
+      for(const [i,p] of points.entries()){
+        frames.push({offset:(250+160*i)/duration,transform:tr(X(p),Y(p))+" rotate("+(i===points.length-1?0:i%2?12:-12)+"deg)"});
+        if(i) trait(points[i-1],p,"#ffcf83",250+(i-1)*160,4,"9 9",210);
+      }
+    }
+    motion(group,frames,duration);
+  }
+  function pop(k,p,d,angle=0) {
+    const g=shape("g",{"data-sprite":k}), pos=tr(X(p),Y(p));
+    g.innerHTML=Equipment.art(k,-31,-31,62);
+    motion(g,[{transform:pos+" translateY(-35px) scale(.5) rotate("+angle+"deg)",opacity:0},
+      {transform:pos+" scale(1.2)",offset:.55,opacity:1},{transform:pos,opacity:0}],320,d);
+  }
+  function detonate(p,d,belt){
+    const c=belt?"#ff5044":"#ffb627";
+    ring(p,c,d,belt?105:78);
+    if(reduced.matches)return;
+    const pos=tr(X(p),Y(p));
+    const flare=shape("path",{d:"M0 -58L12 -21L47 -41L26 -7L61 10L21 14L34 54L0 28L-35 47L-23 11L-57 -2L-18 -14L-28 -49L-5 -24Z",fill:"#fff6bd",stroke:c,"stroke-width":7});
+    motion(flare,[{transform:pos+" scale(.15)"},{transform:pos+" scale(1.45)",offset:.48},{transform:pos+" scale(1.1)",opacity:0}],310,d);
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4;
+      const shard=shape("path",{d:belt?"M-5 -10H5V10H-5Z":"M-7 6L-2 -10L6 3Z",fill:c,stroke:ink,"stroke-width":2});
+      motion(shard,[{transform:pos,opacity:0},{opacity:1,offset:.12},
+        {transform:tr(X(p)+105*Math.cos(a),Y(p)+95*Math.sin(a)-(belt?0:30))+" rotate("+i*125+"deg)",opacity:0}],410+i*18,d);
+    }
   }
   const OBJETS_FX = {
-    punch: (a, b, d, board, state, old) => {
-      const src = old.find((u) => u.hp && atPoint(u, a)) || state.units.find((u) => atPoint(u, a));
-      Stick.cue(board, src, "knife", 0, b);
-      const fist = shape("circle", { cx: 0, cy: 0, r: 20, fill: "#ffd27a", stroke: ink, "stroke-width": 5 });
-      motion(fist, [{ transform: tr(X(a), Y(a)) }, { transform: tr(X(b), Y(b)) + " scale(1.3)", offset: 0.6 }, { transform: tr(X(b), Y(b)), opacity: 0 }], 260, 0);
-      sparks(b, 160, "#ffd27a");
+    punch(a,b,d,board,state,old){
+      const src=old.find(u=>u.hp&&atPoint(u,a))||state.units.find(u=>atPoint(u,a));
+      Stick.cue(board,src,"punch",d,b);
+      trait(a,b,"#fff0af",d+90,10,null,135);
+      sparks(b,d+155,"#ffd27a");
+      ring(b,"#fff6b8",d+150,34);
     },
-    dope: (a, b, d) => { ring(b, "#9fe6b0", d); ring(b, "#e7fff0", d + 160, 34); },
-    heal: (a, b, d) => { trait(a, b, "#9fe6b0", d, 6, "14 10"); ring(b, "#9fe6b0", d + 200); },
-    taser: (a, b, d) => {
-      const mx = (X(a) + X(b)) / 2, my = (Y(a) + Y(b)) / 2;
-      const z = shape("polyline", { points: [X(a), Y(a), mx + 14, my - 18, mx - 14, my + 18, X(b), Y(b)].join(" "), fill: "none", stroke: "#ffe066", "stroke-width": 6, "stroke-linejoin": "bevel" });
-      motion(z, [{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 0.2, offset: 0.35 }, { opacity: 1, offset: 0.55 }, { opacity: 0 }], 420, d);
-      sparks(b, d + 120, "#ffe066");
+    dope(a,b,d,board,state){
+      Stick.cue(board,state.units.find(u=>u.hp&&atPoint(u,a)),"surge",d);
+      ring(b,"#ff593e",d); sparks(b,d+90,"#f7a2ff");
     },
-    lasso: (a, b, d) => {
-      const mx = (X(a) + X(b)) / 2, my = (Y(a) + Y(b)) / 2 - 40;
-      const c = shape("path", { d: "M" + X(a) + " " + Y(a) + " Q" + mx + " " + my + " " + X(b) + " " + Y(b), fill: "none", stroke: "#d9a25c", "stroke-width": 6, "stroke-dasharray": "600", "stroke-dashoffset": "600" });
-      motion(c, [{ strokeDashoffset: 600, opacity: 1 }, { strokeDashoffset: 0, opacity: 1, offset: 0.45 }, { strokeDashoffset: 0, opacity: 1, offset: 0.8 }, { strokeDashoffset: 0, opacity: 0 }], 700, d);
-      ring(b, "#d9a25c", d + 300, 38);
+    heal(a,b,d){
+      trait(a,b,"#91ffc6",d,5,"10 10");ring(b,"#63faad",d+140);
+      for(const x of [-23,0,23]){
+        const plus=shape("path",{d:"M-13 0h26M0 -13v26",stroke:"#9dffd8","stroke-width":9});
+        motion(plus,[{transform:tr(X(b)+x,Y(b)+16),opacity:0},{opacity:1,offset:.3},{transform:tr(X(b)+x,Y(b)-58),opacity:0}],485,d+120+Math.abs(x)*5);
+      }
     },
-    drag: (a, b, d) => { trait(a, b, "#d9a25c", d + 150, 5, "10 8", 320); jeton(a, b, "#d9a25c", d + 150, 170); },
-    jetpack: (a, b, d) => {
-      jeton(a, b, "#9fb6c8", d, 520, 120);
-      const mx = (X(a) + X(b)) / 2, my = (Y(a) + Y(b)) / 2 - 120;
-      const trail = shape("path", { d: "M" + X(a) + " " + Y(a) + " Q" + mx + " " + my + " " + X(b) + " " + Y(b), fill: "none", stroke: "#ff8b38", "stroke-width": 5, "stroke-dasharray": "8 12" });
-      motion(trail, [{ opacity: 0 }, { opacity: 0.9, offset: 0.3 }, { opacity: 0 }], 700, d);
-      ring(a, "#ff8b38", d, 34);
-      ring(b, "#9fb6c8", d + 500, 40);
+    taser(a,b,d){
+      const dx=X(b)-X(a),dy=Y(b)-Y(a);
+      for(let i=0;i<3;i++){
+        const pts=Array.from({length:9},(_,j)=>{
+          const w=j===0||j===8?0:(j%2?1:-1)*(.06+i*.05);
+          return [X(a)+dx*j/8-dy*w,Y(a)+dy*j/8+dx*w].join(",");
+        });
+        const bolt=shape("polyline",{points:pts.join(" "),stroke:["#009bff","#ffe066","#edffff"][i],"stroke-width":10-i*3,fill:"none","stroke-linejoin":"round"});
+        motion(bolt,[{opacity:0},{opacity:1,offset:.15},{opacity:.2,offset:.5},{opacity:1,offset:.72},{opacity:0}],285,d+i*53);
+      }
+      sparks(b,d+120,"#afffff");
     },
-    wire: (a, b, d) => sparks(b, d, "#d4dbe0"),
-    mine: (a, b, d) => ring(b, "#ff8b38", d, 30),
-    belt: (a, b, d) => { ring(b, "#ff8675", d, 30); ring(b, "#ff8675", d + 140, 50); },
-    beltShot: (a, b, d) => { sparks(b, d + 120, "#ff8675"); ring(b, "#ff8675", d + 180, 50); },
-    wireSet: (a, b, d) => { trait(a, b, "#d4dbe0", d, 4, "6 6", 300); ring(b, "#d4dbe0", d + 120, 34); },
-    mineSet: (a, b, d) => { trait(a, b, "#ffbd60", d, 4, "6 6", 300); ring(b, "#ffbd60", d + 120, 34); },
-    crateSet: (a, b, d) => { trait(a, b, "#e3b23c", d, 4, "6 6", 300); ring(b, "#e3b23c", d + 120, 44); },
-    crateOff: (a, b, d) => { sparks(b, d, "#e3b23c"); ring(b, "#e3b23c", d + 80, 44); },
-    breach: (a, b, d) => { trait(a, b, "#c3ccd4", d, 6, null, 260); sparks(b, d + 160, "#c3ccd4"); },
+    lasso(a,b,d){
+      const mid=tr((X(a)+X(b))/2,(Y(a)+Y(b))/2-54);
+      const loop=shape("ellipse",{rx:38,ry:23,stroke:"#ffd085","stroke-width":6,fill:"none"});
+      motion(loop,[{transform:tr(X(a),Y(a))+" scale(.25)"},{transform:mid+" rotate(-25deg)",offset:.48},
+        {transform:tr(X(b),Y(b)),offset:.8},{transform:tr(X(b),Y(b))+" scale(.8)",opacity:0}],310,d);
+      const line=shape("path",{d:`M${X(a)} ${Y(a)} Q${(X(a)+X(b))/2} ${(Y(a)+Y(b))/2-96} ${X(b)} ${Y(b)}`,fill:"none",stroke:"#f5bb64","stroke-width":5,pathLength:1,"stroke-dasharray":"1"});
+      motion(line,[{strokeDashoffset:1},{strokeDashoffset:0,offset:.68},{opacity:0,strokeDashoffset:-1}],390,d);
+    },
+    wire:(a,b,d)=>{sparks(b,d,"#d4dbe0");ring(b,"#ff7864",d,36)},
+    mine:(a,b,d)=>detonate(b,d,false),
+    belt:(a,b,d)=>detonate(b,d,true),
+    beltShot:(a,b,d)=>detonate(b,d,true),
+    wireSet:(a,b,d)=>pop("Barbelés",b,d,-45),
+    mineSet:(a,b,d)=>pop("Mine",b,d),
+    crateSet:(a,b,d)=>pop("Caisse",b,d,12),
+    crateOff:(a,b,d)=>{sparks(b,d,"#e3b23c");ring(b,"#e3b23c",d+80,44)},
+    breach:(a,b,d)=>{pop("Outil de brèche",b,d,-70);sparks(b,d+160,"#c3ccd4")},
   };
   function sparks(p, delay, col) {
     if (reduced.matches) return;
@@ -728,8 +804,8 @@ const combatFX = (() => {
     }
     motion(
       marker,
-      [{ opacity: 1 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }],
-      delay + 1000,
+      [{ opacity: 0 }, { opacity: 1, offset: .01 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }],
+      1000, delay,
     );
     caption(v, [["ÉLIMINÉ", "#ffb49a"]], delay + 360, "death");
     const loot = board.querySelector(

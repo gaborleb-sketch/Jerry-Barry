@@ -86,3 +86,9 @@ La fiche réutilise le modèle du plateau et reçoit les mêmes poses à chaque 
 ## 14 décembre — Version du site
 
 La construction attribue le même horodatage UTC à la page, au manifeste de version et aux liens JS et CSS du gabarit. L’actualisation reste volontaire et conserve les paramètres du lien.
+
+## 14 décembre 2026 — Jetpack réutilisable et Stéroïde
+
+Le jetpack reste dans son emplacement après chaque vol. Chaque vol coûte toujours une action et respecte la portée, les restrictions de déplacement et les effets à l’atterrissage déjà en vigueur. Les transferts et les pertes d’équipement restent inchangés.
+
+Le nom affiché devient « Stéroïde ». La clé Dopant reste stable pour les salons, le codec Rust et les replays. Le rendu reprend le même dessin SVG en boutique, sur la fiche et au sol. La caisse utilise le fichier de la carte.

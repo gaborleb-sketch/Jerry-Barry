@@ -41,7 +41,7 @@ const fiche = (() => {
     cell.append(
       el("small", "Équipement " + index),
       emblem,
-      el("b", item || "Vide"),
+      el("b", nomObjet(item) || "Vide"),
     );
     return cell;
   }
@@ -49,7 +49,7 @@ const fiche = (() => {
     const figure = el("div", "", "rpgFigure");
     figure.append(
       Stick.create(v, false),
-      el("b", v.dog ? "Morsure" : v.w === "Double" ? "Double pistolet" : v.w),
+      el("b", v.dope ? "Poings" : v.dog ? "Morsure" : v.w === "Double" ? "Double pistolet" : v.w),
     );
     return figure;
   }

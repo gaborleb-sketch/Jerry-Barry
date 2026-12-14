@@ -48,5 +48,12 @@ g.apply('J', { op: 'attack', id: 'J2', x: 4, y: 8, k: 'poing' });
 T('coup de poing : 2 dégâts', u('B2').hp === 0);
 T('démontage sans caisse posée refusé', refuse(() => g.apply('J', { op: 'demonter', id: 'J1', x: 5, y: 9 })));
 
+st.turn = 'J'; st.ap = 2;
+place('J1', 5, 7, ['Jetpack']);
+for (const x of [6, 5]) {
+  g.apply('J', { op: 'item', id: 'J1', k: 'Jetpack', x, y: 7 });
+  T('vol vers ' + x + ' sans consommation', u('J1').x === x && u('J1').inv.join() === 'Jetpack');
+  T('une action par vol', x === 6 ? st.turn === 'J' && st.ap === 1 : st.turn === 'B');
+}
 console.log(`\n${ok} ok, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

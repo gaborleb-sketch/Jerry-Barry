@@ -113,3 +113,24 @@
 @media (prefers-reduced-motion: reduce) {
   .actor.doped .dopeAura { animation: none; }
 }
+
+#app .board .cell .trapIcon {
+  inset: 5%; width:90%; height:90%; z-index: 3;
+}
+#app .board .cell:has(.pawn) .trapIcon {
+  inset:auto 0 0 auto; width:45%; height:45%; z-index:9;
+}
+#app .board .trapWire {background-image:none}
+#app .board .trapMine:not(.armed) .sensor {fill:#baccd5}
+#app .board .trapMine:not(.armed) .trapIcon {opacity:.78}
+#app .board .groundLoot.named svg.objetIcon {width:86%;height:72%;fill:none}
+#app .board .groundLoot.named:has(.objetIcon) .itemName {display:none}
+#app .board .cell .trapIcon svg {fill:none}
+#app .board .dopeBadge {left:auto;right:-2px;bottom:10%;background:#922827;color:white}
+.objetsShop button .objetIcon {width:32px;height:32px}
+#app .inventory em svg.objetIcon {width:16px;height:16px;vertical-align:middle}
+@media (prefers-reduced-motion:reduce) {
+  #app .board .trapMine.armed .trapIcon {animation:none}
+}
+.plume {transform-origin:20px 38px;animation:thrust .09s alternate infinite}
+@keyframes thrust {to{transform:scaleY(.62);fill:white}}
