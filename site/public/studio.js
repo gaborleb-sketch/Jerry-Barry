@@ -40,7 +40,7 @@
  <section class="config"><h2>Personnage</h2><div id="teams"></div>
  <h3>Armes et compagnon</h3><div id="weapons"></div>
  <div class="load"><label>Armure<select id="armour"><option value="0">Aucune</option><option value="1">Légère</option><option value="2">Lourde</option></select></label>
- <label>Accessoire<select id="outfit"><option>Aucun</option><option>Kit</option><option>Bombe</option><option>Chaussures rapides</option>${Object.keys(OBJETS).map(k=>`<option value="${k}">${nomObjet(k)}</option>`).join("")}<option>Stéroïde actif</option></select></label></div>
+ <label>Accessoire<select id="outfit"><option>Aucun</option><option>Bombe</option>${Object.keys({...accessories,...OBJETS}).map(k=>`<option value="${k}">${nomObjet(k)}</option>`).join("")}<option>Stéroïde actif</option></select></label></div>
  <div id="note"></div></section>
  <section class="preview"><div class="stage">
  <div class="stageTitle"><small id="identity"></small><b id="actTitle"></b></div>

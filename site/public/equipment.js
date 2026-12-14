@@ -11,6 +11,43 @@ const Equipment = (() => {
   const cable = 'M13 40C2 45 4 25 6 19C10 1 43-2 43 17S16 34 12 23C7 8 34 2 37 15Q40 25 22 26L14 30Q25 37 35 41';
   const wire = 'M2 32C10-4 23 14 14 27S0 20 17 16S35 34 23 34S23 9 34 13S43 33 35 32S39 17 46 16';
   const pictures = {
+    'Légère': `<path fill="#64c8f2" d="M6 9l10-6q8 17 16 0l10 6q-8 9 0 15l-4 18-14 3-14-3-4-18Q14 18 6 9Z"/>
+      <path d="M11 9l6 10h14l6-10M12 34l12 4 12-4" fill="none" stroke="#286087"/>
+      <path d="M15 23l9 5 9-5v6l-9 5-9-5z" fill="#ecffff" stroke-width="1.5"/>`,
+    Lourde: `<path fill="#42567d" d="M9 8l8-5h14l8 5-2 34-13 4-13-4Z"/>
+      <path fill="#91abce" d="M3 9l10-5 4 12-15 6zM45 9L35 4l-4 12 15 6zM16 4h16l-3 7H19z"/>
+      <path fill="#26344c" d="M9 17l15-3 15 3-2 17-13 5-13-5z"/>
+      <path stroke="#ffca59" fill="none" stroke-width="4" d="M16 21l8 3 8-3m-16 7 8 3 8-3"/>`,
+    Explosive: `<circle cx="33" cy="10" r="7" stroke="#c3d5da" fill="none"/>
+      <path d="M14 15V6h13v9m-3-8 14 9 5 13" fill="#939c91" stroke-width="4"/>
+      <rect x="6" y="13" width="32" height="32" rx="13" fill="#66814e"/>
+      <path d="M9 23h26M8 34h28M17 15l-1 27m11-27 1 27" fill="none" stroke="#2b452e"/>
+      <path d="M6 25h32v8H6z" fill="#ff6137" stroke-width="2"/><path d="M12 19l3-2" stroke="#ecffbf"/>`,
+    Fumigène: `<path d="M17 18Q0 16 6 7Q9 3 15 6Q23-3 29 6Q40 3 42 11Q43 18 31 16Z" fill="#c6f5ff" stroke-width="2"/>
+      <rect x="11" y="15" width="26" height="30" rx="6" fill="#4a8fba"/>
+      <path d="M10 19h28M10 39h28" stroke="#95e5f4" stroke-width="4"/>
+      <path d="M15 28q4-6 9-2t9-1m-18 9q4-6 9-2t9-1" stroke="#edffff" fill="none"/>`,
+    Flashbang: `<path fill="#9bb3c3" d="M13 13V5h15l10 8v14h-6V14Z"/>
+      <rect x="10" y="12" width="23" height="32" rx="4" fill="#f3f5dc"/>
+      <path d="M12 18h19M12 37h19" stroke-width="5"/>
+      <path d="M26 9L10 30h10l-3 13 17-21H24z" fill="#ffcf39" stroke-width="2"/>
+      <path d="M40 1v6m-4-3h8" stroke="#fff9cd" stroke-width="3"/>`,
+    Molotov: `<path d="M24 13Q9 12 16 2l4 4 5-6q11 13-1 13" fill="#ff7632" stroke-width="2"/>
+      <g transform="rotate(19 24 26)"><path d="M19 11h10v10l6 6v16Q24 47 13 43V27l6-6z" fill="#66985e"/>
+      <path d="M14 28h20v12H14z" fill="#ffd46a"/><path d="M19 14h12l10 6" stroke="#ffe1aa" stroke-width="4" fill="none"/>
+      <path fill="#e24f2e" d="M24 25q-12 14 0 14 8-1 4-10l-3 4z" stroke-width="1.5"/></g>`,
+    Kit: `<path d="M15 14V6h18v8" stroke="#fddc78" stroke-width="5" fill="none"/>
+      <rect x="2" y="12" width="44" height="30" rx="5" fill="#d99832"/>
+      <path fill="#ffe18b" d="M2 23h44v8H2z"/><circle cx="24" cy="27" r="13" fill="#164452"/>
+      <path d="M17 27l5 5 9-11" stroke="#6bffd1" fill="none" stroke-width="4"/>`,
+    Bombe: `<rect x="5" y="7" width="38" height="36" rx="7" fill="#57607b"/>
+      <path d="M13 8v34M35 8v34" stroke="#ff755f" stroke-width="6"/>
+      <rect x="10" y="16" width="28" height="18" rx="3" fill="#242136"/>
+      <path d="M15 22h5v6h-5zM28 22h5v6h-5zM24 23v.1m0 4v.1" fill="none" stroke="#ffbd66"/>`,
+    'Chaussures rapides': `<path d="M11 11l10-4q5 14 12 16l10 5 2 11H7V23z" fill="#ef953b"/>
+      <path d="M6 34h39v7H6z" fill="#fff3cd"/><path d="M20 21l6-4m-1 9 6-5" stroke="white"/>
+      <path d="M3 16h10M1 22h10M5 28h6" stroke="#ffde55" stroke-width="4"/>`,
+
     Dopant: `<g transform="rotate(36 24 24)"><rect x="16" y="11" width="16" height="25" rx="4" fill="#d4f9ff"/>
       <path d="M12 11h24M18 3h12M24 3v8M24 36v12"/><path d="M18 20h12v13H18z" stroke="none" fill="#ae49ff"/>
       <path d="M17 17h5m-5 5h4m-4 5h5"/></g><path fill="#f3ff7c" d="M34 22l-9 13h7l-4 10 14-16h-8z"/>`,
@@ -50,11 +87,11 @@ const Equipment = (() => {
     return e;
   }
   function worn(v){
-    const gear=v.inv.filter(k=>pictures[k]&&k!=='Jetpack');
+    const gear=v.inv.filter(k=>pictures[k]&&!['Jetpack','Kit','Bombe','Chaussures rapides'].includes(k));
     return gear.map((k,i)=>k==='Ceinture explosive'?'':
       (pipe(i?'M50 38L80 57':'M50 38L20 57',ink,8)+pipe(i?'M50 38L80 57':'M50 38L20 57','#846145',4)+art(k,i?66:4,v.dope?58:45,30))).join('');
   }
   const pack = `<g class="pack" transform="translate(9 22) scale(.93)" stroke="${ink}" stroke-width="2.5">
     <path d="M25 14L45 22V37L24 36Z" fill="#435776"/>${nozzle}<g transform="translate(15 -4)">${nozzle}</g></g>`;
-  return {icon,art,worn,pack};
+  return {icon,art,worn,pack,has:k=>Object.hasOwn(pictures,k)};
 })();

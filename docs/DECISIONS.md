@@ -92,3 +92,7 @@ La construction attribue le même horodatage UTC à la page, au manifeste de ver
 Le jetpack reste dans son emplacement après chaque vol. Chaque vol coûte toujours une action et respecte la portée, les restrictions de déplacement et les effets à l’atterrissage déjà en vigueur. Les transferts et les pertes d’équipement restent inchangés.
 
 Le nom affiché devient « Stéroïde ». La clé Dopant reste stable pour les salons, le codec Rust et les replays. Le rendu reprend le même dessin SVG en boutique, sur la fiche et au sol. La caisse utilise le fichier de la carte.
+
+## 14 décembre 2026 — Boutique unifiée
+
+La rubrique Équipements regroupe visuellement les armures, les accessoires et les objets. Leurs tables restent distinctes dans le moteur pour conserver leurs identifiants. Le nombre d’emplacements et les prix sont inchangés. Le plastron représente les points d’armure restants.

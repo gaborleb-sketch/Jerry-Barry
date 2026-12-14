@@ -244,7 +244,7 @@ const Stick = (() => {
      ${Equipment.worn(v)}
      <path d="M50 32V61" stroke="${dark}" stroke-width="15"/>
      <path d="M50 31V61" stroke="${color}" stroke-width="${dope ? 14 : 10}"/>
-     ${v.armor ? `<g class="plate"><path d="M${v.armor > 1 ? "33 36H67L62 60H37Z" : "39 37H61L58 57H42Z"}" fill="#355571" stroke="${dark}" stroke-width="2"/><path d="M44 40l6 4 6-4" stroke="#90d7ff" stroke-width="3" fill="none"/></g>` : ""}
+     ${v.armor ? `<g class="plate">${v.armor>1 ? Equipment.art("Lourde",29,25,42) : Equipment.art("Légère",33,28,34)}</g>` : ""}
      <g class="helmet"><circle cx="50" cy="21" r="13.5" fill="${color}" stroke="${dark}" stroke-width="2.5"/><path d="M46 21h16" stroke="${dark}" stroke-linecap="round" stroke-width="7"/><path d="M54 19.8h6" stroke="${dope ? "#ff3b30" : "#fff"}" stroke-width="${dope ? 3 : 2}" stroke-linecap="round"/></g>
      ${dope ? angry : ""}
      ${v.inv.includes("Ceinture explosive") ? Equipment.art("Ceinture explosive",32,43,36) : ""}
@@ -264,6 +264,7 @@ const Stick = (() => {
         fist.setAttribute("stroke-width", "3");
       }
     }
+    svg.dataset.projectile = v.inv.find(k=>["Molotov","Flashbang","Explosive","Fumigène"].includes(k)) || "";
     svg.dataset.equip = w;
     svg.dataset.fast = fast ? "1" : "";
     svg.dataset.left = v.t === "B" ? "1" : "";
@@ -281,6 +282,7 @@ const Stick = (() => {
   function pose(svg, act, t) {
     const mirror = portraits.get(svg);
     if (mirror?.isConnected) {
+      mirror.dataset.projectile = svg.dataset.projectile;
       mirror.dataset.left = svg.dataset.left;
       mirror.dataset.vertical = svg.dataset.vertical || "0";
       pose(mirror, act, t);
@@ -403,13 +405,8 @@ const Stick = (() => {
       R = [38 + 48 * u, 39 - 35 * sin((0.13 + u * 0.85) * pi)];
       L = [34, 58];
       lean += -9 + 20 * u;
-      if (t < 0.34)
-        visual =
-          '<circle cx="' +
-          R[0] +
-          '" cy="' +
-          (R[1] - 4) +
-          '" r="6" fill="#ffd565" stroke="#132535" stroke-width="2"/>';
+      if (t < 0.32)
+        visual = Equipment.art(svg.dataset.projectile || "Explosive",R[0]-12,R[1]-16,24);
     }
     if (act === "hit" || act === "break") {
       lean -= 19 * sin(pi * Math.min(t * 2, 1));
@@ -427,12 +424,7 @@ const Stick = (() => {
     }
     if (act === "throw" && t >= 0.34 && svg.closest("#studio")) {
       const q = (t - 0.34) / 0.66;
-      effect +=
-        '<circle cx="' +
-        (65 + 37 * q) +
-        '" cy="' +
-        (8 - 32 * sin(q * pi) + 65 * q) +
-        '" r="5" fill="#ffdc70" stroke="#12212e" stroke-width="2"/>';
+      effect += Equipment.art(svg.dataset.projectile || "Explosive",55+37*q,-2-32*sin(q*pi)+65*q,20);
     }
     if (act === "flash") {
       hide = true;
@@ -455,8 +447,7 @@ const Stick = (() => {
       L = [46, 69];
       R = [61, 70 + 3 * swing];
       if (act !== "pick")
-        visual =
-          '<rect x="44" y="66" width="18" height="11" rx="2" fill="#2b2c2d" stroke="#ffd27a" stroke-width="2"/>';
+        visual = Equipment.art(act==="plant" ? "Bombe" : "Kit",40,57,26);
       if (act !== "pick")
         effect =
           '<rect x="26" y="86" width="48" height="5" rx="2" fill="#122231"/><rect x="26" y="86" width="' +
@@ -596,7 +587,7 @@ const Stick = (() => {
         (1 - t) +
         '"/>';
     if (nodes.plate)
-      nodes.plate.style.opacity = act === "break" ? 1 - ease(t * 3) : 1;
+      nodes.plate.style.opacity = act === "break" && svg.closest("#studio") ? 1 - ease(t * 3) : 1;
     if (act === "watch")
       effect +=
         '<path d="M76 25l9 5 -9 5 M85 25l9 5 -9 5" transform="translate(' +
@@ -630,12 +621,13 @@ const Stick = (() => {
     jobs.set(svg, tick);
     requestAnimationFrame(tick);
   }
-  function cue(board, v, act, delay = 0, target = null) {
+  function cue(board, v, act, delay = 0, target = null, projectile = null) {
     if (!v) return;
     const svg = board.querySelector(
       '.pawn[data-unit="' + CSS.escape(v.id) + '"] .actor',
     );
     if (!svg) return;
+    if (projectile) svg.dataset.projectile = projectile;
     if (v.dog || act === "punch")
       svg.dataset.vertical =
         target && target.x === v.x ? Math.sign(target.y - v.y) : 0;

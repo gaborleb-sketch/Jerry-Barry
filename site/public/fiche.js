@@ -1,21 +1,6 @@
 // The card reads the selected unit on each render. Only drawer visibility is UI state.
 const fiche = (() => {
   let pinned = null;
-  const paths = {
-    Kit: "M4 9h24v18H4z M11 9V5h10v4 M4 15h24 M10 14v4m12-4v4 M13 22h6",
-    Bombe:
-      "M4 8h24v20H4z M9 8V5q0-4 5-2l6 5 M8 12h16v7H8z M11 15h1m4 0h1m4 0h1 M10 23h3m5 0h4",
-    Explosive:
-      "M12 9V5h8v4 M18 5h6l4 7 M11 10Q5 16 8 24Q16 32 24 24Q27 16 21 10Z M9 16h14M8 22h16 M16 11v16",
-    Flashbang:
-      "M10 10h12v18H10z M13 10V5h8l6 6 M16 13l-3 6h6l-3 6 M4 7l2 2M5 16H2M26 17h4",
-    Molotov:
-      "M13 11h6v5l4 5v8H9v-8l4-5z M10 23h12 M16 11q-5-3 1-9q0 4 4 4q2 4-5 5",
-    Fumigène:
-      "M10 13h12v15H10z M10 18h12M10 24h12 M16 10c-8-4 8-4 0-8 M23 10c-4-3 4-3 2-6",
-    "Chaussures rapides":
-      "M4 24h24v-5l-8-2-6-7-5 3v6H4z M4 28h24 M2 9h6M3 14h3",
-  };
   function svg(view, content) {
     const image = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     image.setAttribute("viewBox", view);
@@ -36,8 +21,8 @@ const fiche = (() => {
     if (item === "Kit" || item === "Bombe") cell.classList.add("rpgGoal");
     if (!item) cell.classList.add("rpgEmpty");
     const emblem = el("span");
-    if (item && typeof OBJETS !== "undefined" && item in OBJETS) emblem.append(objetIcon(item));
-    else emblem.append(symbol(paths[item] || "M8 16h16M16 8v16"));
+    if (Equipment.has(item)) emblem.append(objetIcon(item));
+    else emblem.append(symbol("M8 16h16M16 8v16"));
     cell.append(
       el("small", "Équipement " + index),
       emblem,
@@ -83,6 +68,7 @@ const fiche = (() => {
       ),
       meter(v.armor, "ARM", "M16 3 28 8V15Q27 24 16 29Q5 24 4 15V8Z M16 8V23"),
     );
+    if (v.armor) top.lastChild.firstChild.replaceWith(objetIcon(v.armor>1?"Lourde":"Légère"));
     if (v.dog) {
       const dog = figure(v);
       dog.style.gridColumn = "span 2";
