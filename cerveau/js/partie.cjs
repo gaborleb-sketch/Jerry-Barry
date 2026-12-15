@@ -29,6 +29,7 @@ const hideDeploy=(s,me)=>{const x=hideShop(s,me);for(const u of x.units)if(u.t!=
 async function jouer(joueurs,{graine=1,argent=500}={}){
  for(const t of ['J','B']){const b=joueurs[t];if(b.type==='cerveau'){await b.ask('NEW');await b.ask('SEED '+graine);await b.ask('BUDGET '+b.reflexion.join(' '))}}
  E.init({budget:argent});
+ if(process.env.JB_REALISTE==='1')E.s.realiste=true; // mode réaliste (15 décembre, phase de test)
  let hist=[],plan=[],steps=0,ms={J:0,B:0},refus=0;
  while(E.s.stage!=='matchEnd'&&steps++<5000){
   const s=E.s;

@@ -201,7 +201,7 @@ fn reach(s: &State, ui: usize) -> Vec<(i32, i32)> {
 /// Dégâts d'un tir de `e` placé en (rx,ry) sur la case (ux,uy) ; (dégâts, ignore l'armure)
 fn hit(s: &State, e: usize, rx: i32, ry: i32, ux: i32, uy: i32, team_u: u8) -> (i32, bool) {
   let eu = &s.units[e];
-  if !aligned(rx, ry, ux, uy) || dist(rx, ry, ux, uy) == 0 { return (0, false) }
+  if (!aligned(rx, ry, ux, uy) && !s.realiste) || dist(rx, ry, ux, uy) == 0 { return (0, false) }
   let d = dist(rx, ry, ux, uy);
   // dopé : seulement le coup de poing (2, l'armure absorbe) ; neutralisé par un taser : rien
   if eu.gene() { return if eu.dope > 0 && !eu.tase && !eu.dog() && d == 1 && s.ray(rx, ry, Some(e), ux, uy, 1, false, true, false) { (2, false) } else { (0, false) } }
@@ -212,9 +212,9 @@ fn hit(s: &State, e: usize, rx: i32, ry: i32, ux: i32, uy: i32, team_u: u8) -> (
   if eu.blind > 0 { return knife }
   if eu.w == AWP && s.units.iter().any(|z| z.alive() && z.team == team_u && dist(rx, ry, z.x, z.y) <= 1) { return knife }
   let ok = match eu.w {
-    FLAMMES => d <= 3 && s.ray(rx, ry, Some(e), ux, uy, 3, true, true, false),
-    ROQUETTES => s.ray(rx, ry, Some(e), ux, uy, 3, false, false, true),
-    k => s.ray(rx, ry, Some(e), ux, uy, w(k).r, false, false, false),
+    FLAMMES => if s.realiste { s.ligne_flammes(rx, ry, ux, uy).contains(&(idx(ux, uy) as u16)) } else { d <= 3 && s.ray(rx, ry, Some(e), ux, uy, 3, true, true, false) },
+    ROQUETTES => s.ray_libre(rx, ry, Some(e), ux, uy, 3, false, false, true, s.realiste),
+    k => s.ray_libre(rx, ry, Some(e), ux, uy, w(k).r, false, false, false, s.realiste),
   };
   if !ok { return knife }
   let dmg = match eu.w { MINIGUN => (eu.cad + 1).min(3), k => w(k).d };

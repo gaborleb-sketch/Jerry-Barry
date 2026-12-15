@@ -1,5 +1,23 @@
 # Décisions du projet
 
+## 15 décembre 2026 — Deux joueurs sur la tablette : retour en arrière et triche (phase de test)
+
+- Demande de Gabin : un bouton pour annuler ses dernières actions et un panneau de triche en partie à deux.
+- Seulement en partie locale à deux (`fresh(false)`) : jamais contre Barry, ni en ligne, ni en replay.
+- Retour en arrière : une photo de la partie après chaque action de la manche. Le tour passe tout seul après 2 actions, donc on peut revenir sur le tour qui vient de se terminer. Le chronomètre ne recule pas (le compteur de tours, lui, revient avec la partie).
+- Triche, pour l'équipe choisie : +500 € (comptés dans l'argent de départ du round, donc gardés si on annule les achats), +1 unité (10 au plus par équipe, placée dans la zone de départ en jeu), +1 action, soigner, armure lourde. Chaque triche est écrite dans le journal.
+- Affichage : les personnages passent au-dessus des murs, caisses et véhicules, pour que leurs points de vie et leur armure restent visibles.
+
+## 15 décembre 2026 — Rythme rapide / moyen / lent et mode « tir réaliste » (phase de test)
+
+- Demande de Gabin : trois rythmes pour les deux modes de jeu, et un mode réaliste où le tir n'est plus limité aux 8 directions « comme la dame aux échecs ». En phase de test : page d'essai, pas de fusion dans `main` sans demande.
+- **Rythme** : chronomètre 3 / 5 / 10 min pour poser et autant pour désamorcer ; compteur de tours 20 / 30 / 40 tours avant et après la pose. « Lent » = le réglage d'avant (10 min, 40 tours) et reste le choix par défaut ; il n'ajoute rien à l'état de la partie, donc les parties de référence et le niveau normal gelé ne changent pas. Les « paramètres avancés » du compteur restent possibles. Le choix vaut aussi pour les salons en ligne et est gardé au match suivant.
+- **Tir réaliste** : option séparée (« Tir classique / Tir réaliste »), combinable avec les deux modes et les trois rythmes. Tir à 360° : une arme à feu peut viser toute case dans un **cercle** de rayon égal à sa portée (écart en largeur² + écart en hauteur² ≤ portée²). Précisé et confirmé par Gabin : l'AK (portée 4) couvre 48 cases ; pistolet 28, pompe 12, AWP 196. Conséquence acceptée : en diagonale pure, la portée est plus courte qu'en mode classique (2 cases pour une portée 3 ou 4). Une première version (carré de 7 × 7 pour une portée 3) était une erreur de compréhension. La ligne de tir va du centre du tireur au centre de la cible ; quand elle passe pile par un coin, elle se comporte comme une diagonale ordinaire. Murs, caisses, fumée et ennemis sur la ligne bloquent ; les alliés non, comme en ligne droite. Pour un tir aligné, le résultat est exactement celui d'avant.
+- Demande de Gabin : en mode réaliste, **tout ce qui tire** passe à 360°. Lance-flammes : il vise toute case du cercle de 3 et brûle la ligne tireur → case visée, prolongée jusqu'au bord du cercle (arrêtée par un mur ou un obstacle, pas par les unités ni la fumée). Lasso : cercle de 3. Taser et couteau : les 8 cases voisines, déjà dans toutes les directions.
+- Restent comme avant (à confirmer par Gabin) : surveillance (une direction = une ligne, pas tout un quart du plateau) et grenades (losange de 4 cases, déjà dans toutes les directions).
+- Barry difficile comprend les tirs hors alignement (coups proposés et estimation des menaces). Le niveau normal est gelé : il joue ces tirs (le moteur les propose) mais estime encore les menaces en ligne droite. Oméga (facile) ne les cherche pas.
+- Bouclier : un tir hors alignement est bloqué selon sa direction approchée (signe de l'écart en largeur et en hauteur), comme pour les autres attaques.
+
 ## 15 décembre 2026 — Se rendre, Barry ne bloque plus devant les pièges, chiens en trop
 
 - **Règle (demande de Gabin) :** à son tour, une équipe peut se rendre (`abandon` dans `site/regles/regles.js`, bouton « Se rendre » avec confirmation, aussi en salon en ligne : action `surrender`). L'adversaire gagne la manche ; les unités en vie gardent leur équipement.
