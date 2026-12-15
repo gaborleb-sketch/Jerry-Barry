@@ -71,6 +71,9 @@ impl<N: Niveau> Session<N> {
         #[cfg(not(target_arch = "wasm32"))]
         eprintln!("tour : {} positions, valeur {:.1}, {} ms", _n, _v, t0.elapsed().as_millis());
         format!("{}#{}", acts.iter().map(act_text).collect::<Vec<_>>().join(";"), why) }
+      // analyse (hors jeu) : meilleur tour avec objet contre meilleur tour, niveau difficile
+      "DIAG" => { let s = parse_state(rest).unwrap(); let mut plan = crate::difficile::ai::Plan::default();
+        crate::difficile::ai::update_plan(&s, &mut plan, 1); crate::difficile::ai::diag_objets(&s, &plan, &crate::difficile::ai::params()) }
       "PART" => { let mut it = rest.splitn(3, ' ');
         let (k, n): (usize, usize) = (it.next().unwrap().parse().unwrap(), it.next().unwrap().parse().unwrap());
         let s = parse_state(it.next().unwrap()).unwrap(); let me = s.turn;

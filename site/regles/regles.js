@@ -656,6 +656,9 @@ function deployDefaults(t) {
           tase: 0,
           taseMove: false
         });
+  // RÈGLE (15 décembre) : la zone de départ n’a que 16 cases. Les chiens en trop (4 Nonos ou plus) ne sont pas
+  // créés : avant, le dernier restait « vivant » hors de la carte, l'équipe ne pouvait plus être éliminée et Barry plantait.
+  dogs = dogs.slice(0, Math.max(0, a.length - list.length));
   s.units.push(...dogs);
   const zs = deployZones[t === s.attack ? 'attack' : 'defense'];
   const groups = zs.map(z => {
@@ -1169,6 +1172,18 @@ function throwGrenade(u, p, k) {
   } else s.pending.push({ type: k, x: p.x, y: p.y, owner: u.t, source: u.id });
   log(`${u.id} lance ${k}.`);
   reactions();
+  return true;
+}
+// RÈGLE (15 décembre) : se rendre. Le camp qui joue peut abandonner la manche : l'adversaire la gagne
+// (mêmes gains qu'une victoire au temps) et les unités encore en vie gardent leur équipement pour la manche suivante.
+function peutAbandonner(t) {
+  return s.stage === 'play' && t === s.turn;
+}
+function abandon(t) {
+  if (!peutAbandonner(t)) return false;
+  walkClose();
+  finish(enemy(t), `${names[t]} abandonnent`);
+  render();
   return true;
 }
 // RÈGLE (13 décembre) : interdit de passer son tour. On ne peut terminer son tour avant d'avoir joué ses 2 actions

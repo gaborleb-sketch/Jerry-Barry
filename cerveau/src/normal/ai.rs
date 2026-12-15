@@ -418,6 +418,7 @@ pub fn explain_turn(s: &State, plan: &Plan, acts: &[Act], value: f32) -> String 
       Act::End => "fin du tour".into(),
       Act::Item { u, k, p, .. } => format!("{} utilise {} en ({},{})", name(u as usize), NAMES[k as usize], p % 17, p / 17),
       Act::Demonter { u, .. } => format!("{} démonte une caisse", name(u as usize)),
+      Act::Surrender => "abandon de la manche".into(),
     };
     out.push(t);
   }

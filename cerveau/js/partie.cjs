@@ -6,12 +6,16 @@ globalThis.REGLAGES=globalThis.REGLAGES||{molotov:'4_cases',prix_roquettes:500};
 const E=require('./engine.cjs'),C=require('./common.cjs')(E);
 const EXE=process.env.CERVEAU_EXE||path.join(__dirname,'..','target','release','cerveau'+(process.platform==='win32'?'.exe':''));
 
-/** Lance un cerveau Rust du niveau voulu. `reflexion` : [largeur, candidats, riposte, cœurs]. */
-function cerveau(niveau,reflexion){
- const p=spawn(EXE,['serve',niveau],{stdio:['pipe','pipe','pipe']});
- const rl=readline.createInterface({input:p.stdout});const waiting=[];rl.on('line',l=>waiting.shift()(l));
- p.stderr.on('data',d=>{if(process.env.VERBOSE)process.stderr.write(d)});
- return {type:'cerveau',niveau,reflexion,ask:q=>new Promise(r=>{waiting.push(r);p.stdin.write(q+'\n')}),close:()=>p.kill()}
+/** Lance un cerveau Rust du niveau voulu. `reflexion` : [largeur, candidats, riposte, cœurs] ; `exe` : autre programme. */
+function cerveau(niveau,reflexion,exe=process.env.CERVEAU_EXE||EXE){
+ const p=spawn(exe,['serve',niveau],{stdio:['pipe','pipe','pipe']});
+ const rl=readline.createInterface({input:p.stdout});const waiting=[];rl.on('line',l=>waiting.shift()[0](l));
+ // Si le cerveau plante, on rend l'erreur (avec son message) au lieu d'attendre une réponse pour toujours.
+ let err='',mort=null;const tuer=e=>{mort=e;for(const [,j] of waiting.splice(0))j(e)};
+ p.stderr.on('data',d=>{err=(err+d).slice(-2000);if(process.env.VERBOSE)process.stderr.write(d)});
+ p.on('exit',c=>{if(!ferme)tuer(new Error(`cerveau arrêté (code ${c}) : ${err.trim().split('\n').slice(0,3).join(' | ')}`))});
+ p.stdin.on('error',()=>{});let ferme=false;
+ return {type:'cerveau',niveau,reflexion,ask:q=>new Promise((r,j)=>{if(mort)return j(mort);waiting.push([r,j]);p.stdin.write(q+'\n')}),close:()=>{ferme=true;p.kill()}}
 }
 const OMEGA={type:'omega',niveau:'omega',close(){}};
 

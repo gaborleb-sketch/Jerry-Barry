@@ -33,7 +33,7 @@ module.exports=E=>{
    case 'grenade':return `gr ${u} ${ix(a.p)} ${G(a.k)}`;
    case 'watch':return `wa ${u} ${a.d}`;case 'reload':return 'rl '+u;case 'rotate':return `ro ${u} ${a.d}`;
    case 'cash':return 'ca '+u;case 'pickup':return `pk ${u} ${G(a.k)}`;case 'plant':return 'pl '+u;case 'defuse':return 'df '+u;
-   case 'hand':return `ha ${u} ${s.units.findIndex(v=>v.id===a.to)} ${G(a.k)}`;case 'end':return 'en'
+   case 'hand':return `ha ${u} ${s.units.findIndex(v=>v.id===a.to)} ${G(a.k)}`;case 'end':return 'en';case 'surrender':return 'sr'
   }
   throw Error('op '+a.op)
  }
@@ -47,7 +47,7 @@ module.exports=E=>{
    case 'gr':return {op:'grenade',id:id(1),p:P(2),k:K(3)};case 'wa':return {op:'watch',id:id(1),d:n(2)};
    case 'rl':return {op:'reload',id:id(1)};case 'ro':return {op:'rotate',id:id(1),d:n(2)};case 'ca':return {op:'cash',id:id(1)};
    case 'pk':return {op:'pickup',id:id(1),k:K(2)};case 'pl':return {op:'plant',id:id(1)};case 'df':return {op:'defuse',id:id(1)};
-   case 'ha':return {op:'hand',id:id(1),to:id(2),k:K(3)};case 'en':return {op:'end'}
+   case 'ha':return {op:'hand',id:id(1),to:id(2),k:K(3)};case 'en':return {op:'end'};case 'sr':return {op:'surrender'}
   }
   throw Error('action '+t)
  }
