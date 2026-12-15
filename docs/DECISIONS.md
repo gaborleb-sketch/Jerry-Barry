@@ -1,5 +1,13 @@
 # Décisions du projet
 
+## 15 décembre 2026 — Deux joueurs sur la tablette : retour en arrière et triche (phase de test)
+
+- Demande de Gabin : un bouton pour annuler ses dernières actions et un panneau de triche en partie à deux.
+- Seulement en partie locale à deux (`fresh(false)`) : jamais contre Barry, ni en ligne, ni en replay.
+- Retour en arrière : une photo de la partie après chaque action de la manche. Le tour passe tout seul après 2 actions, donc on peut revenir sur le tour qui vient de se terminer. Le chronomètre ne recule pas (le compteur de tours, lui, revient avec la partie).
+- Triche, pour l'équipe choisie : +500 € (comptés dans l'argent de départ du round, donc gardés si on annule les achats), +1 unité (10 au plus par équipe, placée dans la zone de départ en jeu), +1 action, soigner, armure lourde. Chaque triche est écrite dans le journal.
+- Affichage : les personnages passent au-dessus des murs, caisses et véhicules, pour que leurs points de vie et leur armure restent visibles.
+
 ## 15 décembre 2026 — Rythme rapide / moyen / lent et mode « tir réaliste » (phase de test)
 
 - Demande de Gabin : trois rythmes pour les deux modes de jeu, et un mode réaliste où le tir n'est plus limité aux 8 directions « comme la dame aux échecs ». En phase de test : page d'essai, pas de fusion dans `main` sans demande.

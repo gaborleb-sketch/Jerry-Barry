@@ -19,7 +19,7 @@ header{background:#121e28;border-bottom:1px solid #405463;padding:10px 18px;posi
 .board>.cell.fire{background:#e4482380!important;box-shadow:inset 0 0 0 2px #ff9a3e}.board>.cell.smoke{background:#d4dde2bb!important;box-shadow:inset 0 0 0 2px #e6edf0}
 .board>.cell.crate{background:transparent!important}.coverSprite{position:absolute;inset:5%;width:90%;height:90%;object-fit:contain;pointer-events:none;z-index:6}.board .wallEdge{display:none!important}.wallLayer{position:absolute;inset:0;width:100%;height:100%;z-index:7;pointer-events:none;overflow:hidden}
 .board .cashLoot{inset:4%;z-index:6;background:#f3d16f;border:1px solid #fff4b1;border-radius:4px;box-shadow:0 0 0 1px #493914,0 1px 4px #0008;display:flex;flex-direction:column;justify-content:center;align-items:center}.board .cashLoot svg{width:85%;height:72%;flex-shrink:0}.board .cashLoot .cashValue{font-size:clamp(7px,.8vw,11px);font-weight:900;line-height:1;color:#193625;text-shadow:none}.board .cashLoot.occupied{inset:auto 0 0 auto;width:48%;height:46%;z-index:8}.board .cashLoot.occupied .cashValue{display:none}
-.board .pawn{z-index:5}.board .fxlayer{z-index:12}.board .groundLoot:not(.cashLoot){z-index:6}.board .cell .effectCount{z-index:9}.board .cell .flameFX{z-index:2}
+.tricheBox{margin:6px 12px;padding:6px 10px;border:1px dashed #d9a441;border-radius:6px;background:#2a2416;color:#ffe2a3;font-size:13px}.tricheBox summary{cursor:pointer;font-weight:700}.tricheRow{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.tricheRow button{padding:6px 10px}.tricheRow button.on{outline:2px solid #ffd37a}.undoAction{width:100%;margin-top:6px}.board .pawn{z-index:8}.board>.cell:has(>.pawn){isolation:auto}.board .cashLoot.occupied{z-index:9}.board .fxlayer{z-index:12}.board .groundLoot:not(.cashLoot){z-index:6}.board .cell .effectCount{z-index:9}.board .cell .flameFX{z-index:2}
 .menuMap{width:min(440px,100%);aspect-ratio:1;position:relative;margin:10px auto 16px;border:3px solid #333a35;border-radius:3px;overflow:hidden;background:#939387 url('/hangar.svg') center/100% 100%}.menuMap .miniGrid{position:absolute;inset:0;background-image:linear-gradient(to right,#28393040 1px,transparent 1px),linear-gradient(to bottom,#28393040 1px,transparent 1px);background-size:calc(100% / 17) calc(100% / 17)}.menuMap img{position:absolute;width:5.3%;height:5.3%;object-fit:contain;pointer-events:none}.miniCash{position:absolute;width:5.4%;height:5.4%;background:#ffe5a0;border:1px solid #5b4620;border-radius:3px;box-shadow:0 0 4px #ffed90}.miniCash svg{width:100%;height:100%}.cover{margin:12px auto;padding:15px}
 .board .vehicleSprite,.menuMap .vehicleSprite{position:absolute;object-fit:contain;display:block;z-index:4;pointer-events:none;max-width:none;max-height:none;filter:drop-shadow(2px 3px 2px #1119)}.board>.cell.crate:has(.coverSprite){background:transparent!important}.board>.cell.crate.target{box-shadow:inset 0 0 0 2px #fff3bc!important}.board .wallLayer{z-index:7}.menuMap .wallLayer{z-index:7}.menuMap .miniCash{z-index:5}.miniZone{position:absolute;box-sizing:border-box;display:grid;place-items:center;pointer-events:none;z-index:3;font-size:clamp(7px,1vw,12px);font-weight:900;letter-spacing:.03em;text-shadow:0 1px 2px #172021}.miniZone.attack{background:#e2a04b48;border:1px dashed #ffd38a;color:#fff0ca}.miniZone.defense{background:#479fdc48;border:1px dashed #b3e8ff;color:#e3f7ff}
 .netBanner{margin:8px 0 12px;border:1px solid #456576;border-radius:10px;padding:10px;background:#1f303b;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}.netBanner strong{color:#e8c981}.netBanner .netStatus{font-size:13px;color:#afd7ea}.netBox{margin:14px auto;padding:16px;border:1px solid #597782;border-radius:12px;background:#21323e;text-align:center}.netBox h2{margin:6px 0}.netBox input{width:min(100%,240px);font:inherit;text-transform:uppercase;background:#0d1720;color:#fff;border:1px solid #64899b;border-radius:8px;padding:12px;letter-spacing:2px;text-align:center}.netBox .code{font-size:26px;font-weight:900;color:#ffe1a0;letter-spacing:.13em;overflow-wrap:anywhere}.netError{color:#ffb6a9;font-size:13px}.netBox .row{justify-content:center}.netBox button{margin:3px}
@@ -181,7 +181,7 @@ body.gameScreen header button{min-height:31px;padding:4px 8px;font-size:12px}
 .dopeBadge{position:absolute;left:-4px;bottom:-6px;font-size:9px;font-weight:900;background:#2f8f55;color:#eafff0;border-radius:6px;padding:0 3px;z-index:4;white-space:nowrap}
 .taseBadge{position:absolute;right:-5px;bottom:-6px;font-size:12px;background:#3b3a10;color:#ffe066;border-radius:50%;width:16px;height:16px;display:grid;place-items:center;z-index:4;animation:tase .5s steps(2) infinite}
 @keyframes tase{50%{color:#fff;background:#6b6820}}
-</style><link rel="apple-touch-icon" href="/icon.png"><link rel="stylesheet" href="/victory.css"><link rel="stylesheet" href="/fiche.css"><link rel="stylesheet" href="/stick.css"></head><body><header><h1>JERRY / BARRY <small>LAB · V3 Adaptative</small></h1><div class="row"><button onclick="document.getElementById('notesJB').showModal()">Patch notes</button><dialog id="notesJB" style="border:1px solid #597782;border-radius:14px;background:#17242d;color:white;line-height:1.7"><strong>Modes en test · 15 décembre</strong><ul><li>Rythme rapide, moyen ou lent dans le menu. Chronomètre : 3, 5 ou 10 min pour poser, autant pour désamorcer. Compteur de tours : 20, 30 ou 40 tours</li><li>Tir réaliste : les armes à feu tirent à 360°, dans un cercle de rayon égal à la portée (AK 4 → 48 cases, pistolet 3 → 28), si la ligne de tir est dégagée. En diagonale pure, la portée est plus courte (2 cases pour une portée 3 ou 4). Pareil pour le lance-flammes (il brûle toute la ligne visée jusqu’au bord du cercle) et le lasso. Surveillance et grenades ne changent pas</li></ul><strong>Abandon · 15 décembre</strong><ul><li>Bouton « Se rendre » à ton tour : la manche est perdue, tes unités en vie gardent leur équipement</li><li>Barry se rend seulement quand il n’a plus aucune chance, même au mieux (pose ou désamorçage hors délai)</li><li>Barry ne reste plus bloqué devant une mine : il contourne, et fonce quand le temps presse</li><li>Avec 4 Nonos ou plus, les chiens qui ne tiennent pas dans la zone de départ (16 cases) ne sont plus créés</li></ul><strong>Objets · 14 décembre</strong><ul><li>Stéroïde 100 € · +1 PV pendant 2 tours (case orange dans la barre de vie, apparence dopée), seulement se déplacer et frapper au poing</li><li>Trousse de soins 50 € · +1 PV à un allié voisin</li><li>Lasso 100 € · déplace une unité de 1 à 3 cases, bloqué par un bouclier de face</li><li>Barbelés 50 € · 1 dégât à chaque entrée</li><li>Mine 100 € · s’arme en fin de tour, 2 dégâts en zone</li><li>Caisse 25 € · bloque passage et tirs</li><li>Outil de brèche 75 € · ouvre une caisse (pas un véhicule), retire barbelés ou mine</li><li>Jetpack 150 € · réutilisable, 1 action par vol, vole par-dessus murs et caisses</li><li>Taser 100 € · la cible ne peut que se déplacer une fois</li><li>Ceinture explosive 150 € · explose à la mort (sauf couteau) ou à l’activation</li></ul><strong>Équilibrage · 12 décembre</strong><ul><li>Bouclier · bloque absolument tous les dégâts des 3 directions protégées</li><li>AWP · tir impossible seulement si un ennemi est adjacent</li><li>Minigun · 500 €, dégâts 1 puis 2 puis 3 sans retomber</li><li>Double pistolet · 2 dégâts en surveillance</li><li>Lance-flammes · le feu ignore l’armure</li><li>Nonos · 3 chiens, plus d’argent pour un chien tué</li><li>On tire à travers ses alliés</li></ul><strong>Équilibrage · 8 décembre</strong><ul><li>AWP · 400 € → 500 €</li><li>Armure lourde · 250 €</li><li>Grenade explosive · 50 €</li><li>Bouclier · 3 cases par déplacement</li><li>Fusil à pompe · 2 dégâts</li><li>Lance-roquettes · 500 €, cible ennemie obligatoire</li></ul><form method="dialog"><button>Fermer</button></form></dialog><button id="replayOpen" title="Ouvrir un replay de partie">Spectateur</button><button id="new">Nouvelle partie</button><button id="rules">Règles</button><select id="fxRate" aria-label="Vitesse des effets" style="background:#263846;color:white;border:1px solid #536576;border-radius:6px;padding:5px"><option value="0.5">Effets ×0,5</option><option value="1" selected>Effets ×1</option><option value="2">Effets ×2</option></select><button id="pause">Pause</button></div></header><section id="replayBar" class="replaybar" aria-label="Commandes du spectateur" hidden><strong>Spectateur</strong><button id="replayChoose">Ouvrir un replay JSON</button><input id="replayFile" class="replay-file" type="file" accept=".json,application/json"><button id="replayPrev" disabled aria-label="Image précédente">◀</button><button id="replayPlay" disabled>Lire</button><button id="replayNext" disabled aria-label="Image suivante">▶</button><input id="replayRange" type="range" min="0" max="0" value="0" disabled aria-label="Avancement du replay"><select id="replaySpeed" aria-label="Vitesse de lecture"><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select><span id="replayStatus" class="replay-status">Choisis le fichier JSON d’une partie.</span><button id="replayClose">Fermer</button></section><main id="app"></main><script>'use strict';
+</style><link rel="apple-touch-icon" href="/icon.png"><link rel="stylesheet" href="/victory.css"><link rel="stylesheet" href="/fiche.css"><link rel="stylesheet" href="/stick.css"></head><body><header><h1>JERRY / BARRY <small>LAB · V3 Adaptative</small></h1><div class="row"><button onclick="document.getElementById('notesJB').showModal()">Patch notes</button><dialog id="notesJB" style="border:1px solid #597782;border-radius:14px;background:#17242d;color:white;line-height:1.7"><strong>Modes en test · 15 décembre</strong><ul><li>Rythme rapide, moyen ou lent dans le menu. Chronomètre : 3, 5 ou 10 min pour poser, autant pour désamorcer. Compteur de tours : 20, 30 ou 40 tours</li><li>Tir réaliste : les armes à feu tirent à 360°, dans un cercle de rayon égal à la portée (AK 4 → 48 cases, pistolet 3 → 28), si la ligne de tir est dégagée. En diagonale pure, la portée est plus courte (2 cases pour une portée 3 ou 4). Pareil pour le lance-flammes (il brûle toute la ligne visée jusqu’au bord du cercle) et le lasso. Surveillance et grenades ne changent pas</li><li>Deux joueurs sur la tablette : bouton « Retour en arrière » pour annuler la dernière action, même si le tour vient de passer (le chrono ne recule pas)</li><li>Deux joueurs sur la tablette : panneau « Triche » (+500 €, +1 unité, +1 action, soigner, armure lourde) pour l’équipe choisie</li><li>Les murs, caisses et véhicules ne cachent plus les points de vie et l’armure des personnages collés contre eux</li></ul><strong>Abandon · 15 décembre</strong><ul><li>Bouton « Se rendre » à ton tour : la manche est perdue, tes unités en vie gardent leur équipement</li><li>Barry se rend seulement quand il n’a plus aucune chance, même au mieux (pose ou désamorçage hors délai)</li><li>Barry ne reste plus bloqué devant une mine : il contourne, et fonce quand le temps presse</li><li>Avec 4 Nonos ou plus, les chiens qui ne tiennent pas dans la zone de départ (16 cases) ne sont plus créés</li></ul><strong>Objets · 14 décembre</strong><ul><li>Stéroïde 100 € · +1 PV pendant 2 tours (case orange dans la barre de vie, apparence dopée), seulement se déplacer et frapper au poing</li><li>Trousse de soins 50 € · +1 PV à un allié voisin</li><li>Lasso 100 € · déplace une unité de 1 à 3 cases, bloqué par un bouclier de face</li><li>Barbelés 50 € · 1 dégât à chaque entrée</li><li>Mine 100 € · s’arme en fin de tour, 2 dégâts en zone</li><li>Caisse 25 € · bloque passage et tirs</li><li>Outil de brèche 75 € · ouvre une caisse (pas un véhicule), retire barbelés ou mine</li><li>Jetpack 150 € · réutilisable, 1 action par vol, vole par-dessus murs et caisses</li><li>Taser 100 € · la cible ne peut que se déplacer une fois</li><li>Ceinture explosive 150 € · explose à la mort (sauf couteau) ou à l’activation</li></ul><strong>Équilibrage · 12 décembre</strong><ul><li>Bouclier · bloque absolument tous les dégâts des 3 directions protégées</li><li>AWP · tir impossible seulement si un ennemi est adjacent</li><li>Minigun · 500 €, dégâts 1 puis 2 puis 3 sans retomber</li><li>Double pistolet · 2 dégâts en surveillance</li><li>Lance-flammes · le feu ignore l’armure</li><li>Nonos · 3 chiens, plus d’argent pour un chien tué</li><li>On tire à travers ses alliés</li></ul><strong>Équilibrage · 8 décembre</strong><ul><li>AWP · 400 € → 500 €</li><li>Armure lourde · 250 €</li><li>Grenade explosive · 50 €</li><li>Bouclier · 3 cases par déplacement</li><li>Fusil à pompe · 2 dégâts</li><li>Lance-roquettes · 500 €, cible ennemie obligatoire</li></ul><form method="dialog"><button>Fermer</button></form></dialog><button id="replayOpen" title="Ouvrir un replay de partie">Spectateur</button><button id="new">Nouvelle partie</button><button id="rules">Règles</button><select id="fxRate" aria-label="Vitesse des effets" style="background:#263846;color:white;border:1px solid #536576;border-radius:6px;padding:5px"><option value="0.5">Effets ×0,5</option><option value="1" selected>Effets ×1</option><option value="2">Effets ×2</option></select><button id="pause">Pause</button></div></header><section id="replayBar" class="replaybar" aria-label="Commandes du spectateur" hidden><strong>Spectateur</strong><button id="replayChoose">Ouvrir un replay JSON</button><input id="replayFile" class="replay-file" type="file" accept=".json,application/json"><button id="replayPrev" disabled aria-label="Image précédente">◀</button><button id="replayPlay" disabled>Lire</button><button id="replayNext" disabled aria-label="Image suivante">▶</button><input id="replayRange" type="range" min="0" max="0" value="0" disabled aria-label="Avancement du replay"><select id="replaySpeed" aria-label="Vitesse de lecture"><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select><span id="replayStatus" class="replay-status">Choisis le fichier JSON d’une partie.</span><button id="replayClose">Fermer</button></section><main id="app"></main><script>'use strict';
 /*@@REGLES@@*/
 function noteCause(){}function onKill(){}function onObjet(){}function onToss(u,p,k){if(!aiSimulating)toss={a:{x:u.x,y:u.y},b:{x:p.x,y:p.y},k}}
 function groundPanel(parent,p){let stuff=s.drops.filter(o=>o.x===p.x&&o.y===p.y),cash=s.brief&&p.x===CASH.x&&p.y===CASH.y;if(!stuff.length&&!cash)return;let a=panel(parent,'Objets au sol · '+String.fromCharCode(65+p.x)+(p.y+1)),list=el('div','','lootList');if(cash){let rr=el('div','','lootRow');rr.append(cashIcon(),el('span','Mallette : +500 € (2 actions)'));list.append(rr)}for(let o of stuff){let rr=el('div','','lootRow');rr.append(Equipment.has(o.k)?objetIcon(o.k):groundIcon(o.k),el('span',nomObjet(o.k)));list.append(rr)}a.append(list);label(a,'Place une unité sur cette case puis utilise une action pour ramasser.');return a}
@@ -1303,6 +1303,98 @@ function versionMenu(){
 const menuWithVersion=menu
 menu=function(){menuWithVersion();if($('app').querySelector('.cover'))versionMenu()}
 let demoFiche=false
+// ── Phase de test, deux joueurs sur la tablette : retour en arrière et triche ──
+// Seulement en partie locale à deux (pas contre Barry, pas en ligne, pas en replay).
+const deuxJoueurs=()=>!!s&&!s.ai&&!net&&!replayData&&!demoFiche
+// Retour en arrière : une photo de la partie après chaque action de la manche (le tour passe tout seul après 2 actions).
+// Le chronomètre n'est pas remis en arrière (pas de temps gratuit).
+let retourPile=[],retourDernier=null,retourCle=null
+const retourSansHorloge=()=>JSON.stringify(s,(k,v)=>k==='clock'||k==='turnTime'?undefined:v)
+function retourVider(){retourPile=[];retourDernier=null;retourCle=null}
+function noterRetour(){
+ if(!deuxJoueurs()||s.stage!=='play'){retourVider();return}
+ if(moving||s.walk)return
+ const cle=s.round
+ const cmp=retourSansHorloge()
+ if(cle!==retourCle){retourPile=[];retourCle=cle;retourDernier={full:JSON.stringify(s),cmp};return}
+ if(retourDernier&&cmp===retourDernier.cmp)return
+ if(retourDernier)retourPile.push(retourDernier)
+ if(retourPile.length>40)retourPile.shift()
+ retourDernier={full:JSON.stringify(s),cmp}
+}
+function peutRetour(){
+ if(!deuxJoueurs()||s.stage!=='play'||moving||paused||!retourDernier)return false
+ return retourPile.length>0||retourSansHorloge()!==retourDernier.cmp
+}
+function retourArriere(){
+ if(!peutRetour())return
+ let cible
+ if(retourSansHorloge()!==retourDernier.cmp)cible=retourDernier
+ else{cible=retourPile.pop();retourDernier=cible}
+ const clock=s.clock,turnTime=s.turnTime,chrono=s.mode!=='tours'
+ s=JSON.parse(cible.full)
+ if(chrono){s.clock=clock;s.turnTime=turnTime}
+ fx=[];mode='move';item='';lasso=null;shieldPreview=null;previewWatch=null;inspected=null;inspectedGround=null
+ if(selected&&!unit(selected))selected=null
+ log('Retour en arrière : dernière action annulée.')
+ retourDernier={full:JSON.stringify(s),cmp:retourSansHorloge()}
+ save();render()
+}
+// Triche : argent, unités en plus, actions, soins.
+let tricheOuverte=false,tricheEquipe='J'
+function tricheUnite(t){
+ const own=humans(t)
+ if(own.length>=10)return
+ let n=1;while(unit(t+n))n++
+ const u={id:t+n,t,dog:false,x:-1,y:-1,hp:2,armor:0,w:'Pistolet',inv:[],loaded:true,cad:0,watch:null,shield:t===s.attack?0:4,blind:0,dope:0,dopeHp:0,tase:0,taseMove:false}
+ if(s.stage==='deploy'||s.stage==='play'){
+  let place=null
+  for(let y=0;y<N&&!place;y++)for(let x=0;x<N&&!place;x++)if(spawn(t===s.attack,x,y)&&!solid(x,y)&&!at(x,y))place={x,y}
+  for(let y=0;y<N&&!place;y++)for(let x=0;x<N&&!place;x++)if(!solid(x,y)&&!at(x,y))place={x,y}
+  if(!place)return
+  Object.assign(u,place)
+ }
+ u.shopOrigin={w:u.w,armor:u.armor,inv:[],loaded:true,cad:0}
+ s.units.push(u)
+ log('Triche : '+names[t]+' reçoivent une unité en plus ('+u.id+').')
+}
+function triche(quoi){
+ const t=tricheEquipe
+ if(quoi==='argent'){s.money[t]+=500;ledger()[t].start+=500;log('Triche : +500 € pour '+names[t]+'.')}
+ if(quoi==='unite')tricheUnite(t)
+ if(quoi==='action'&&s.stage==='play'&&s.turn===t){s.ap++;log('Triche : +1 action pour '+names[t]+'.')}
+ if(quoi==='soin'){for(const u of s.units)if(u.t===t&&alive(u))u.hp=Math.max(u.hp,2);log('Triche : '+names[t]+' soignés.')}
+ if(quoi==='armure'){for(const u of humans(t))if(alive(u))u.armor=2;log('Triche : armure lourde pour '+names[t]+'.')}
+ save();render()
+}
+function outilsDeuxJoueurs(){
+ const app=$('app')
+ if(!deuxJoueurs()||!['shop','deploy','play'].includes(s.stage))return
+ const rendre=app.querySelector('button.surrender')
+ if(rendre&&s.stage==='play'){
+  const r=btn('↶ Retour en arrière',retourArriere,!peutRetour(),'undoAction')
+  r.title='Annule la dernière action (même si le tour vient de passer) (deux joueurs, phase de test)'
+  rendre.after(r)
+ }
+ const top=app.querySelector('.topmsg')
+ if(!top)return
+ const box=el('details','','tricheBox')
+ box.open=tricheOuverte
+ box.addEventListener('toggle',()=>{tricheOuverte=box.open})
+ box.append(el('summary','Triche (phase de test · deux joueurs)'))
+ const ligne=el('div','','tricheRow')
+ for(const t of ['J','B'])ligne.append(btn(names[t],()=>{tricheEquipe=t;render()},false,tricheEquipe===t?'on':''))
+ ligne.append(
+  btn('+500 €',()=>triche('argent')),
+  btn('+1 unité',()=>triche('unite'),humans(tricheEquipe).length>=10),
+  btn('+1 action',()=>triche('action'),s.stage!=='play'||s.turn!==tricheEquipe||moving),
+  btn('Soigner',()=>triche('soin'),s.stage!=='play'),
+  btn('Armure lourde',()=>triche('armure'))
+ )
+ box.append(ligne)
+ top.after(box)
+}
+{const renduAvantOutils=render;render=function(){if(s&&!aiSimulating)noterRetour();renduAvantOutils();if(s&&!aiSimulating)outilsDeuxJoueurs()}}
 menu();
 if(!net && new URLSearchParams(location.search).get('boutique')==='demo'){
  demoFiche=true
