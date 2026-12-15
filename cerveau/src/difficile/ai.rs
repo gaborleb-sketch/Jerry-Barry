@@ -172,7 +172,7 @@ pub const PNAMES: [&str; 27] = ["materiel","frappe","menace","tours_pose","attaq
   "obj_soins","obj_controle","obj_pieges","obj_mobilite"];
 // Poids réglés automatiquement (SPSA, 500 essais, 13 déc. 2026) : +181 Elo contre normal sur 200 parties.
 // Les 4 derniers (15 déc.) : valeur de garder un objet de la série 1 (soins : trousse, dopant ; contrôle : lasso, taser ;
-// pièges : mine, barbelés, caisse, brèche ; mobilité : jetpack, ceinture). Un objet utilisé doit rapporter plus que de le garder. Réglés par SPSA sur 119 essais (238 parties) en partant de 0.10, 0.12, 0.06, 0.10.
+// pièges : mine, barbelés, caisse, brèche ; mobilité : jetpack, ceinture). Un objet utilisé doit rapporter plus que de le garder. Réglés par SPSA sur 119 essais (15 déc.). Un 2e réglage (120 essais, avec les places réservées aux objets) donnait la même force mais deux fois moins d’objets utilisés : écarté, Gabin veut de la diversité d’objets à force égale.
 // Poids d'origine (ceux du niveau normal) : 1.1, 0.9, 0.25, 0.35, 0.01, 0.025, 1.0, 0.12, 0.02, 0.012, 3.0, 0.1, 0.004, 0.5, 0.05, 1.0, 0.45, 0.22, 1.0, 0.5, 0.35, 4.0, 0.12
 impl Default for Params { fn default() -> Self { Params { v: vec![1.704, 0.8582, 0.08523, 0.4926, 0.01056, 0.02482, 1.111, 0.1249, 0.02738, 0.01154, 2.555, 0.09146, 0.004609, 0.5174, 0.07512, 0.7818, 0.6038, 0.2752, 0.899, 0.5806, 0.261, 3.332, 0.1076, 0.075, 0.108, 0.033, 0.064] } } }
 // Poids en service : ceux par défaut, ou ceux envoyés par la commande PARAMS (réglage automatique).
@@ -447,6 +447,26 @@ pub fn prune(s: &State, acts: Vec<Act>) -> Vec<Act> {
 
 pub struct Turn { pub acts: Vec<Act>, pub st: State, pub v: f32 }
 
+/// Objet utilisé dans ce tour (le premier), s'il y en a un.
+fn objet_du_tour(acts: &[Act]) -> Option<u8> { acts.iter().find_map(|a| if let Act::Item { k, .. } = a { Some(*k) } else { None }) }
+/// Places réservées aux objets : un objet rapporte surtout aux tours suivants (piège, caisse, lasso puis tir),
+/// donc au premier coup d'œil il est classé loin (rang ~340 sur des parties réelles) et n'était jamais examiné.
+/// On garde, en plus des `n` premiers, les `par_objet` meilleurs tours de chaque objet (au plus `maxi` en tout).
+const RESERVE_PAR_OBJET: usize = 2;
+const RESERVE_MAXI: usize = 8;
+fn garder<T>(v: &mut Vec<T>, n: usize, objet: impl Fn(&T) -> Option<u8>) {
+  if v.len() <= n { return }
+  let mut compte = [0usize; 32];
+  let mut extra = vec![];
+  for i in n..v.len() {
+    if extra.len() >= RESERVE_MAXI { break }
+    if let Some(k) = objet(&v[i]) { let c = &mut compte[k as usize & 31]; if *c < RESERVE_PAR_OBJET { *c += 1; extra.push(i) } }
+  }
+  let mut j = n;
+  for i in extra { v.swap(j, i); j += 1 }
+  v.truncate(j);
+}
+
 /// Tous les tours (1 ou 2 actions) du camp qui joue ; `maxi` : ce camp est `me`.
 pub fn gen_turns(s: &State, me: u8, plan: &Plan, p: &Params, beam: usize) -> Vec<Turn> {
   let maxi = s.turn == me;
@@ -461,7 +481,7 @@ pub fn gen_turns(s: &State, me: u8, plan: &Plan, p: &Params, beam: usize) -> Vec
     if t.st.stage != PLAY || t.st.turn != s.turn { done.push(t) } else { half.push(t) }
   }
   half.sort_by(|a, b| key(a.v).partial_cmp(&key(b.v)).unwrap());
-  half.truncate(beam);
+  if maxi { garder(&mut half, beam, |t| objet_du_tour(&t.acts)) } else { half.truncate(beam) }
   for h in &half {
     for a in prune(&h.st, h.st.choices()) {
       let mut x = h.st.clone();
@@ -545,9 +565,10 @@ fn best_follow(s: &State, me: u8, plan: &Plan, p: &Params, beam: usize, beta: f3
 /// Mêmes décisions que le niveau normal, mais avec coupure alpha (beaucoup moins de positions examinées).
 pub fn decide(s: &State, plan: &Plan, p: &Params, b: &Budget) -> (Vec<Act>, f32, usize) {
   let me = s.turn;
-  let ours = gen_turns(s, me, plan, p, b.beam);
+  let mut ours = gen_turns(s, me, plan, p, b.beam);
   let n0 = ours.len();
-  let cands: Vec<&Turn> = ours.iter().take(b.cands).collect();
+  garder(&mut ours, b.cands, |t| objet_du_tour(&t.acts));
+  let cands: Vec<&Turn> = ours.iter().collect();
   // valeurs déjà connues, par rang : la coupure d'un candidat n'utilise que les candidats mieux classés que lui,
   // ce qui garantit exactement le même choix que sans coupure.
   let known: std::sync::Mutex<Vec<Option<f32>>> = std::sync::Mutex::new(vec![None; cands.len()]);
@@ -601,7 +622,7 @@ pub fn decide_part(s: &State, plan: &Plan, p: &Params, beam: usize, cands: usize
   let me = s.turn;
   let mut ours = gen_turns(s, me, plan, p, beam);
   let n0 = ours.len();
-  ours.truncate(cands);
+  garder(&mut ours, cands, |t| objet_du_tour(&t.acts));
   let mut out = vec![];
   let mut alpha = f32::NEG_INFINITY;
   for i in (k..ours.len()).step_by(n.max(1)) {
@@ -670,4 +691,19 @@ pub fn explain_turn(s: &State, plan: &Plan, acts: &[Act], value: f32) -> String 
   }
   out.push(format!("Estimation après la riposte prévue : {:.0}/100.", value.clamp(0.0, 100.0)));
   out.join(" · ")
+}
+
+/// Outil d'analyse (commande DIAG, jamais utilisé pour jouer) : compare le meilleur tour avec le meilleur tour
+/// qui utilise un objet. Rend « valeur_meilleur rang_objet valeur_objet objet », ou « - » sans objet utilisable.
+pub fn diag_objets(s: &State, plan: &Plan, p: &Params) -> String {
+  let me = s.turn;
+  let ours = gen_turns(s, me, plan, p, 60);
+  let val = |t: &Turn| if t.st.stage != PLAY || t.st.turn == me { t.v } else { reply_min(&t.st, me, plan, p, 30, f32::NEG_INFINITY).map_or(t.v, |r| r.min(t.v + 1000.0)) };
+  let objet = |t: &Turn| t.acts.iter().find_map(|a| if let Act::Item { k, .. } = a { Some(*k) } else { None });
+  let items: Vec<usize> = (0..ours.len()).filter(|&i| objet(&ours[i]).is_some()).collect();
+  if items.is_empty() { return "-".into() }
+  let best = ours.iter().take(32).map(|t| val(t)).fold(f32::NEG_INFINITY, f32::max);
+  let mut bi = (f32::NEG_INFINITY, 0usize, 0u8);
+  for &i in items.iter().take(6) { let v = val(&ours[i]); if v > bi.0 { bi = (v, i, objet(&ours[i]).unwrap()) } }
+  format!("{:.2} {} {:.2} {}", best, bi.1, bi.0, bi.2)
 }
