@@ -356,7 +356,10 @@ impl State {
     }
     if u.blind > 0 || !u.loaded { return false }
     if u.w == AWP && self.live(enemy(u.team)).any(|e| dist(u.x, u.y, self.units[e].x, self.units[e].y) <= 1) { return false }
-    if u.w == FLAMMES { return dist(u.x, u.y, px, py) <= 3 && self.ray(u.x, u.y, Some(ui), px, py, 3, true, true, false) }
+    if u.w == FLAMMES {
+      if self.realiste { let k = idx(px, py) as u16; return self.ligne_flammes(u.x, u.y, px, py).contains(&k) }
+      return dist(u.x, u.y, px, py) <= 3 && self.ray(u.x, u.y, Some(ui), px, py, 3, true, true, false)
+    }
     (u.w == ROQUETTES || v.is_some()) && self.ray_libre(u.x, u.y, Some(ui), px, py, w(u.w).r, false, false, u.w == ROQUETTES, self.realiste)
   }
   fn explosion(&mut self, px: i32, py: i32, src: Src, d: i32) {
@@ -369,8 +372,38 @@ impl State {
     for v in VEHICLES { if v.iter().any(|&(x, y)| destroyed.has(idx(x, y))) { for &(x, y) in v.iter() { destroyed.set(idx(x, y)) } } }
     for i in destroyed.iter().collect::<Vec<_>>() { self.crates.clear(i); self.posees.clear(i) }
   }
+  /// mode réaliste : cases brûlées par le lance-flammes (site/regles/regles.js, `ligneFlammes`)
+  pub fn ligne_flammes(&self, ax: i32, ay: i32, px: i32, py: i32) -> Vec<u16> {
+    let (nx, ny, sx, sy) = ((px - ax).abs(), (py - ay).abs(), (px - ax).signum(), (py - ay).signum());
+    let mut out = vec![];
+    if nx == 0 && ny == 0 { return out }
+    let (mut x, mut y, mut ix, mut iy) = (ax, ay, 0, 0);
+    loop {
+      let c = (1 + 2 * ix) * ny - (1 + 2 * iy) * nx;
+      let (dx, dy) = (if c <= 0 { sx } else { 0 }, if c >= 0 { sy } else { 0 });
+      let (x2, y2) = (x + dx, y + dy);
+      if (x2 - ax).pow(2) + (y2 - ay).pow(2) > 9 || self.solid(x2, y2) { break }
+      if dx != 0 && dy != 0 {
+        if blocked(x, y, x2, y) || blocked(x, y, x, y2) || blocked(x2, y, x2, y2) || blocked(x, y2, x2, y2) || (self.solid(x2, y) && self.solid(x, y2)) { break }
+      } else if blocked(x, y, x2, y2) { break }
+      if dx != 0 { ix += 1 }
+      if dy != 0 { iy += 1 }
+      x = x2; y = y2;
+      out.push(idx(x, y) as u16);
+    }
+    out
+  }
   fn fire_line(&mut self, ui: usize, px: i32, py: i32) {
     let u = self.units[ui];
+    if self.realiste {
+      let mut cells = Cells::default();
+      for k in self.ligne_flammes(u.x, u.y, px, py) {
+        cells.set(k as usize);
+        if let Some(v) = self.at((k % 17) as i32, (k / 17) as i32, None) { self.damage(v, 1, Src::U(ui), false, false, None, true) }
+      }
+      self.effects.push(Effect { fire: true, molotov: false, fd: direction(u.x, u.y, px, py), owner: u.team, left: 2, src: ui as i32, cells });
+      return;
+    }
     let (dx, dy) = ((px - u.x).signum(), (py - u.y).signum());
     let mut cells = Cells::default();
     for i in 1..=3 {
@@ -708,15 +741,16 @@ impl State {
           }
         }
       }
-      // mode réaliste : tirs hors des 8 directions (seulement sur une unité ; les roquettes visent aussi une unité)
+      // mode réaliste : tirs hors des 8 directions (toute case du carré de portée, can_attack décide)
       if self.realiste {
-        for v in 0..self.units.len() {
-          let e = self.units[v];
-          if !e.alive() || v == ui || !inside(e.x, e.y) || aligned(u.x, u.y, e.x, e.y) || !self.can_attack(ui, e.x, e.y, 0) { continue }
-          let p = idx(e.x, e.y) as u16;
+        let r = w(u.w).r.max(1);
+        for dy in -r..=r { for dx in -r..=r {
+          let (px, py) = (u.x + dx, u.y + dy);
+          if !inside(px, py) || aligned(u.x, u.y, px, py) || !self.can_attack(ui, px, py, 0) { continue }
+          let p = idx(px, py) as u16;
           out.push(Act::Attack { u: a, p, kind: 0 });
           if u.w == ASSAUT && self.ap >= 2 { out.push(Act::Attack { u: a, p, kind: 2 }) }
-        }
+        } }
       }
     }
     if self.can_pass() { out.push(Act::End) }
@@ -759,7 +793,7 @@ impl State {
       DOPANT | CEINTURE => ici,
       TROUSSE => v.map_or(false, |v| { let v = &self.units[v]; v.team == u.team && v.hp - v.dope_hp < if v.dog() { 1 } else { 2 } }) && self.voisin(u.x, u.y, px, py),
       TASER => v.map_or(false, |v| self.units[v].team != u.team) && dist(u.x, u.y, px, py) == 1 && self.ray(u.x, u.y, Some(ui), px, py, 1, false, true, false),
-      LASSO => v.is_some() && dist(u.x, u.y, px, py) <= 3 && self.ray(u.x, u.y, Some(ui), px, py, 3, false, false, false),
+      LASSO => v.is_some() && dist(u.x, u.y, px, py) <= 3 && self.ray_libre(u.x, u.y, Some(ui), px, py, 3, false, false, false, self.realiste),
       BARBELES | MINE | CAISSE => self.case_pose(ui, px, py, k),
       BRECHE => self.voisin(u.x, u.y, px, py) && ((self.crates.has(idx(px, py)) && !VEHICLES.iter().any(|v| v.iter().any(|&(a, b)| (a, b) == (px, py)))) || self.piege_en(px, py).is_some()),
       JETPACK => !ici && man(u.x, u.y, px, py) <= u.mobility() && !self.solid(px, py) && self.at(px, py, None).is_none(),

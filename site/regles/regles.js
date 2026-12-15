@@ -448,7 +448,9 @@ const casePose = (u, p, k) =>
 // MODE RÉALISTE (15 décembre, phase de test) : les armes à feu tirent à 360°, sur toute case dans un CERCLE de rayon
 // égal à la portée (écart en largeur² + écart en hauteur² ≤ portée² : 4 de portée = 48 cases, 3 = 28 ; en diagonale
 // pure, 2 cases seulement pour une portée 3 ou 4), si la ligne de tir est dégagée (voir `ray`).
-// Lance-flammes, surveillance, lasso, taser, couteau et grenades ne changent pas.
+// Pareil pour le lance-flammes (il brûle la ligne tireur → case visée, prolongée jusqu'au bord du cercle de 3 : voir
+// `ligneFlammes`) et le lasso (cercle de 3). Taser et couteau : les 8 cases voisines, déjà dans toutes les directions.
+// Surveillance et grenades ne changent pas.
 const RYTHMES = { rapide: { chrono: 180, tours: 20 }, moyen: { chrono: 300, tours: 30 }, lent: { chrono: 600, tours: 40 } };
 const TOURS_DEFAUT = { avant: 40, apres: 40 },
   SECONDES_PAR_TOUR = 16; // horloge indicative pour les IA (un tour de 2 actions ≈ 16 s du mode chrono)
@@ -1002,7 +1004,10 @@ function canAttack(u, p, kind = 'shoot') {
   }
   if (u.blind || !u.loaded) return false;
   if (u.w === 'AWP' && live(enemy(u.t)).some(e => dist(u, e) <= 1)) return false;
-  if (u.w === 'Flammes') return dist(u, p) <= 3 && ray(u, p, { range: 3, through: true, smoke: true });
+  if (u.w === 'Flammes')
+    return realiste()
+      ? ligneFlammes(u, p).includes(key(p.x, p.y))
+      : dist(u, p) <= 3 && ray(u, p, { range: 3, through: true, smoke: true });
   return (u.w === 'Roquettes' || !!v) && ray(u, p, { range: W[u.w].r, empty: u.w === 'Roquettes', libre: realiste() });
 }
 function explosion(p, source, d = 2) {
@@ -1017,7 +1022,56 @@ function explosion(p, source, d = 2) {
   s.posees = s.posees.filter(k => !destroyed.has(k));
   log('Explosion : zone résolue.');
 }
+// mode réaliste : cases brûlées par le lance-flammes. Même ligne que `ray`, du tireur vers la case visée, prolongée
+// tant que la case suivante reste dans le cercle de portée 3 ; elle s'arrête au premier mur ou obstacle (les unités
+// et la fumée ne l'arrêtent pas, comme en ligne droite).
+function ligneFlammes(u, p) {
+  const nx = Math.abs(p.x - u.x),
+    ny = Math.abs(p.y - u.y),
+    sx = Math.sign(p.x - u.x),
+    sy = Math.sign(p.y - u.y),
+    out = [];
+  if (!nx && !ny) return out;
+  let x = u.x,
+    y = u.y,
+    ix = 0,
+    iy = 0;
+  for (;;) {
+    const c = (1 + 2 * ix) * ny - (1 + 2 * iy) * nx,
+      dx = c <= 0 ? sx : 0,
+      dy = c >= 0 ? sy : 0,
+      x2 = x + dx,
+      y2 = y + dy;
+    if ((x2 - u.x) ** 2 + (y2 - u.y) ** 2 > 9 || solid(x2, y2)) break;
+    if (dx && dy) {
+      if (
+        blocked(x, y, x2, y) ||
+        blocked(x, y, x, y2) ||
+        blocked(x2, y, x2, y2) ||
+        blocked(x, y2, x2, y2) ||
+        (solid(x2, y) && solid(x, y2))
+      )
+        break;
+    } else if (blocked(x, y, x2, y2)) break;
+    if (dx) ix++;
+    if (dy) iy++;
+    x = x2;
+    y = y2;
+    out.push(key(x, y));
+  }
+  return out;
+}
 function fireLine(u, p) {
+  if (realiste()) {
+    const cells = ligneFlammes(u, p);
+    for (const k of cells) {
+      const [x, y] = k.split(',').map(Number),
+        v = at(x, y);
+      if (v) damage(v, 1, u, { pierce: true });
+    }
+    s.effects.push({ type: 'fire', cells, owner: u.t, left: 2, source: u.id, flame: true, fd: direction(u, p) });
+    return;
+  }
   let dx = Math.sign(p.x - u.x),
     dy = Math.sign(p.y - u.y),
     cells = [];
@@ -1409,7 +1463,7 @@ function cibleObjet(u, k, p) {
     case 'Taser':
       return !!v && v.t !== u.t && dist(u, p) === 1 && ray(u, p, { range: 1, smoke: true });
     case 'Lasso':
-      return !!v && dist(u, p) <= 3 && ray(u, p, { range: 3 });
+      return !!v && dist(u, p) <= 3 && ray(u, p, { range: 3, libre: realiste() });
     case 'Barbelés':
     case 'Mine':
     case 'Caisse':
@@ -1738,6 +1792,9 @@ function attackValue(u, p, k = 'shoot') {
     targets = s.units.filter(e => alive(e) && cells.includes(key(e.x, e.y)));
   } else if (u.w === 'Double') {
     targets = live(enemy(u.t)).filter(e => canAttack(u, e));
+  } else if (u.w === 'Flammes' && realiste()) {
+    const cells = ligneFlammes(u, p);
+    targets = s.units.filter(e => alive(e) && e !== u && cells.includes(key(e.x, e.y)));
   } else if (u.w === 'Flammes') {
     targets = s.units.filter(
       e =>

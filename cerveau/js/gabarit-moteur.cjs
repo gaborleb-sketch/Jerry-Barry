@@ -889,10 +889,11 @@ function choices(){
     }
    }
   }
-  // mode réaliste : tirs hors des 8 directions, sur une unité
-  if(s.realiste===true)for(const e of s.units)if(alive(e)&&e!==u&&inside(e.x,e.y)&&!aligned(u,e)&&canAttack(u,e,'shoot')){
-   const p={x:e.x,y:e.y};add('attack',u,{p,k:'shoot'});if(u.w==='Assaut'&&s.ap>=2)add('attack',u,{p,k:'burst'})
-  }
+  // mode réaliste : tirs hors des 8 directions (toute case du carré de portée, canAttack décide)
+  if(s.realiste===true){const r=Math.max(W[u.w].r,1);for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
+   const p={x:u.x+dx,y:u.y+dy};if(!inside(p.x,p.y)||aligned(u,p)||!canAttack(u,p,'shoot'))continue;
+   add('attack',u,{p,k:'shoot'});if(u.w==='Assaut'&&s.ap>=2)add('attack',u,{p,k:'burst'})
+  }}
  }
  if(canPass())add('end');return out
 }

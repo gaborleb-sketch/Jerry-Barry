@@ -212,7 +212,7 @@ fn hit(s: &State, e: usize, rx: i32, ry: i32, ux: i32, uy: i32, team_u: u8) -> (
   if eu.blind > 0 { return knife }
   if eu.w == AWP && s.units.iter().any(|z| z.alive() && z.team == team_u && dist(rx, ry, z.x, z.y) <= 1) { return knife }
   let ok = match eu.w {
-    FLAMMES => d <= 3 && s.ray(rx, ry, Some(e), ux, uy, 3, true, true, false),
+    FLAMMES => if s.realiste { s.ligne_flammes(rx, ry, ux, uy).contains(&(idx(ux, uy) as u16)) } else { d <= 3 && s.ray(rx, ry, Some(e), ux, uy, 3, true, true, false) },
     ROQUETTES => s.ray_libre(rx, ry, Some(e), ux, uy, 3, false, false, true, s.realiste),
     k => s.ray_libre(rx, ry, Some(e), ux, uy, w(k).r, false, false, false, s.realiste),
   };

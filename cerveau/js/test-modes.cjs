@@ -70,8 +70,27 @@ scene([['J1',8,8],['J2',9,8],['B1',10,9],['B2',2,14]]);
 T('allié sur la ligne : il ne bloque pas (comme en ligne droite)',!!tir('J1',10,9));
 scene([['J1',8,8],['B1',10,9],['B2',2,14]]);E.s.effects=[{type:'smoke',cells:['9,8'],owner:'B',left:2}];
 T('fumée sur la ligne : tir bloqué',!tir('J1',10,9));
-scene([['J1',8,8,{w:'Flammes'}],['B1',9,10],['B2',2,14]]);
-T('lance-flammes : toujours en ligne droite',!tir('J1',9,10));
+T('lance-flammes (3) sur plateau vide : 28 cases, comme le cercle',visables('Flammes')===28);
+T('lance-flammes : 2 en diagonale oui, 3 en diagonale non',essai('Flammes',2,2)&&!essai('Flammes',3,3));
+scene([['J1',8,8,{w:'Flammes'}],['B3',9,8],['B1',10,9],['B2',0,16]]);E.s.walls=[];
+A(tir('J1',10,9));
+const feu=E.s.effects.find(e=>e.flame);
+T('lance-flammes hors alignement : brûle la ligne 9,8 → 9,9 → 10,9 et touche les 2 ennemis',
+ !!feu&&feu.cells.join(' ')==='9,8 9,9 10,9'&&U('B3').hp===1&&U('B1').hp===1);
+scene([['J1',8,8,{w:'Flammes'}],['B1',9,8],['B2',0,16]]);E.s.walls=[];
+A(tir('J1',9,8));
+T('lance-flammes vers une case voisine : la ligne continue jusqu’au bord du cercle (3 cases)',E.s.effects.find(e=>e.flame)?.cells.join(' ')==='9,8 10,8 11,8');
+scene([['J1',8,8,{w:'Flammes'}],['B1',9,10],['B2',0,16]],{realiste:false});
+T('tir classique : lance-flammes toujours en ligne droite',!tir('J1',9,10));
+const lasso=(x,y)=>find(a=>a.op==='item'&&a.k==='Lasso'&&a.p.x===x&&a.p.y===y);
+scene([['J1',8,8,{inv:['Lasso']}],['B1',10,9],['B2',0,16]]);
+T('lasso : cible hors alignement attrapée (2 à droite, 1 en bas)',!!lasso(10,9));
+scene([['J1',8,8,{inv:['Lasso']}],['B1',11,11],['B2',0,16]]);
+T('lasso : 3 en diagonale hors du cercle',!lasso(11,11));
+scene([['J1',8,8,{inv:['Lasso']}],['B1',10,9],['B2',0,16]],{realiste:false});
+T('tir classique : lasso toujours en ligne droite',!lasso(10,9));
+scene([['J1',8,8,{inv:['Taser']}],['B1',9,9],['B2',0,16]]);
+T('taser : case voisine en diagonale (déjà dans toutes les directions)',!!find(a=>a.op==='item'&&a.k==='Taser'&&a.p.x===9&&a.p.y===9));
 scene([['J1',8,8,{w:'Assaut'}],['B1',10,9],['B2',2,14]]);
 T('assaut : rafale proposée hors alignement',!!tir('J1',10,9,'burst'));
 scene([['J1',8,8,{w:'Roquettes'}],['B1',10,9],['B2',2,14]]);
@@ -89,13 +108,14 @@ let r=graine;Math.random=()=>((r=(r*1103515245+12345)%2147483648)/2147483648);
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const out=['SET 2 '+E.W.Roquettes.p];
 for(let g=0;g<parties;g++){
- E.init({budget:pick([750,2000,4000]),drill:pick([null,'combat','plant']),level:Math.random(),weapon:pick(['Assaut','Pompe','Double','AWP','Roquettes','Minigun','Bouclier'])});
- E.s.realiste=true;
+ E.init({budget:pick([750,2000,4000]),drill:pick([null,'combat','plant']),level:Math.random(),weapon:pick(['Assaut','Pompe','Double','AWP','Roquettes','Minigun','Bouclier','Flammes','Flammes'])});
+ E.s.realiste=true;let donne=-1;
  for(let k=0;k<400;k++){
   const s=E.s;if(s.stage==='matchEnd')break;
   if(s.stage!=='play'){const l=E.choices();E.playAction(l.find(a=>a.op==='finishShop'||a.op==='deployDone')||pick(l));continue}
+  if(donne!==s.round){donne=s.round;for(const u of s.units)if(!u.dog&&u.inv.length<2&&Math.random()<.5)u.inv.push(pick(['Lasso','Taser']))}
   const l=E.choices();
-  const a=Math.random()<.5&&pick(l.filter(x=>x.op==='attack'||x.op==='watch'))||pick(l);
+  const a=Math.random()<.5&&pick(l.filter(x=>x.op==='attack'||x.op==='watch'||x.op==='item'))||pick(l);
   const before=C.ser(s),cs=l.map(x=>C.actText(s,x)).sort().join('|'),at=C.actText(s,a);
   C.playRaw(a);
   out.push('S '+before,'C '+cs,'A '+at,'R '+C.ser(E.s));
@@ -113,6 +133,7 @@ const n=out.filter(l=>l.startsWith('A ')).length;
 const exe=path.join(__dirname,'..','target','release','cerveau'+(process.platform==='win32'?'.exe':''));
 const rep=execFileSync(exe,['verif',f]).toString().trim();
 const m=rep.match(/choix différents (\d+) · résultats différents (\d+)/);
-T(`moteur Rust identique au jeu en mode réaliste sur ${n} coups dont ${horsLigne} tirs hors alignement (${rep})`,!!m&&!+m[1]&&!+m[2]&&horsLigne>50);
+const lassos=out.filter(l=>/^A ob \d+ 23 /.test(l)).length;
+T(`moteur Rust identique au jeu en mode réaliste sur ${n} coups dont ${horsLigne} tirs hors alignement et ${lassos} lassos (${rep})`,!!m&&!+m[1]&&!+m[2]&&horsLigne>50);
 console.log(`\n${ok} réussis, ${ko} échecs`);
 if(ko)process.exit(1);
