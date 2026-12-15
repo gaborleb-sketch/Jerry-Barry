@@ -31,18 +31,63 @@ const Stick = (() => {
     blast: 1050,
     burn: 1050,
   };
-  const poses = {
-    // illustration bounds, tilt, arm anchors, stance width, body lean, kick
-    Pistolet: [46, 37, 48, -8, 55, 57, 60, 52, 16, 2, 7],
-    Double: [26, 24, 70, 0, 33, 45, 68, 54, 22, 0, 7],
-    Pompe: [20, 28, 76, -8, 42, 58, 70, 48, 21, 6, 13],
-    Assaut: [23, 29, 69, -14, 39, 57, 68, 45, 17, 5, 7],
-    AWP: [14, 30, 82, -4, 40, 56, 71, 51, 24, 9, 10],
-    Roquettes: [10, 23, 82, 1, 39, 54, 68, 47, 22, -6, 12],
-    Flammes: [24, 30, 74, -4, 40, 60, 63, 52, 20, 3, 5],
-    Minigun: [16, 30, 77, 1, 37, 56, 66, 57, 25, -5, 4],
-    Bouclier: [31, 31, 69, 0, 51, 54, 69, 43, 19, 7, 5],
-    Nonos: [32, 29, 59, -24, 43, 54, 69, 42, 15, 0, 4],
+  // Chaque dessin est dans le même repère que le personnage. Les points des mains
+  // suivent la transformation du dessin, y compris dans le portrait et en miroir.
+  const steel="#94adc1", gold="#ffb747", navy="#34475f", mint="#71efe0";
+  const paint=(d,c=steel,w=2.7)=>`<path d="${d}" fill="${c}" stroke="${dark}" stroke-width="${w}" stroke-linejoin="round"/>`;
+  const trim=(d,c=ivory,w=2)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+  const pistol=paint("M0 0H30V9H13L9 21H1L4 9H0Z",navy)
+    +paint("M0 0H31V7H0Z",ivory,2)+trim("M6 3h7",gold,3);
+  const toy=(x,y)=>`<g transform="translate(${x} ${y})">${pistol}</g>`;
+  const art={
+    Pistolet:toy(57,36),
+    Double:toy(14,39)+toy(62,36),
+    Pompe:paint("M29 36H53L60 43L46 46L32 51Z","#b7683d")
+      +paint("M50 35H95V42H83V46H53Z",navy)+trim("M54 38H92",ivory)
+      +'<g data-slide="">'+paint("M60 41H78V50H60Z",gold,2)+trim("M65 44v3m5-3v3",dark)+'</g>',
+    Assaut:paint("M31 35H49L55 43L34 47Z",navy)+paint("M48 40H62L67 55L59 58L54 47L48 55L42 52Z",navy)
+      +paint("M43 34H74L80 37H93V42H78L75 46H43Z",steel)
+      +trim("M48 37H62")+paint("M65 38H78V45H65Z",gold,2)+trim("M51 31h8",dark,4),
+    AWP:paint("M24 37H48L55 44L43 52L38 44L26 49Z",navy)
+      +paint("M42 35H78V37H98V42H74L68 46H42Z","#71baa5")
+      +paint("M52 28H70V25H76V35H52Z",navy,2)+trim("M73 28V32",mint,3)+trim("M46 39H64"),
+    Roquettes:paint("M24 31L40 35H79V46H40L24 50Z","#80925c")
+      +paint("M77 31H86L98 40L86 50H77Z","#ff7445")
+      +paint("M40 33H49V48H40ZM66 33H73V48H66Z",gold,2)+trim("M53 38H61"),
+    Flammes:paint("M42 45Q24 65 32 41L36 42Q33 55 42 39Z",navy,2)
+      +paint("M38 40H64V45H82V53H63L57 57H38Z","#e46138")
+      +paint("M76 42L88 39V58L76 54Z",navy)+trim("M81 46v6",gold,3)
+      +paint("M90 50Q89 46 95 43Q94 47 98 50Q95 56 90 50",gold,1.5),
+    Minigun:paint("M55 46V34H71V46H65V40H61V46Z",steel,2)
+      +paint("M32 43H60V62H32Z",navy)+paint("M58 45H94V59H58Z",steel)
+      +trim("M61 49H92M61 55H92",dark,2)
+      +paint("M58 43H65V61H58ZM82 43H88V61H82Z",gold,2)+trim("M37 48h11",gold,3),
+    Bouclier:paint("M59 27H82L88 33V65L74 75L59 67Z",navy)
+      +paint("M64 34H83V42H64Z",mint,2)+trim("M64 52L74 58L83 52M65 60L74 66L82 60",gold,3),
+    Nonos:paint("M38 48C25 49 24 37 32 35C33 25 47 28 45 38L71 39C69 28 83 27 84 36C96 37 92 50 84 49C81 59 69 55 71 48L45 47C45 56 32 56 38 48Z",ivory)
+      +trim("M56 41v4m5-4v4","#df8055",3)
+  };
+  // Mains, écart des pieds, inclinaison, amplitude, attitude au repos, coudes, point d'effet, cadre de l'icône.
+  const poses={
+    Pistolet:[[61,51],[69,46],15,1,7,9,[39,57,58,56],[88,39],[54,31,37,31]],
+    Double:[[20,53],[68,50],21,0,8,-3,[33,56,60,58],[93,39],[11,29,85,36]],
+    Pompe:[[46,46],[70,48],21,4,12,6,[34,55,61,58],[95,38],[26,29,72,28]],
+    Assaut:[[45,49],[69,45],18,3,6,11,[33,51,60,55],[93,39],[28,24,68,38]],
+    AWP:[[42,47],[73,44],23,8,9,4,[27,49,65,56],[98,39],[21,21,80,36]],
+    Roquettes:[[44,48],[69,47],23,-5,11,-4,[36,60,68,58],[98,40],[21,25,80,31]],
+    Flammes:[[42,55],[65,52],20,3,4,5,[29,57,55,63],[94,49],[23,33,78,32]],
+    Minigun:[[40,57],[63,37],25,-5,3,4,[27,58,52,30],[94,52],[29,30,69,36]],
+    Bouclier:[[62,55],[70,45],19,6,2,-5,[38,60,54,53],null,[55,23,37,55]],
+    Nonos:[[43,45],[72,45],16,-2,3,-15,[32,51,64,59],null,[22,23,75,38]]
+  };
+  const oldIcon=svgIcon;
+  svgIcon=function(w){
+    const svg=oldIcon(w);
+    if(Object.hasOwn(art,w)){
+      svg.setAttribute("viewBox",poses[w][8].join(" "));
+      svg.innerHTML=art[w];
+    }
+    return svg;
   };
   const colors = { J: "#55caff", B: "#ff786f" };
   function dogToken(v, hud) {
@@ -215,13 +260,10 @@ const Stick = (() => {
       jet = v.inv.includes("Jetpack"),
       dope = v.dope > 0;
     const color = colors[v.t],
-      w = v.w,
-      arms = poses[w] || poses.Pistolet;
+      w = v.w;
     const gear = jet || bomb || kit || w === "Flammes";
     const tag = (x, width, t, bg, fg) =>
       `<rect x="${x}" y="0" width="${width}" height="22" rx="5" fill="${bg}"/><text x="${x + width / 2}" y="17" font-family="Arial" font-weight="900" font-size="19" text-anchor="middle" fill="${fg}">${t}</text>`;
-    const weapon = (name, box) =>
-      `<g transform="translate(${box[0]} ${box[1]}) rotate(${box[3]} ${box[2] / 2} ${box[2] / 3}) scale(${box[2] / 24})"><path d="${icons[name] || icons.Pistolet}" fill="${ivory}" stroke="${dark}" stroke-width="1.55" paint-order="stroke" stroke-linejoin="round"/></g>`;
     const angry = `<g stroke="${dark}" stroke-linejoin="round" stroke-width="3">
       <path d="M32 29Q15 23 14 42L24 49Q30 46 32 41L37 60H63L68 41Q72 47 76 48L86 42Q85 23 68 29Q50 22 32 29Z" fill="${color}"/>
       <path d="M24 37Q37 27 50 36Q64 26 76 37M50 36V47M31 43Q38 51 50 47Q63 51 69 43M41 54H59" fill="none" stroke-width="2.5"/>
@@ -249,7 +291,7 @@ const Stick = (() => {
      ${dope ? angry : ""}
      ${v.inv.includes("Ceinture explosive") ? Equipment.art("Ceinture explosive",32,43,36) : ""}
      ${limb("armL", 7)}${limb("armR", 7)}
-     <g class="heldProp">${w === "Double" ? weapon("Pistolet", [21, 25, 48, -12]) + weapon("Pistolet", [57, 36, 45, 3]) : weapon(w, arms)}</g>
+     <g class="heldProp">${art[w]||art.Pistolet}</g>
      <g fill="${color}" stroke="${dark}" stroke-width="2"><circle class="handL" r="4.3"/><circle class="handR" r="4.3"/></g>
 
      <g class="extra"></g></g><g class="feet" fill="none" stroke="${fast ? "#ffdc62" : color}" stroke-width="5" stroke-linecap="round"><path/><path/></g>
@@ -313,7 +355,7 @@ const Stick = (() => {
     } = nodes;
     svg.dataset.motion = act;
     const w = svg.dataset.equip,
-      [, , , , lx, ly, rx, ry, width, tilt, kick] = poses[w] || poses.Pistolet;
+      [[lx,ly],[rx,ry],width,tilt,kick,rest,elbows,tip] = poses[w] || poses.Pistolet;
     const swing = sin(t * pi * 4),
       pulse = sin(t * pi),
       run = act === "run",
@@ -324,7 +366,7 @@ const Stick = (() => {
       rot = 0,
       lean = tilt,
       drop = 0,
-      angle = 0,
+      angle = rest,
       ax = 0,
       ay = 0,
       L = [lx, ly],
@@ -339,65 +381,55 @@ const Stick = (() => {
     );
     if (act === "idle") dy = -sin(t * pi * 2) * 1.5;
     if (act === "select") dy = -5 * pulse;
+    const bulk=["Minigun","Roquettes","Bouclier"].includes(w);
+    const stride=bulk?0.68:1;
+    let slide=0, flash="", firing=-1;
     if (run) {
-      lean += 11;
-      dy = -5 * Math.abs(swing);
-      angle = swing * 6;
+      lean += bulk?4:6;
+      dy = -5*stride*Math.abs(swing);
+      ax = 3*stride*swing;
+      ay = -1.5*Math.abs(swing);
+      angle += swing*(bulk?2:4);
+      if(w==="Double"){L[1]+=4*swing;R[1]-=4*swing}
+      if(w==="Bouclier")ax+=3;
     }
     if (watch) {
-      drop = 6 * watch;
-      lean += 6 * watch;
-      ay = -5 * watch;
-      angle = 6 * watch;
+      drop = (bulk?4:6)*watch;
+      lean += 4*watch;
+      ay = (bulk||w==="Double"?-1:-3)*watch;
+      angle = rest*(1-watch)-lean*watch;
     }
     if (act === "shoot") {
-      if (!["Bouclier", "Nonos"].includes(w)) {
-        const n =
-          w === "Minigun" ? 6 : w === "Double" ? 2 : w === "Assaut" ? 3 : 1;
-        const light =
-          t < 0.68 ? Math.max(0, 1 - (((t * n) / 0.68) % 1) * 3) : 0;
-        if (light > 0)
-          visual +=
-            '<path d="M85 45l8 -8 -1 7 11 2 -12 3 2 6Z" fill="#ffdb85" opacity="' +
-            light +
-            '"/>';
+      const beat = w==="Minigun"?6:w==="Assaut"?3:w==="Double"?2:1;
+      const phase=t*beat/.68;
+      const f=t<.68?Math.abs(sin(pi*phase))*(1-t*.58):0;
+      const aim=sin(pi*Math.min(t/.18,1)*.5)*(1-ease((t-.72)/.28));
+      lean-=kick*f*.43;
+      ax=-kick*f*.64;
+      angle=rest*(1-aim)-tilt*aim-kick*f*.64;
+      ay=-2*aim;
+      if(w==="Pompe"){slide=-10*Math.max(0,-sin(2*pi*t));R[0]+=slide}
+      if(w==="Double"){
+        firing=t<.34?0:1;
+        ax=0;angle=rest;
+        (firing?R:L)[1]-=8*f;
       }
-      const beat =
-        w === "Minigun" ? 6 : w === "Assaut" ? 3 : w === "Double" ? 2 : 1;
-      const f =
-        t < 0.68 ? Math.abs(sin((pi * beat * t) / 0.68)) * (1 - t * 0.58) : 0;
-      lean -= kick * f;
-      ax = -kick * f * 0.55;
-      angle = -kick * f;
-      if (w === "Pompe") L[0] -= 16 * Math.max(0, -sin(2 * pi * t));
-      if (w === "Double") {
-        ax = angle = 0;
-        L[1] -= 9 * f * (t < 0.34);
-        R[1] -= 9 * f * (t >= 0.34);
+      if(w==="Bouclier"){ax=8*pulse; lean+=8*pulse;angle=-6*pulse}
+      if(w==="AWP")drop=6*pulse;
+      if(w==="Nonos")angle=rest-26*pulse;
+      if(w==="Flammes")flash=`<g transform="translate(93 49) scale(${pulse})"><path d="M0 0Q15 -16 29 -6L24 0 34 8Q16 14 0 0" fill="#ff7c37"/><path d="M0 0L17 -4L13 2L22 6Z" fill="#fff49c"/></g>`;
+      else if(tip && phase<beat){
+        const light=Math.max(0,1-(phase%1)*2.5);
+        const [x,y]=w==="Double"?(firing?[93,R[1]-11]:[45,L[1]-11]):tip;
+        flash=`<g transform="translate(${x} ${y}) scale(${light})"><path d="M0 0L8 -9L8 -3L21 0L9 3L11 9Z" fill="#ffae37"/><path d="M0 0L6 -3L14 0L6 3Z" fill="#fff8d8"/></g>`;
       }
-      if (w === "Bouclier") {
-        ax = 9 * pulse;
-        lean += 10 * pulse;
-      }
-      if (w === "AWP") drop = 7 * pulse;
-      if (w === "Nonos") angle = -35 * pulse;
-      if (w === "Minigun")
-        visual +=
-          '<path d="M66 ' +
-          (47 + 13 * ((t * 9) % 1)) +
-          'h26" stroke="#feaa47" stroke-width="3"/>';
-      if (w === "Flammes")
-        visual +=
-          '<path transform="translate(82 47) scale(' +
-          pulse +
-          ')" d="M0 0Q15 -16 29 -6L24 0 34 8Q16 14 0 0" fill="#ff7c37"/>';
     }
     if (act === "knife") {
       hide = true;
       lean += 14 * pulse;
       R = [58 + 29 * pulse, 54 - 9 * pulse];
       visual =
-        '<path d="M' + R[0] + " " + R[1] + 'l16 -6 -10 8Z" fill="#fff"/>';
+        `<g transform="translate(${R[0]} ${R[1]}) rotate(${-30+20*pulse})">${paint("M3 -4H24L17 3H3Z",ivory,2)}${trim("M5 -5V5",gold,3)}</g>`;
     }
     if (act === "throw") {
       hide = true;
@@ -462,7 +494,7 @@ const Stick = (() => {
         '<g transform="translate(0 ' +
         -12 * Math.abs(sin(f * pi * 2)) * (1 - f) +
         ')"><rect x="34" y="58" width="32" height="27" rx="4" fill="#251f14" stroke="#ffce6b" stroke-width="2"/>' +
-        weapon(w, [36, 62, 28, 0]) +
+        `<svg x="36" y="61" width="28" height="19" viewBox="${poses[w][8].join(" ")}">${art[w]}</svg>` +
         "</g>";
     }
     if (act === "win") {
@@ -481,11 +513,24 @@ const Stick = (() => {
       lean -= 17 * sin(pi * q);
       L = [28, 37 + 24 * q];
       R = [73, 28 + 30 * q];
-      angle = 60 * q;
+      angle = rest+60*q;
+      if(t<=.48){L=[lx,ly];R=[rx,ry]}
       hide = t > 0.48;
       bodyPose.style.opacity = String(1 - ease((t - 0.63) * 3));
     } else bodyPose.style.opacity = "1";
+    // Laisser le visage lisible même pendant la visée et les rebonds.
+    if(!hide){
+      if(w==="AWP"){ay=6+ay*.3;ax+=4}
+      if(w==="Roquettes")ay+=3;
+      if(w==="Minigun")ay+=4;
+      if(w==="Bouclier")ax+=3;
+      if(w==="Assaut")ay+=2;
+    }else angle=0;
     const strong = svg.classList.contains("doped");
+    if (w==="Pompe") heldProp.querySelector("[data-slide]").setAttribute("transform",`translate(${slide} 0)`);
+    if(flash)visual+=`<g transform="translate(${ax} ${ay}) rotate(${angle} 50 50)">${flash}</g>`;
+    const covered=w==="Bouclier"&&!hide&&!strong;
+    handL.style.visibility=handR.style.visibility=covered?"hidden":"visible";
     if (strong) {
       hide = true;
       if (!dead) {
@@ -522,12 +567,12 @@ const Stick = (() => {
     helmet.setAttribute("transform", `rotate(${-lean * 0.55} 50 21)`);
     for (const [i, leg] of [legL, legR].entries()) {
       const sign = i ? 1 : -1,
-        step = run ? swing * sign : 0;
-      const x = 50 + sign * (strong ? 18 : width) + step * 17,
-        y = 81 - Math.max(0, -step) * 12;
+        step = run ? swing * sign * stride : 0;
+      const x = 50 + sign * (strong ? 18 : width) + step * (strong?13:Math.min(14,33-width)),
+        y = 81 - (run ? Math.max(0,sign*Math.cos(t*pi*4))*12*stride : 0);
       path(
         leg,
-        `M50 ${59 + drop}L${50 + sign * (strong ? 19 : width * 0.64) + drop * 0.68 + step * 8} ${69 + drop * 0.4 - Math.max(0, step) * 10}L${x} ${y}h${sign * 6}`,
+        `M50 ${59 + drop}L${50 + sign * (strong ? 19 : width * 0.64) + drop * 0.68 + step * 7} ${69 + drop * 0.4 - Math.max(0, step) * 10}L${x} ${y}h${sign * 6}`,
       );
       feet.children[i].setAttribute("d", `M${x - 2} ${y}h${sign * 9}`);
       if (fast && run)
@@ -544,12 +589,13 @@ const Stick = (() => {
         gy = 50 + ay + (x - 50) * sin(a) + (y - 50) * Math.cos(a),
         hand = i ? handR : handL;
       if (!strong && w === "Double")
-        heldProp.children[i].style.translate =
-          "0 " + (act === "shoot" ? y - (i ? ry : ly) : 0) + "px";
+        heldProp.children[i].style.translate = "0 " + (y - (i ? ry : ly)) + "px";
+      const elbowX=hide?(gx+50)/2+(i?8:-10):elbows[i*2]+.45*(gx-(i?rx:lx));
+      const elbowY=hide?(gy+37)/2+7:elbows[i*2+1]+.55*(gy-(i?ry:ly));
       path(
         i ? armR : armL,
         strong ? `M${i?71:29} 36Q${i?94:6} ${(gy+24)/2} ${gx} ${gy}` :
-        `M50 37L${(gx + 50) / 2 + (i ? 10 : -12)} ${(gy + 37) / 2 + 7}L${gx} ${gy}`,
+        `M${i?53:47} 37L${elbowX} ${elbowY}L${gx} ${gy}L${gx} ${gy}`,
       );
       hand.setAttribute("cx", gx);
       hand.setAttribute("cy", gy);
@@ -657,13 +703,19 @@ const Stick = (() => {
     const card = document.getElementById("unitLoadout");
     if (card && ghost.dataset.unit === card.dataset.unitId)
       linkPortrait(actor, card.querySelector(".actor"));
-    if (actor?.dataset.equip === "Chien") {
-      requestAnimationFrame(() => {
-        const delta = parseFloat(ghost.style.transform.split("(")[1]);
-        if (delta) actor.dataset.left = delta < 0 ? "1" : "";
-      });
-      animate(actor, "walk", 0, 166, 1);
-    } else animate(actor, "run", 0, 340, 1);
+    if (!actor) return;
+    let lastX=0;
+    const dog=actor.dataset.equip==="Chien";
+    function step(now) {
+      if(!ghost.isConnected)return;
+      const x=parseFloat(ghost.style.transform.split("(")[1])||0;
+      if(x!==lastX)actor.dataset.left=x<lastX?"1":"";
+      lastX=x;
+      if(!reduce.matches)pose(actor,dog?"walk":"run",(Math.max(0,now-start)%360)/360);
+      requestAnimationFrame(step);
+    }
+    const start=performance.now();
+    requestAnimationFrame(step);
   }
   function victoryCast(hero, state, disarmed, play, rate) {
     const team = state.units.filter((v) => v.t === state.roundWinner && v.hp);

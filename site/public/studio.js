@@ -51,7 +51,7 @@
  <div class="transport"><button id="pauseArt">Pause</button><button id="restartArt" aria-label="Rejouer">↻</button><input id="seek" aria-label="Position dans l’animation" type="range" min="0" max="1000" value="0"><select id="rate" aria-label="Vitesse"><option value=".25">× 0,25</option><option value=".5">× 0,5</option><option value="1" selected>× 1</option><option value="2">× 2</option></select></div>
  </section>
  <section class="motions"><h2>Animations</h2><div id="actions"></div></section></div>
- <div class="footnote">Aperçu indépendant de la partie · Les accessoires de l’atelier sont visuels. Le jetpack est un concept.</div>`;
+ <div class="footnote">Aperçu indépendant de la partie · Change de camp pour voir la pose en miroir.</div>`;
   const get = (id) => root.querySelector("#" + id);
   const namesW = {
     Double: "Double",
@@ -245,6 +245,7 @@
     get("px").textContent = "≈ " + size + " px";
   }
   window.addEventListener("resize", resize);
+  if (Object.hasOwn(icons,params.get("arme"))) v.w=params.get("arme");
   if (params.has("chien")) v.w = "Chien";
   if (params.get("effet") === "steroide") get("outfit").value = "Stéroïde actif";
   resize();
