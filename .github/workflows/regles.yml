@@ -47,6 +47,8 @@ jobs:
         run: node js/verifier.cjs
       - name: Objets (série 1) - scénarios et moteur Rust identique avec objets
         run: node js/test-objets.cjs
+      - name: Rythme et tir réaliste - scénarios et moteur Rust identique en tir réaliste
+        run: node js/test-modes.cjs
       - name: Niveau normal du cerveau inchangé (gelé, sert de référence)
         run: node js/empreinte.cjs verifier
       - name: Copie rapide du niveau normal (utilisée par l'arène) identique au normal

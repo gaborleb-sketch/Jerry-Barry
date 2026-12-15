@@ -1,5 +1,14 @@
 # Décisions du projet
 
+## 15 décembre 2026 — Rythme rapide / moyen / lent et mode « tir réaliste » (phase de test)
+
+- Demande de Gabin : trois rythmes pour les deux modes de jeu, et un mode réaliste où le tir n'est plus limité aux 8 directions « comme la dame aux échecs ». En phase de test : page d'essai, pas de fusion dans `main` sans demande.
+- **Rythme** : chronomètre 3 / 5 / 10 min pour poser et autant pour désamorcer ; compteur de tours 20 / 30 / 40 tours avant et après la pose. « Lent » = le réglage d'avant (10 min, 40 tours) et reste le choix par défaut ; il n'ajoute rien à l'état de la partie, donc les parties de référence et le niveau normal gelé ne changent pas. Les « paramètres avancés » du compteur restent possibles. Le choix vaut aussi pour les salons en ligne et est gardé au match suivant.
+- **Tir réaliste** : option séparée (« Tir classique / Tir réaliste »), combinable avec les deux modes et les trois rythmes. Une arme à feu peut viser toute case à sa portée, mesurée comme avant (portée 3 = carré de 7 × 7 autour du tireur, diagonales comprises). La ligne de tir va du centre du tireur au centre de la cible ; quand elle passe pile par un coin, elle se comporte comme une diagonale ordinaire. Murs, caisses, fumée et ennemis sur la ligne bloquent ; les alliés non, comme en ligne droite. Pour un tir aligné, le résultat est exactement celui d'avant.
+- Restent en ligne droite (choix par défaut, à confirmer par Gabin) : lance-flammes, surveillance (une direction = une ligne, pas tout un quart du plateau), lasso, taser, couteau, grenades.
+- Barry difficile comprend les tirs hors alignement (coups proposés et estimation des menaces). Le niveau normal est gelé : il joue ces tirs (le moteur les propose) mais estime encore les menaces en ligne droite. Oméga (facile) ne les cherche pas.
+- Bouclier : un tir hors alignement est bloqué selon sa direction approchée (signe de l'écart en largeur et en hauteur), comme pour les autres attaques.
+
 ## 15 décembre 2026 — Se rendre, Barry ne bloque plus devant les pièges, chiens en trop
 
 - **Règle (demande de Gabin) :** à son tour, une équipe peut se rendre (`abandon` dans `site/regles/regles.js`, bouton « Se rendre » avec confirmation, aussi en salon en ligne : action `surrender`). L'adversaire gagne la manche ; les unités en vie gardent leur équipement.

@@ -889,6 +889,10 @@ function choices(){
     }
    }
   }
+  // mode réaliste : tirs hors des 8 directions, sur une unité
+  if(s.realiste===true)for(const e of s.units)if(alive(e)&&e!==u&&inside(e.x,e.y)&&!aligned(u,e)&&canAttack(u,e,'shoot')){
+   const p={x:e.x,y:e.y};add('attack',u,{p,k:'shoot'});if(u.w==='Assaut'&&s.ap>=2)add('attack',u,{p,k:'burst'})
+  }
  }
  if(canPass())add('end');return out
 }

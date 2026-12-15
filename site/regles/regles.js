@@ -442,14 +442,28 @@ const casePose = (u, p, k) =>
 // bombe il repart à `apres` (40) et baisse de 1 à la fin de chaque tour des DÉFENSEURS. Les actions, réactions et
 // tirs de surveillance ne le font jamais baisser. À 0 : manche perdue pour le camp sous pression (bombe non posée →
 // défenseurs ; bombe active → elle explose, attaquants). Le temps réel ne compte pas dans ce mode.
+// RYTHME (15 décembre, phase de test) : rapide, moyen ou lent, pour les deux modes. Chronomètre : temps pour poser
+// et temps pour désamorcer (3, 5 ou 10 min). Compteur de tours : tours avant et après la pose (20, 30 ou 40).
+// « lent » est le réglage d'avant (10 min / 40 tours) : rien n'est enregistré dans l'état pour lui.
+// MODE RÉALISTE (15 décembre, phase de test) : les armes à feu tirent dans toutes les directions, sur toute case à
+// portée (même mesure de distance qu'avant : 3 de portée = le carré de 7×7 autour du tireur), si la ligne de tir
+// est dégagée (voir `ray`). Lance-flammes, surveillance, lasso, taser et grenades ne changent pas.
+const RYTHMES = { rapide: { chrono: 180, tours: 20 }, moyen: { chrono: 300, tours: 30 }, lent: { chrono: 600, tours: 40 } };
 const TOURS_DEFAUT = { avant: 40, apres: 40 },
   SECONDES_PAR_TOUR = 16; // horloge indicative pour les IA (un tour de 2 actions ≈ 16 s du mode chrono)
 let optionsPartie = null; // choix du menu (page) ; null : reprendre le mode de la partie en cours (serveur)
+// options normalisées { mode, rythme, realiste, avant, apres } ; null quand tout est au réglage d'avant
 function modePartie(o) {
-  if (!o || o.mode !== 'tours') return null;
-  const n = (v, d) => (Number.isInteger(+v) && +v >= 1 && +v <= 99 && v !== '' && v !== null ? +v : d);
-  return { mode: 'tours', avant: n(o.avant, TOURS_DEFAUT.avant), apres: n(o.apres, TOURS_DEFAUT.apres) };
+  if (!o || typeof o !== 'object') return null;
+  const rythme = Object.hasOwn(RYTHMES, o.rythme) ? o.rythme : 'lent',
+    realiste = o.realiste === true;
+  if (o.mode !== 'tours') return rythme === 'lent' && !realiste ? null : { mode: 'chrono', rythme, realiste };
+  const d = RYTHMES[rythme].tours,
+    n = v => (Number.isInteger(+v) && +v >= 1 && +v <= 99 && v !== '' && v !== null && v !== undefined ? +v : d);
+  return { mode: 'tours', rythme, realiste, avant: n(o.avant), apres: n(o.apres) };
 }
+const realiste = () => s?.realiste === true;
+const chronoDepart = () => (s.mode === 'tours' ? 600 : RYTHMES[s.rythme]?.chrono ?? 600);
 function toursPression() {
   return s.bomb ? enemy(s.attack) : s.attack;
 }
@@ -463,8 +477,8 @@ function fresh(ai = true, options) {
       ? modePartie(options)
       : optionsPartie
         ? modePartie(optionsPartie)
-        : s?.mode === 'tours'
-          ? modePartie({ mode: 'tours', ...s.toursMax })
+        : s
+          ? modePartie({ mode: s.mode, ...s.toursMax, rythme: s.rythme, realiste: s.realiste })
           : null;
   moving = false;
   epoch++;
@@ -496,7 +510,9 @@ function fresh(ai = true, options) {
     winner: null,
     roundWinner: null
   };
-  if (choix) Object.assign(s, { mode: 'tours', toursMax: { avant: choix.avant, apres: choix.apres } });
+  if (choix?.mode === 'tours') Object.assign(s, { mode: 'tours', toursMax: { avant: choix.avant, apres: choix.apres } });
+  if (choix && choix.rythme !== 'lent') s.rythme = choix.rythme;
+  if (choix?.realiste) s.realiste = true;
   for (const t of teams)
     for (let i = 1; i <= 5; i++)
       s.units.push({
@@ -544,7 +560,7 @@ function prepareRound(first = false) {
   s.posees = [];
   s.brief = true;
   s.bomb = null;
-  s.clock = { attack: 600, defuse: 600 };
+  s.clock = { attack: chronoDepart(), defuse: chronoDepart() };
   s.turnTime = 40;
   if (s.mode === 'tours') majCompteur(s.toursMax.avant);
   s.units = s.units.filter(u => !u.dog);
@@ -746,34 +762,48 @@ function nextDeploy() {
   render();
   schedule();
 }
-function ray(a, b, { range = 99, through = false, smoke = false, empty = false } = {}) {
-  if (!inside(b.x, b.y) || !aligned(a, b) || dist(a, b) === 0 || dist(a, b) > range) return false;
-  let dx = Math.sign(b.x - a.x),
-    dy = Math.sign(b.y - a.y),
-    x = a.x,
-    y = a.y;
+// Ligne de tir case par case. Alignée (ligne, colonne, diagonale) : comme toujours. Avec `libre` (mode réaliste),
+// la cible peut être hors alignement : la ligne va du centre du tireur au centre de la cible ; elle avance d'une
+// case en largeur ou en hauteur selon le côté de la case qu'elle traverse, en diagonale quand elle passe pile par un
+// coin (alors, comme une diagonale ordinaire, un mur ou deux obstacles autour de ce coin bloquent).
+function ray(a, b, { range = 99, through = false, smoke = false, empty = false, libre = false } = {}) {
+  if (!inside(b.x, b.y) || (!libre && !aligned(a, b)) || dist(a, b) === 0 || dist(a, b) > range) return false;
+  const nx = Math.abs(b.x - a.x),
+    ny = Math.abs(b.y - a.y),
+    sx = Math.sign(b.x - a.x),
+    sy = Math.sign(b.y - a.y);
+  let x = a.x,
+    y = a.y,
+    ix = 0,
+    iy = 0;
   if (!smoke && effect(x, y, 'smoke')) return false;
-  for (let i = 1; i <= dist(a, b); i++) {
-    let nx = x + dx,
-      ny = y + dy;
-    if (solid(nx, ny) && !(empty && i === dist(a, b) && s.crates.includes(key(nx, ny)))) return false;
+  while (ix < nx || iy < ny) {
+    const c = (1 + 2 * ix) * ny - (1 + 2 * iy) * nx,
+      dx = c <= 0 ? sx : 0,
+      dy = c >= 0 ? sy : 0;
+    if (dx) ix++;
+    if (dy) iy++;
+    const nx2 = x + dx,
+      ny2 = y + dy,
+      fin = ix === nx && iy === ny;
+    if (solid(nx2, ny2) && !(empty && fin && s.crates.includes(key(nx2, ny2)))) return false;
     if (dx && dy) {
       if (
-        blocked(x, y, nx, y) ||
-        blocked(x, y, x, ny) ||
-        blocked(nx, y, nx, ny) ||
-        blocked(x, ny, nx, ny) ||
-        (solid(nx, y) && solid(x, ny))
+        blocked(x, y, nx2, y) ||
+        blocked(x, y, x, ny2) ||
+        blocked(nx2, y, nx2, ny2) ||
+        blocked(x, ny2, nx2, ny2) ||
+        (solid(nx2, y) && solid(x, ny2))
       )
         return false;
-    } else if (blocked(x, y, nx, ny)) return false;
-    if (!smoke && effect(nx, ny, 'smoke')) return false;
-    if (!through && i < dist(a, b)) {
-      let w2 = at(nx, ny, a.id);
+    } else if (blocked(x, y, nx2, ny2)) return false;
+    if (!smoke && effect(nx2, ny2, 'smoke')) return false;
+    if (!through && !fin) {
+      let w2 = at(nx2, ny2, a.id);
       if (w2 && w2.t !== a.t) return false;
     }
-    x = nx;
-    y = ny;
+    x = nx2;
+    y = ny2;
   }
   return true;
 }
@@ -957,7 +987,7 @@ function canAttack(u, p, kind = 'shoot') {
     const foe = at(p.x, p.y, u.id);
     if (!foe || !alive(foe) || foe.t === u.t) return false;
   }
-  if (!alive(u) || !inside(p.x, p.y) || !aligned(u, p) || dist(u, p) === 0) return false;
+  if (!alive(u) || !inside(p.x, p.y) || (!aligned(u, p) && !realiste()) || dist(u, p) === 0) return false;
   if (kind === 'poing')
     return !u.dog && u.dope > 0 && !u.tase && !!at(p.x, p.y, u.id) && dist(u, p) === 1 && ray(u, p, { range: 1, smoke: true });
   if (gene(u)) return false;
@@ -971,7 +1001,7 @@ function canAttack(u, p, kind = 'shoot') {
   if (u.blind || !u.loaded) return false;
   if (u.w === 'AWP' && live(enemy(u.t)).some(e => dist(u, e) <= 1)) return false;
   if (u.w === 'Flammes') return dist(u, p) <= 3 && ray(u, p, { range: 3, through: true, smoke: true });
-  return (u.w === 'Roquettes' || !!v) && ray(u, p, { range: W[u.w].r, empty: u.w === 'Roquettes' });
+  return (u.w === 'Roquettes' || !!v) && ray(u, p, { range: W[u.w].r, empty: u.w === 'Roquettes', libre: realiste() });
 }
 function explosion(p, source, d = 2) {
   const cells = area(p);
@@ -1045,7 +1075,7 @@ function attack(u, p, kind = 'shoot', reaction = false) {
 }
 function watchTarget(u, d = u.watch) {
   return live(enemy(u.t))
-    .filter(v => direction(u, v) === d && canAttack(u, v))
+    .filter(v => direction(u, v) === d && aligned(u, v) && canAttack(u, v))
     .sort((a, b) => dist(u, a) - dist(u, b) || a.id.localeCompare(b.id))[0];
 }
 function reactions() {

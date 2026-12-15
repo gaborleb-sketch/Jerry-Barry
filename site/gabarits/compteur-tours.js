@@ -2,10 +2,12 @@
    La règle elle-même (baisse du compteur, remise à zéro à la pose, fin de manche) est dans regles/regles.js. */
 (function () {
   const CLE = 'jb-mode-partie';
-  let choix = { mode: 'chrono', avant: TOURS_DEFAUT.avant, apres: TOURS_DEFAUT.apres };
+  let choix = { mode: 'chrono', rythme: 'lent', realiste: false, avant: TOURS_DEFAUT.avant, apres: TOURS_DEFAUT.apres };
   try { choix = { ...choix, ...JSON.parse(localStorage.getItem(CLE) || '{}') }; } catch (e) {}
+  if (!RYTHMES[choix.rythme]) choix.rythme = 'lent';
+  choix.realiste = choix.realiste === true;
   const appliquer = () => {
-    optionsPartie = choix.mode === 'tours' ? modePartie(choix) : { mode: 'chrono' };
+    optionsPartie = modePartie(choix) || { mode: 'chrono' };
     try { localStorage.setItem(CLE, JSON.stringify(choix)); } catch (e) {}
   };
   appliquer();
@@ -14,7 +16,7 @@
   style.textContent = `
 .modeChoix{margin:14px auto 10px;max-width:460px;text-align:left;border:1px solid #33454f;border-radius:10px;padding:10px 12px;background:rgba(10,18,23,.55)}
 .modeChoix>strong{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#bdcbd3;margin-bottom:7px}
-.modeBoutons{display:flex;gap:6px}.modeBoutons button{flex:1 1 50%;padding:8px 6px}.modeBoutons button.actif{outline:2px solid var(--gold,#e7c35a);background:#2a3a44;color:#fff}
+.modeBoutons{display:flex;gap:6px}.modeBoutons+.modeBoutons{margin-top:6px}.modeChoix .sousTitre{display:block;margin-top:9px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#9fb0b9}.modeChoix .test{font-size:10px;color:#e6c84a;margin-left:6px;text-transform:none;letter-spacing:0}.modeBoutons button{flex:1 1 50%;padding:8px 6px}.modeBoutons button.actif{outline:2px solid var(--gold,#e7c35a);background:#2a3a44;color:#fff}
 .modeChoix p{margin:7px 0 0;font-size:12px;line-height:1.45;color:#aebcc4}
 .modeChoix details{margin-top:7px;font-size:12px;color:#bdcbd3}.modeChoix summary{cursor:pointer}
 .modeChoix label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}.modeChoix input{width:64px;padding:4px;text-align:center}
@@ -36,30 +38,50 @@
   function blocMode() {
     const box = el('div', '', 'modeChoix');
     box.append(el('strong', 'Mode de jeu'));
-    const ligne = el('div', '', 'modeBoutons');
+    const ligne = el('div', '', 'modeBoutons'), ligneRythme = el('div', '', 'modeBoutons'), ligneTir = el('div', '', 'modeBoutons');
     const texte = el('p');
+    const minutes = sec => (sec / 60) + ' min';
     const maj = () => {
       for (const b of ligne.children) b.classList.toggle('actif', b.dataset.mode === choix.mode);
-      texte.textContent = choix.mode === 'tours'
+      for (const b of ligneRythme.children) b.classList.toggle('actif', b.dataset.rythme === choix.rythme);
+      for (const b of ligneTir.children) b.classList.toggle('actif', (b.dataset.tir === 'realiste') === choix.realiste);
+      for (const b of ligneRythme.children) b.title = choix.mode === 'tours'
+        ? `${RYTHMES[b.dataset.rythme].tours} tours pour poser, ${RYTHMES[b.dataset.rythme].tours} tours pour désamorcer`
+        : `${minutes(RYTHMES[b.dataset.rythme].chrono)} pour poser, ${minutes(RYTHMES[b.dataset.rythme].chrono)} pour désamorcer`;
+      const c = minutes(RYTHMES[choix.rythme].chrono);
+      texte.textContent = (choix.mode === 'tours'
         ? `Compteur de tours : les attaquants ont ${choix.avant} tours pour poser la bombe ; après la pose, les défenseurs ont ${choix.apres} tours pour la désamorcer. Le temps de réflexion ne compte pas.`
-        : 'Chronomètre : le temps réel s’écoule pendant les tours du camp qui doit poser ou désamorcer (règles habituelles).';
+        : `Chronomètre : les attaquants ont ${c} pour poser la bombe, puis les défenseurs ${c} pour la désamorcer. Le temps ne s’écoule que pendant les tours du camp qui doit agir.`)
+        + (choix.realiste ? ' Mode réaliste : les armes à feu tirent dans toutes les directions, sur toute case à portée, si la ligne de tir est dégagée.' : '');
       details.hidden = choix.mode !== 'tours';
+      for (const i of details.querySelectorAll('input')) i.value = choix[i.name];
     };
     for (const [m, t] of [['chrono', 'Chronomètre'], ['tours', 'Compteur de tours']]) {
       const b = btn(t, () => { choix.mode = m; appliquer(); maj(); });
       b.dataset.mode = m;
       ligne.append(b);
     }
+    for (const [r, t] of [['rapide', 'Rapide'], ['moyen', 'Moyen'], ['lent', 'Lent']]) {
+      const b = btn(t, () => { choix.rythme = r; choix.avant = choix.apres = RYTHMES[r].tours; appliquer(); maj(); });
+      b.dataset.rythme = r;
+      ligneRythme.append(b);
+    }
+    for (const [k, t] of [['classique', 'Tir classique'], ['realiste', 'Tir réaliste']]) {
+      const b = btn(t, () => { choix.realiste = k === 'realiste'; appliquer(); maj(); });
+      b.dataset.tir = k;
+      ligneTir.append(b);
+    }
     const details = el('details');
     details.append(el('summary', 'Paramètres avancés'));
     for (const [k, t] of [['avant', 'Tours des attaquants avant la pose'], ['apres', 'Tours des défenseurs après la pose']]) {
       const l = el('label'), i = el('input');
-      Object.assign(i, { type: 'number', min: 1, max: 99, value: choix[k] });
-      i.onchange = () => { const v = modePartie({ mode: 'tours', [k]: i.value }); choix[k] = v[k]; i.value = choix[k]; appliquer(); maj(); };
+      Object.assign(i, { type: 'number', min: 1, max: 99, name: k, value: choix[k] });
+      i.onchange = () => { const v = modePartie({ mode: 'tours', rythme: choix.rythme, [k]: i.value }); choix[k] = v[k]; appliquer(); maj(); };
       l.append(el('span', t), i);
       details.append(l);
     }
-    box.append(ligne, texte, details);
+    const sousTitre = (t, test) => { const x = el('span', t, 'sousTitre'); if (test) x.append(el('span', 'phase de test', 'test')); return x; };
+    box.append(ligne, sousTitre('Rythme', true), ligneRythme, sousTitre('Tir', true), ligneTir, texte, details);
     maj();
     return box;
   }
