@@ -220,6 +220,17 @@ const combatFX = (() => {
       const delay = delayByCell.get(k) ?? impact;
       caption(e.b, lines, delay, "damage");
       if (v) {
+        if (before?.armor > v.armor) {
+          const heavy=before.armor>1;
+          ring(e.b,heavy?"#ffd16a":"#7ddcff",delay,32);
+          if(!reduced.matches) {
+            for(const sign of [-1,1]){
+              const shard=shape("path",{d:"M0 -12L14 -6L7 12L0 6Z",fill:heavy?"#ffc45c":"#72d6fc",stroke:ink,"stroke-width":2});
+              motion(shard,[{transform:tr(X(e.b),Y(e.b)),opacity:0},{opacity:1,offset:.12},
+                {transform:tr(X(e.b)+sign*42,Y(e.b)+22)+" rotate("+sign*95+"deg)",opacity:0}],360,delay);
+            }
+          }
+        }
         if (v.hp)
           Stick.cue(board, v, before?.armor > v.armor ? "break" : "hit", delay);
         loss(
@@ -242,10 +253,11 @@ const combatFX = (() => {
         const cell = board.querySelector('[data-pos="' + key(e.x, e.y) + '"]');
         if (!cell) continue;
         const badge = document.createElement("span");
-        badge.textContent = e.type === "Explosive" ? "HE" : "FLASH";
+        badge.className="pendingGear";
+        badge.append(Equipment.icon(e.type));
         badge.title = e.type + " · fin du tour adverse";
         badge.style.cssText =
-          "position:absolute;bottom:0;left:0;z-index:11;color:#211b13;background:#ffd26e;font:bold 10px sans-serif;padding:1px 3px;border-radius:3px;pointer-events:none";
+          "position:absolute;bottom:1%;left:1%;z-index:11;pointer-events:none";
         cell.append(badge);
         if (!previous?.pending.some((o) => o.type === e.type && atPoint(o, e)))
           badge.animate([{ opacity: 0 }, { opacity: 1 }], {
@@ -606,82 +618,36 @@ const combatFX = (() => {
       s.units.find((v) => v.hp && atPoint(v, a)),
       "throw",
       0,
-      b,
+      b, k,
     );
-    const bottle = k === "Molotov",
-      col = bottle
-        ? "#cb6934"
-        : k === "Explosive"
-          ? "#777c48"
-          : k === "Flashbang"
-            ? "#d8ecff"
-            : "#8c9ca3";
+    const bottle = k === "Molotov";
     const shadow = shape("ellipse", { rx: 15, ry: 7, fill: "#16191888" });
-    const ball = shape("g", { "data-cue": "flight" });
-    shape(
-      "rect",
-      {
-        x: -6,
-        y: -20,
-        width: 12,
-        height: 15,
-        rx: 2,
-        fill: "#45433d",
-        stroke: ink,
-        "stroke-width": 3,
-      },
-      ball,
-    );
-    shape(
-      "rect",
-      {
-        x: -12,
-        y: -10,
-        width: 24,
-        height: bottle ? 34 : 26,
-        rx: k === "Explosive" ? 10 : 4,
-        fill: col,
-        stroke: ink,
-        "stroke-width": 4,
-      },
-      ball,
-    );
-    shape(
-      "rect",
-      { x: -8, y: -6, width: 4, height: 17, rx: 2, fill: "#ffffff93" },
-      ball,
-    );
-    shape(
-      "rect",
-      {
-        x: -11,
-        y: 1,
-        width: 22,
-        height: 5,
-        fill: bottle ? "#ffbf57" : "#efdfb1",
-      },
-      ball,
-    );
+    const ball = shape("g", { "data-cue": "flight", "data-kind": k });
+    ball.innerHTML=Equipment.art(k,-25,-25,50);
+    const release=reduced.matches?0:220;
+    const source=board.querySelector('[data-pos="'+key(a.x,a.y)+'"] .actor');
+    const handX=source?.dataset.left?-26:26;
     const frames = [],
       shades = [];
     for (let i = 0; i <= 30; i++) {
       const t = i / 30,
         r = Math.min(t / 0.82, 1),
-        x = X(a) + (X(b) - X(a)) * r,
-        y = Y(a) + (Y(b) - Y(a)) * r;
+        x = X(a) + (X(b) - X(a)) * r + handX*(1-r),
+        y = Y(a) + (Y(b) - Y(a)) * r - 34*(1-r);
       const h = reduced.matches
         ? 0
         : r < 1
           ? Math.min(116, Math.min(Y(a), Y(b)) - 22) * 4 * r * (1 - r)
           : Math.sin(((t - 0.82) / 0.18) * Math.PI) * 17;
       frames.push({
+        opacity: i ? 1 : 0,
         transform:
           tr(x, y - h) + " rotate(" + (reduced.matches ? 0 : t * 450) + "deg)",
       });
-      shades.push({ transform: tr(x, y + 12), opacity: 1 - h / 170 });
+      shades.push({ transform: tr(x, y + 12), opacity: i ? 1 - h / 170 : 0 });
     }
-    motion(shadow, shades, 515);
-    motion(ball, frames, 515);
+    motion(shadow, shades, 515-release, release);
+    motion(ball, frames, 515-release, release);
     if (bottle || k === "Fumigène") {
       const type = bottle ? "fire" : "smoke";
       for (const e of s.effects.filter(

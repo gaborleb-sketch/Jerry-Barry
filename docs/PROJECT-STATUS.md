@@ -98,3 +98,11 @@ Le menu affiche la version du déploiement. Le bouton interroge /version.json sa
 ## 14 décembre — Objets équipés et vol réutilisable en essai
 
 Branche codex/sprites-steroide-vol. Les dix pictogrammes sont dans site/public/equipment.js. Les postures sont dans stick.js et les effets sur le plateau dans combat-fx.js. Le lien /?studio=1&effet=steroide montre le nouveau personnage et son coup de poing. Le sélecteur d’accessoires permet aussi de vérifier les autres objets. Pour le jetpack, les tests du serveur et du cerveau vérifient deux vols avec un exemplaire. Aucun changement de prix.
+
+## 14 décembre — Équipements en essai
+
+Branche codex/boutique-equipements. Le lien /?boutique=demo ouvre la boutique locale sans écraser une sauvegarde. Les cartes, la fiche et les effets de lancer partagent les SVG de public/equipment.js. L’atelier /?studio=1 permet de choisir les grenades et les deux plastrons.
+
+## 15 décembre — Personnages et armes en essai
+
+Branche codex/poses-stickman, basée sur la boutique unifiée. /?studio=1&arme=Double permet de comparer les poses et de changer de camp. Les dessins, points des mains et postures sont dans site/public/stick.js. Aucun changement de règles.
