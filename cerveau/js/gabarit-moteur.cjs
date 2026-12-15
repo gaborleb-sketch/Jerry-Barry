@@ -21,7 +21,7 @@ const AI_SITES=Array.from({length:289},(_,i)=>({x:i%17,y:Math.floor(i/17)})).fil
 let aiSimulating=false,aiLast=null,aiLabRun=0;
 function aiCopy(x){return JSON.parse(JSON.stringify(x))}
 function aiWith(st,fn){let saved={s,fx,selected,mode,previewWatch,inspected,inspectedGround,moving,paused,aiBusy,epoch,sim:aiSimulating};try{s=aiCopy(st);s.ai=false;fx=[];moving=false;paused=false;aiSimulating=true;return fn()}finally{s=saved.s;fx=saved.fx;selected=saved.selected;mode=saved.mode;previewWatch=saved.previewWatch;inspected=saved.inspected;inspectedGround=saved.inspectedGround;moving=saved.moving;paused=saved.paused;aiBusy=saved.aiBusy;epoch=saved.epoch;aiSimulating=saved.sim}}
-function aiApply(a){let u=unit(a.id),t=s.turn;if(a.op!=='end'&&(!alive(u)||u.t!==t))return false;
+function aiApply(a){let u=unit(a.id),t=s.turn;if(a.op==='surrender')return abandon(t);if(a.op!=='end'&&(!alive(u)||u.t!==t))return false;
 switch(a.op){
 case 'move':if(!canStartWalk(u)||!a.path?.length)return false;for(let p of a.path){if(s.stage!=='play'||s.turn!==t||!alive(u))break;if(!walkStep(u,p))return false}if(s.walk?.id===u.id)finishWalk();return true;
 case 'attack':if(s.ap<(a.k==='burst'?2:1)||!attack(u,a.p,a.k))return false;spend(a.k==='burst'?2:1);return true;

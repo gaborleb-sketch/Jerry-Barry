@@ -152,13 +152,14 @@ pub enum Act {
   Pickup { u: u8, k: u8 }, Plant { u: u8 }, Defuse { u: u8 }, Hand { u: u8, to: u8, k: u8 }, End,
   Item { u: u8, k: u8, p: u16, path: [u16; 3], len: u8 }, // objet utilisé sur la case p (lasso : trajet de la cible)
   Demonter { u: u8, p: u16 },
+  Surrender, // se rendre : le camp qui joue perd la manche (jamais proposé par choices())
 }
 impl Act {
   pub fn unit(&self) -> Option<usize> {
     use Act::*;
-    match *self { Move{u,..}|Attack{u,..}|Grenade{u,..}|Watch{u,..}|Reload{u}|Rotate{u,..}|Cash{u}|Pickup{u,..}|Plant{u}|Defuse{u}|Hand{u,..}|Item{u,..}|Demonter{u,..} => Some(u as usize), End => None }
+    match *self { Move{u,..}|Attack{u,..}|Grenade{u,..}|Watch{u,..}|Reload{u}|Rotate{u,..}|Cash{u}|Pickup{u,..}|Plant{u}|Defuse{u}|Hand{u,..}|Item{u,..}|Demonter{u,..} => Some(u as usize), End | Surrender => None }
   }
-  pub fn cost(&self) -> i32 { match *self { Act::Attack{kind:2,..}|Act::Cash{..}|Act::Plant{..}|Act::Defuse{..}|Act::Demonter{..} => 2, Act::End => 0, _ => 1 } }
+  pub fn cost(&self) -> i32 { match *self { Act::Attack{kind:2,..}|Act::Cash{..}|Act::Plant{..}|Act::Defuse{..}|Act::Demonter{..} => 2, Act::End | Act::Surrender => 0, _ => 1 } }
 }
 
 pub fn enemy(t: u8) -> u8 { 1 - t }
@@ -600,6 +601,7 @@ impl State {
       Act::End => { if !self.can_pass() { return false } self.end_turn(); true }
       Act::Item { u, k, p, path, len } => self.utiliser_objet(u as usize, k, (p % 17) as i32, (p / 17) as i32, &path[..len as usize]),
       Act::Demonter { u, p } => self.demonter(u as usize, (p % 17) as i32, (p / 17) as i32),
+      Act::Surrender => { self.finish(enemy(t)); true }
     };
     if ok { self.tick(t) }
     ok
@@ -833,6 +835,7 @@ pub fn act_text(a: &Act) -> String {
     Act::Defuse { u } => format!("df {}", u), Act::Hand { u, to, k } => format!("ha {} {} {}", u, to, k), Act::End => "en".into(),
     Act::Item { u, k, p, path, len } => format!("ob {} {} {}{}", u, k, p, path[..len as usize].iter().map(|c| format!(" {}", c)).collect::<String>()),
     Act::Demonter { u, p } => format!("dm {} {}", u, p),
+    Act::Surrender => "sr".into(),
   }
 }
 pub fn parse_act(s: &str) -> Option<Act> {
@@ -849,6 +852,7 @@ pub fn parse_act(s: &str) -> Option<Act> {
     "en" => Act::End,
     "ob" => { let c: Vec<u16> = t[4..].iter().filter_map(|x| x.parse().ok()).collect(); if c.len() > 3 { return None } let mut path = [0u16; 3]; path[..c.len()].copy_from_slice(&c); Act::Item { u: n(1)? as u8, k: n(2)? as u8, p: n(3)?, path, len: c.len() as u8 } }
     "dm" => Act::Demonter { u: n(1)? as u8, p: n(2)? },
+    "sr" => Act::Surrender,
     _ => return None,
   })
 }

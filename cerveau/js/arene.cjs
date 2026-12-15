@@ -10,6 +10,8 @@
 //   node js/arene.cjs --params arene/reglage.json        (poids du difficile issus du réglage automatique)
 //   node js/arene.cjs --joueurs difficile:large,difficile:p3,normal --reflexion difficile:large=120,64,60 --reflexion difficile:p3=60,32,30,8,4,12
 //                     (plusieurs variantes d'un même niveau : nom « niveau:variante » ; --contre normal : chacune seulement contre normal)
+//   node js/arene.cjs --joueurs difficile,difficile:site --exe-variante difficile:site=chemin/cerveau.exe
+//                     (une variante jouée par un autre programme, par exemple la version en ligne, pour mesurer un changement)
 //   node js/arene.cjs --rapport                          → refait le tableau à partir des résultats enregistrés
 //
 // Chaque paire de joueurs joue des parties par deux : même graine et même argent de départ, camps échangés.
@@ -20,10 +22,10 @@ const DIR=path.join(__dirname,'..','arene'),SORTIE=path.join(DIR,'resultats.json
 const REFLEXION_DEFAUT=[60,32,30];
 
 function options(argv){
- const o={parties:100,joueurs:['difficile','normal'],paralleles:os.cpus().length,graine:1,etiquette:null,reflexion:{},rapport:false,exe:null,params:null};
+ const o={parties:100,joueurs:['difficile','normal'],paralleles:os.cpus().length,graine:1,etiquette:null,reflexion:{},rapport:false,exe:null,params:null,exes:{}};
  for(let i=0;i<argv.length;i++){const a=argv[i],v=()=>argv[++i];
   if(a==='--parties')o.parties=+v();else if(a==='--joueurs')o.joueurs=v().split(',');else if(a==='--paralleles')o.paralleles=+v();
-  else if(a==='--graine')o.graine=+v();else if(a==='--etiquette')o.etiquette=v();else if(a==='--rapport')o.rapport=true;else if(a==='--contre')o.contre=v();else if(a==='--normal-lent')process.env.NORMAL_LENT='1';else if(a==='--exe')o.exe=path.resolve(v());else if(a==='--params')o.params=JSON.parse(fs.readFileSync(v(),'utf8')).theta;
+  else if(a==='--graine')o.graine=+v();else if(a==='--etiquette')o.etiquette=v();else if(a==='--rapport')o.rapport=true;else if(a==='--contre')o.contre=v();else if(a==='--normal-lent')process.env.NORMAL_LENT='1';else if(a==='--exe')o.exe=path.resolve(v());else if(a==='--exe-variante'){const [n,c]=v().split('=');o.exes[n]=path.resolve(c)}else if(a==='--params')o.params=JSON.parse(fs.readFileSync(v(),'utf8')).theta;
   else if(a==='--reflexion'){const [n,r]=v().split('=');o.reflexion[n]=r.split(',').map(Number)}
   else throw Error('option inconnue '+a)}
  return o
@@ -35,9 +37,11 @@ if(process.argv[2]==='--travailleur'){
  const procs={};
  // réflexion : largeur, candidats, riposte, puis 1 cœur (une partie par cœur), puis l'approfondissement éventuel
  // « normal » est joué par la copie rapide `reference` (mêmes réponses exactement, vérifié par l'empreinte), sauf avec --normal-lent
- const joueur=(nom,camp,refl)=>{if(nom==='omega')return OMEGA;const k=nom+camp+refl.join(',');const base=nom.split(':')[0],niv=base==='normal'&&!process.env.NORMAL_LENT?'reference':base;return procs[k]||(procs[k]=Object.assign(cerveau(niv,[...refl.slice(0,3),1,...refl.slice(3)]),{niveau:base}))};
+ const joueur=(nom,camp,refl)=>{if(nom==='omega')return OMEGA;const k=nom+camp+refl.join(',');const base=nom.split(':')[0],niv=base==='normal'&&!process.env.NORMAL_LENT?'reference':base;return procs[k]||(procs[k]=Object.assign(cerveau(niv,[...refl.slice(0,3),1,...refl.slice(3)],EXES[nom]),{niveau:base}))};
+ let EXES={};
  process.on('message',async m=>{
   if(m.fin){for(const p of Object.values(procs))p.close();process.exit(0)}
+  EXES=m.exes||{};
   const t0=Date.now();
   try{
    const J=joueur(m.J,'J',m.reflexion[m.J]),B=joueur(m.B,'B',m.reflexion[m.B]);
@@ -103,6 +107,7 @@ async function main(){
  fs.mkdirSync(path.join(DIR,'bin'),{recursive:true});
  const copie=path.join(DIR,'bin','cerveau-'+etiquette.replace(/[^\w.-]+/g,'_')+'-'+Date.now()+path.extname(exe));
  fs.copyFileSync(exe,copie);process.env.CERVEAU_EXE=copie;
+ const exes={};for(const [n,c] of Object.entries(o.exes)){const k=path.join(DIR,'bin','cerveau-'+n.replace(/[^\w.-]+/g,'_')+'-'+Date.now()+path.extname(c));fs.copyFileSync(c,k);exes[n]=k}
  const reflexion=Object.fromEntries(o.joueurs.map(n=>[n,o.reflexion[n]||REFLEXION_DEFAUT]));
  // file des parties : paires de parties avec camps échangés
  const file=[];
@@ -116,9 +121,9 @@ async function main(){
   const nb=Math.min(o.paralleles,file.length);let actifs=nb;
   for(let w=0;w<nb;w++){
    const p=fork(__filename,['--travailleur'],{stdio:['ignore','inherit','inherit','ipc']});
-   const donner=()=>{if(suivant<file.length)p.send({...file[suivant++],reflexion,etiquette,params:o.params});else{p.send({fin:true});if(--actifs===0)ok()}};
+   const donner=()=>{if(suivant<file.length)p.send({...file[suivant++],reflexion,etiquette,params:o.params,exes});else{p.send({fin:true});if(--actifs===0)ok()}};
    p.on('message',r=>{
-    res.push(r);fs.appendFileSync(SORTIE,JSON.stringify({etiquette,J:r.J,B:r.B,graine:r.graine,argent:r.argent,score:r.score,vainqueur:r.vainqueur,fini:r.fini,ms:r.ms,refus:r.refus,erreur:r.erreur})+'\n');
+    res.push(r);fs.appendFileSync(SORTIE,JSON.stringify({etiquette,J:r.J,B:r.B,graine:r.graine,argent:r.argent,score:r.score,vainqueur:r.vainqueur,fini:r.fini,manches:r.manches,ms:r.ms,refus:r.refus,erreur:r.erreur})+'\n');
     fini++;
     const el=(Date.now()-t0)/1000,reste=el/fini*(file.length-fini);
     if(r.erreur)console.log(`partie ${fini}/${file.length} : ERREUR ${r.J} contre ${r.B} : ${r.erreur.split('\n')[0]}`);

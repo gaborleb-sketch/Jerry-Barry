@@ -1,8 +1,10 @@
 # État partagé du projet
 
-Mis à jour le 13 décembre 2026.
+Mis à jour le 15 décembre 2026.
 
 ## Maintenant
+
+- **Se rendre + Barry objets (15 décembre, branche `claude/abandon-ia-objets`, page d'essai avant fusion)** : bouton « Se rendre », Barry se rend seulement sans aucune chance, ne bloque plus devant mines et surveillances, chiens en trop (4 Nonos ou plus) corrigés. Détails dans `docs/DECISIONS.md`.
 
 - **Objets, série 1 (14 décembre, branche `claude/objets-serie-1`, page d'essai avant fusion)** : 10 objets achetables (rubrique « Objets » de la boutique), utilisables en jeu avec choix de la cible, animations et pièges visibles sur la carte. Règles dans `site/regles/regles.js`, recopiées dans `cerveau/src/engine.rs`. Tests : `cerveau/js/test-objets.cjs` (51 scénarios, dont jetpack et surveillance, surveillance du double pistolet, lasso sur mine armée, lasso bloqué par un bouclier, jetpack puis action restante, taser en 1 contre 1, ceinture sur tir, poing et roquette mortels, outil refusé sur un véhicule, et parties au hasard avec objets comparées au moteur Rust) et `site/tests/objets-serveur.mjs` (serveur des salons). Décisions : voir `docs/DECISIONS.md`.
 

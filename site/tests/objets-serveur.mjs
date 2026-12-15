@@ -55,5 +55,18 @@ for (const x of [6, 5]) {
   T('vol vers ' + x + ' sans consommation', u('J1').x === x && u('J1').inv.join() === 'Jetpack');
   T('une action par vol', x === 6 ? st.turn === 'J' && st.ap === 1 : st.turn === 'B');
 }
+// Se rendre (15 décembre) : seulement à son tour ; l'adversaire gagne la manche, les survivants gardent leur équipement
+{
+  const h = game();
+  h.apply('J', { op: 'buy', id: 'J2', k: 'Lasso' });
+  h.apply('J', { op: 'shopDone' }); h.apply('B', { op: 'shopDone' });
+  h.apply('J', { op: 'deployDone' }); h.apply('B', { op: 'deployDone' });
+  const qui = h.get().turn, autre = qui === 'J' ? 'B' : 'J';
+  T('abandon refusé hors de son tour', refuse(() => h.apply(autre, { op: 'surrender' })));
+  h.apply(qui, { op: 'surrender' });
+  const z = h.get();
+  T('abandon : l’adversaire gagne la manche', z.score[autre] === 1 && z.score[qui] === 0);
+  T('abandon : J2 garde son lasso pour la manche suivante', z.units.find(v => v.id === 'J2').inv.includes('Lasso'));
+}
 console.log(`\n${ok} ok, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

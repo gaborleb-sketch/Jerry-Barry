@@ -7,35 +7,125 @@ pub const SITES: [u8; 2] = [b'A', b'B'];
 pub const FAR: i32 = 40;
 
 // ---------- distances par les couloirs (sans tenir compte des pions) ----------
-fn bfs(s: &State, goals: &[usize]) -> Box<[u8; 289]> {
-  let mut d = Box::new([255u8; 289]);
-  let mut q: Vec<usize> = vec![];
-  for &g in goals { let (x, y) = ((g % 17) as i32, (g / 17) as i32); if !s.solid(x, y) && d[g] == 255 { d[g] = 0; q.push(g) } }
-  let mut i = 0;
-  while i < q.len() {
-    let c = q[i]; i += 1;
+// Avec `pieges` : traverser une mine compte comme un détour de 8 cases, des barbelés comme 2 (on contourne si possible).
+const DETOUR_MINE: u16 = 8;
+const DETOUR_BARBELES: u16 = 2;
+fn bfs(s: &State, goals: &[usize], pieges: bool) -> Box<[u8; 289]> {
+  let mut cout = [0u16; 289];
+  if pieges { for o in &s.pieges { if inside(o.x, o.y) { cout[idx(o.x, o.y)] = if o.mine { DETOUR_MINE } else { DETOUR_BARBELES } } } }
+  let mut d = [u16::MAX; 289];
+  let mut tas = std::collections::BinaryHeap::new();
+  for &g in goals { let (x, y) = ((g % 17) as i32, (g / 17) as i32); if !s.solid(x, y) && d[g] == u16::MAX { d[g] = 0; tas.push(std::cmp::Reverse((0u16, g))) } }
+  while let Some(std::cmp::Reverse((dc, c))) = tas.pop() {
+    if dc > d[c] { continue }
     let (x, y) = ((c % 17) as i32, (c / 17) as i32);
     for (dx, dy) in ORTH {
       let (a, b) = (x + dx, y + dy);
       if s.solid(a, b) || blocked(x, y, a, b) { continue }
       let k = idx(a, b);
-      if d[k] == 255 { d[k] = d[c] + 1; q.push(k) }
+      // la distance se mesure depuis la case de départ vers le but : le coût du piège est payé en quittant le but vers lui,
+      // c'est-à-dire quand on entre dans la case piégée sur le chemin aller.
+      let nd = dc + 1 + cout[c];
+      if nd < d[k] { d[k] = nd; tas.push(std::cmp::Reverse((nd, k))) }
     }
   }
-  d
+  let mut out = Box::new([255u8; 289]);
+  for i in 0..289 { if d[i] != u16::MAX { out[i] = d[i].min(254) as u8 } }
+  out
 }
-thread_local! { static ROUTES: RefCell<HashMap<([u64; 5], u16), std::rc::Rc<[u8; 289]>>> = RefCell::new(HashMap::new()); }
-/// Distances vers un site (goal 1000 = A, 1001 = B) ou vers une case.
-pub fn route(s: &State, goal: u16) -> std::rc::Rc<[u8; 289]> {
+fn signature_pieges(s: &State) -> u64 {
+  let mut h: u64 = 0;
+  for o in &s.pieges { h = h.wrapping_mul(1_000_003).wrapping_add((idx(o.x, o.y) as u64) * 2 + o.mine as u64 + 1) }
+  h
+}
+thread_local! { static ROUTES: RefCell<HashMap<([u64; 5], u64, u16), std::rc::Rc<[u8; 289]>>> = RefCell::new(HashMap::new()); }
+fn route_avec(s: &State, goal: u16, pieges: bool) -> std::rc::Rc<[u8; 289]> {
   ROUTES.with(|r| {
     let mut r = r.borrow_mut();
-    if let Some(m) = r.get(&(s.crates.0, goal)) { return m.clone() }
+    let cle = (s.crates.0, if pieges { signature_pieges(s) } else { u64::MAX }, goal);
+    if let Some(m) = r.get(&cle) { return m.clone() }
     if r.len() > 4000 { r.clear() }
     let goals: Vec<usize> = if goal >= 1000 { (0..289).filter(|&i| site((i % 17) as i32, (i / 17) as i32) == SITES[(goal - 1000) as usize]).collect() } else { vec![goal as usize] };
-    let m: std::rc::Rc<[u8; 289]> = std::rc::Rc::new(*bfs(s, &goals));
-    r.insert((s.crates.0, goal), m.clone());
+    let m: std::rc::Rc<[u8; 289]> = std::rc::Rc::new(*bfs(s, &goals, pieges));
+    r.insert(cle, m.clone());
     m
   })
+}
+/// Distances vers un site (goal 1000 = A, 1001 = B) ou vers une case, en contournant mines et barbelés si possible.
+pub fn route(s: &State, goal: u16) -> std::rc::Rc<[u8; 289]> { route_avec(s, goal, true) }
+/// Distances au plus court, pièges ignorés : ce qui reste physiquement possible.
+fn route_courte(s: &State, goal: u16) -> std::rc::Rc<[u8; 289]> { route_avec(s, goal, false) }
+
+// ---------- le temps qui reste suffit-il ? (horloge : 8 s par action jouée par le camp pressé, fin de tour comprise) ----------
+fn par_action(d: i32, mob: i32) -> i32 { if d <= 0 { 0 } else { (d + mob - 1) / mob.max(1) } }
+/// Horloge qu'il faut encore avoir pour `m` déplacements puis une action de 2 points (pose ou désamorçage, en début de tour) :
+/// chaque action coûte 8 s (un tour fini avant ses 2 points coûte une fin de tour) ; la dernière action doit partir avant 0.
+fn secondes(m: i32, mon_tour: bool, ap: i32) -> i32 {
+  let tours_suivants = |r: i32| 2 * ((r + 1) / 2) + 1; // tours pleins de déplacement (2 actions), puis la pose
+  let actions = if !mon_tour { tours_suivants(m) }
+    else if m == 0 { if ap >= 2 { 1 } else { 1 + 1 } } // pose tout de suite, ou fin de ce tour puis pose
+    else { m.min(ap) + if m < ap { 1 } else { 0 } + tours_suivants((m - ap).max(0)) };
+  8 * (actions - 1) + 1
+}
+/// Au mieux (sans compter les adversaires ni les pièges), secondes avant que l'attaque puisse avoir posé la bombe.
+pub fn besoin_pose(s: &State) -> Option<i32> {
+  let att = s.attack;
+  let sites = [route_courte(s, 1000), route_courte(s, 1001)];
+  let au_site = |x: i32, y: i32| rd(&sites[0], x, y).min(rd(&sites[1], x, y));
+  let mut best: Option<i32> = None;
+  for i in s.live(att) {
+    let u = &s.units[i]; if u.dog() { continue }
+    let m = if u.carry() { par_action(au_site(u.x, u.y), u.mobility()) } else {
+      match s.drops.iter().find(|o| o.k == BOMBE) {
+        Some(o) => { let bm = route_courte(s, idx(o.x, o.y) as u16); par_action(rd(&bm, u.x, u.y), u.mobility()) + 1 + par_action(au_site(o.x, o.y), u.mobility()) }
+        None => continue,
+      } };
+    if m >= FAR { continue }
+    let t = secondes(m, s.turn == att, s.ap);
+    best = Some(best.map_or(t, |b: i32| b.min(t)));
+  }
+  best
+}
+/// Au mieux, secondes avant que la défense puisse avoir désamorcé (aller chercher un kit si personne n'en a).
+pub fn besoin_desamorcage(s: &State) -> Option<i32> {
+  let (bx, by) = s.bomb?;
+  let def = enemy(s.attack);
+  let bm = route_courte(s, idx(bx, by) as u16);
+  let mut best: Option<i32> = None;
+  for i in s.live(def) {
+    let u = &s.units[i]; if u.dog() { continue }
+    let m = if u.has(KIT) { par_action(rd(&bm, u.x, u.y), u.mobility()) } else if State::item_ok(u, KIT) {
+      match s.drops.iter().filter(|o| o.k == KIT).map(|o| { let km = route_courte(s, idx(o.x, o.y) as u16); par_action(rd(&km, u.x, u.y), u.mobility()) + 1 + par_action(rd(&bm, o.x, o.y), u.mobility()) }).min() {
+        Some(m) => m, None => continue }
+    } else { continue };
+    if m >= FAR { continue }
+    let t = secondes(m, s.turn == def, s.ap);
+    best = Some(best.map_or(t, |b: i32| b.min(t)));
+  }
+  best
+}
+/// Plus aucune chance de gagner la manche, même au mieux : le camp qui joue se rend (marge d'un tour en plus).
+/// Attaque sans bombe posée : la pose est hors de portée ET éliminer toute la défense aussi.
+/// Défense avec bombe posée : le désamorçage est hors de portée (éliminer l'attaque ne suffit plus).
+pub fn sans_espoir(s: &State) -> bool {
+  if s.stage != PLAY { return false }
+  let me = s.turn; let att = s.attack;
+  const MARGE: i32 = 16;
+  if me == att && s.bomb.is_none() {
+    let n = besoin_pose(s).unwrap_or(i32::MAX);
+    if n <= s.clock[0] + MARGE { return false }
+    // éliminer toute la défense : au moins une action par défenseur (2 avec une arme ou grenade de zone), 3 dégâts par action
+    let actions = (s.clock[0] + MARGE) / 8;
+    let zone = s.live(att).any(|i| { let u = &s.units[i]; !u.dog() && (matches!(u.w, ROQUETTES | DOUBLE | FLAMMES) || u.has(EXPLOSIVE) || u.has(MOLOTOV)) });
+    let k = if zone { 2 } else { 1 };
+    let defs: Vec<usize> = s.live(enemy(att)).filter(|&i| !s.units[i].dog()).collect();
+    let pv: i32 = defs.iter().map(|&i| s.units[i].hp + s.units[i].armor).sum();
+    return defs.len() as i32 > actions * k || pv > actions * 3 * k;
+  }
+  if me != att && s.bomb.is_some() {
+    return besoin_desamorcage(s).map_or(true, |n| n > s.clock[1] + MARGE);
+  }
+  false
 }
 pub fn rd(m: &[u8; 289], x: i32, y: i32) -> i32 { if !inside(x, y) { return FAR } let v = m[idx(x, y)] as i32; if v == 255 { FAR } else { v.min(FAR) } }
 
@@ -77,11 +167,14 @@ pub fn update_plan(s: &State, p: &mut Plan, seed: u64) {
 // ---------- paramètres réglables ----------
 #[derive(Clone, Debug)]
 pub struct Params { pub v: Vec<f32> }
-pub const PNAMES: [&str; 23] = ["materiel","frappe","menace","tours_pose","attaquants","defenseurs","pose","tours_kit","retake","garde",
-  "chrono","surveille","argent","equip","groupe","corps","pv","armure","objets","escorte","couverture","verrou","surveille_def"];
+pub const PNAMES: [&str; 27] = ["materiel","frappe","menace","tours_pose","attaquants","defenseurs","pose","tours_kit","retake","garde",
+  "chrono","surveille","argent","equip","groupe","corps","pv","armure","objets","escorte","couverture","verrou","surveille_def",
+  "obj_soins","obj_controle","obj_pieges","obj_mobilite"];
 // Poids réglés automatiquement (SPSA, 500 essais, 13 déc. 2026) : +181 Elo contre normal sur 200 parties.
+// Les 4 derniers (15 déc.) : valeur de garder un objet de la série 1 (soins : trousse, dopant ; contrôle : lasso, taser ;
+// pièges : mine, barbelés, caisse, brèche ; mobilité : jetpack, ceinture). Un objet utilisé doit rapporter plus que de le garder. Réglés par SPSA sur 119 essais (238 parties) en partant de 0.10, 0.12, 0.06, 0.10.
 // Poids d'origine (ceux du niveau normal) : 1.1, 0.9, 0.25, 0.35, 0.01, 0.025, 1.0, 0.12, 0.02, 0.012, 3.0, 0.1, 0.004, 0.5, 0.05, 1.0, 0.45, 0.22, 1.0, 0.5, 0.35, 4.0, 0.12
-impl Default for Params { fn default() -> Self { Params { v: vec![1.704, 0.8582, 0.08523, 0.4926, 0.01056, 0.02482, 1.111, 0.1249, 0.02738, 0.01154, 2.555, 0.09146, 0.004609, 0.5174, 0.07512, 0.7818, 0.6038, 0.2752, 0.899, 0.5806, 0.261, 3.332, 0.1076] } } }
+impl Default for Params { fn default() -> Self { Params { v: vec![1.704, 0.8582, 0.08523, 0.4926, 0.01056, 0.02482, 1.111, 0.1249, 0.02738, 0.01154, 2.555, 0.09146, 0.004609, 0.5174, 0.07512, 0.7818, 0.6038, 0.2752, 0.899, 0.5806, 0.261, 3.332, 0.1076, 0.075, 0.108, 0.033, 0.064] } } }
 // Poids en service : ceux par défaut, ou ceux envoyés par la commande PARAMS (réglage automatique).
 static PARAMS: std::sync::RwLock<Option<Vec<f32>>> = std::sync::RwLock::new(None);
 pub fn params() -> Params { PARAMS.read().unwrap().clone().map_or_else(Params::default, |v| Params { v }) }
@@ -92,7 +185,8 @@ pub fn unit_val(s: &State, u: &Unit, p: &Params) -> f32 {
   if !u.alive() { return 0.0 }
   if u.dog() { return 0.3 }
   let mut v = p.v[15] + p.v[16] * (u.hp - 2) as f32 + p.v[17] * u.armor as f32 + WB[u.w as usize];
-  for &k in u.inv() { v += p.v[18] * match k { MOLOTOV => 0.12, EXPLOSIVE|FUMI|FLASH => 0.08, SHOES => 0.06, KIT => if u.team != s.attack { 0.1 } else { 0.0 }, BOMBE => 0.15, _ => 0.0 } }
+  for &k in u.inv() { v += p.v[18] * match k { MOLOTOV => 0.12, EXPLOSIVE|FUMI|FLASH => 0.08, SHOES => 0.06, KIT => if u.team != s.attack { 0.1 } else { 0.0 }, BOMBE => 0.15,
+    TROUSSE | DOPANT => p.v[23], LASSO | TASER => p.v[24], MINE | BARBELES | CAISSE | BRECHE => p.v[25], JETPACK | CEINTURE => p.v[26], _ => 0.0 } }
   if !u.loaded && w(u.w).reload { v -= 0.1 }
   v - 0.15 * u.blind as f32
 }
@@ -109,6 +203,8 @@ fn hit(s: &State, e: usize, rx: i32, ry: i32, ux: i32, uy: i32, team_u: u8) -> (
   let eu = &s.units[e];
   if !aligned(rx, ry, ux, uy) || dist(rx, ry, ux, uy) == 0 { return (0, false) }
   let d = dist(rx, ry, ux, uy);
+  // dopé : seulement le coup de poing (2, l'armure absorbe) ; neutralisé par un taser : rien
+  if eu.gene() { return if eu.dope > 0 && !eu.tase && !eu.dog() && d == 1 && s.ray(rx, ry, Some(e), ux, uy, 1, false, true, false) { (2, false) } else { (0, false) } }
   let melee = eu.dog() || eu.w == NONOS || eu.w == BOUCLIER;
   let adj = d == 1 && s.ray(rx, ry, Some(e), ux, uy, 1, false, true, false);
   if melee { return if adj && (eu.dog() || eu.blind == 0) { (1, false) } else { (0, false) } }
@@ -195,6 +291,9 @@ fn strike(s: &State, side: u8, ap: i32, reach_of: &[Vec<(i32, i32)>], p: &Params
 }
 
 fn sig(x: f32) -> f32 { 1.0 / (1.0 + (-x).exp()) }
+/// Manche qui ne peut plus être gagnée à temps (pose ou désamorçage impossible) : la valeur du camp en retard est multipliée
+/// par ce facteur. Pousse à tenter sa chance tant que c'est encore possible.
+const HORS_DELAI: f32 = 0.25;
 
 /// Valeur de la position pour `me` : 100 × chance de gagner le round + économie.
 pub fn evaluate(s: &State, me: u8, plan: &Plan, p: &Params) -> f32 {
@@ -305,7 +404,13 @@ pub fn evaluate(s: &State, me: u8, plan: &Plan, p: &Params) -> f32 {
   }
   // échelle sans saturation : même à 5 contre 3, avancer reste mieux qu'attendre
   let lm = if me == att { l } else { -l };
-  50.0 + 45.0 * (lm / 6.0).tanh() + econ
+  let v = 50.0 + 45.0 * (lm / 6.0).tanh();
+  // manche hors délai (pose ou désamorçage devenu impossible même au mieux) : la valeur est tassée vers la défaite du camp
+  // en retard, sans aplatir les autres écarts (une unité perdue compte toujours) ; elle reste au-dessus d'une manche perdue.
+  let retard = match s.bomb { None => besoin_pose(s).map_or(true, |n| n > s.clock[0]).then_some(att),
+    Some(_) => besoin_desamorcage(s).map_or(true, |n| n > s.clock[1]).then_some(def) };
+  let v = match retard { Some(t) if t == me => v * HORS_DELAI, Some(_) => 100.0 - (100.0 - v) * HORS_DELAI, None => v };
+  v + econ
 }
 
 // ---------- recherche ----------
@@ -559,6 +664,7 @@ pub fn explain_turn(s: &State, plan: &Plan, acts: &[Act], value: f32) -> String 
       Act::End => "fin du tour".into(),
       Act::Item { u, k, p, .. } => format!("{} utilise {} en ({},{})", name(u as usize), NAMES[k as usize], p % 17, p / 17),
       Act::Demonter { u, .. } => format!("{} démonte une caisse", name(u as usize)),
+      Act::Surrender => "abandon de la manche".into(),
     };
     out.push(t);
   }

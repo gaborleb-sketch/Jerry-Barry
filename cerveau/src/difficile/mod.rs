@@ -5,6 +5,7 @@ use crate::engine::*;
 use crate::niveau::{Niveau, Reflexion};
 
 pub struct Difficile;
+const ABANDON: &str = "Plus aucune chance de gagner cette manche, même au mieux : je me rends pour garder mes unités.";
 impl Niveau for Difficile {
   type Plan = ai::Plan;
   type Style = econ::Style;
@@ -18,6 +19,7 @@ impl Niveau for Difficile {
   }
   fn jouer(s: &State, plan: &mut ai::Plan, graine: u64, r: &Reflexion) -> (Vec<Act>, f32, usize, String) {
     ai::update_plan(s, plan, graine);
+    if ai::sans_espoir(s) { return (vec![Act::Surrender], 0.0, 0, ABANDON.into()) }
     let b = ai::Budget { beam: r.beam, cands: r.cands, reply_beam: r.reply_beam, threads: r.threads, deep: r.deep, deep_replies: r.deep_replies, deep_beam: r.deep_beam };
     let (acts, v, n) = ai::decide(s, plan, &ai::params(), &b);
     let why = ai::explain_turn(s, plan, &acts, v);
@@ -26,9 +28,11 @@ impl Niveau for Difficile {
   fn regler(poids: &[f32]) -> bool { ai::set_params(poids) }
   fn jouer_part(s: &State, plan: &mut ai::Plan, graine: u64, r: &Reflexion, k: usize, n: usize) -> Option<Vec<(usize, f32)>> {
     ai::update_plan(s, plan, graine);
+    if ai::sans_espoir(s) { return Some(vec![]) } // FIN verra la même chose et se rendra
     Some(ai::decide_part(s, plan, &ai::params(), r.beam, r.cands, r.reply_beam, k, n))
   }
   fn jouer_fin(s: &State, plan: &ai::Plan, valeurs: &[(usize, f32)]) -> Option<(Vec<Act>, f32, usize, String)> {
+    if ai::sans_espoir(s) { return Some((vec![Act::Surrender], 0.0, 0, ABANDON.into())) }
     let (acts, v, n) = ai::decide_fin(valeurs);
     let why = ai::explain_turn(s, plan, &acts, v);
     Some((acts, v, n, why))

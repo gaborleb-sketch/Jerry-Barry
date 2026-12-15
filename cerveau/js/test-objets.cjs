@@ -135,6 +135,19 @@ T('second vol avec le même jetpack',A({op:'item',id:'J1',k:'Jetpack',p:P(4,4)})
   n++;if(E.choices().some(a=>a.op==='watch'&&a.id==='J1'&&a.d===4)||A({op:'watch',id:'J1',d:4}))mauvais++}
  T('double pistolet : pas de surveillance vers un ennemi déjà touchable ('+n+' positions)',n===40&&!mauvais)}
 
+console.log('— Se rendre');
+scene([['J1',8,6,{inv:['Lasso']}],['B1',2,14]]);
+{const avant=E.s.score.B;
+ T('abandon de Jerry : Barry gagne la manche',A({op:'surrender'})&&E.s.score.B===avant+1&&E.s.stage!=='play');
+ T('abandon : J1 reste en vie avec son lasso',U('J1').hp===2&&U('J1').inv.includes('Lasso'))}
+
+console.log('— Chiens en trop');
+{E.init({budget:750,drill:'combat',level:.5,weapon:'Assaut'});
+ for(const u of E.humans('B'))u.w='Nonos';
+ E.deployDefaults('B');const eq=E.s.units.filter(u=>u.t==='B');
+ T('5 Nonos : 16 unités au plus, toutes sur la carte',eq.length===16&&eq.every(u=>Number.isInteger(u.x)&&Number.isInteger(u.y)));
+ T('5 Nonos : toutes sur des cases différentes',new Set(eq.map(u=>u.x+','+u.y)).size===eq.length)}
+
 // ---------- parties au hasard avec objets, rejouées par le moteur Rust ----------
 const parties=+process.argv[2]||40,graine=+process.argv[3]||3;
 let r=graine;Math.random=()=>((r=(r*1103515245+12345)%2147483648)/2147483648);

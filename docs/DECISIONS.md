@@ -1,5 +1,14 @@
 # Décisions du projet
 
+## 15 décembre 2026 — Se rendre, Barry ne bloque plus devant les pièges, chiens en trop
+
+- **Règle (demande de Gabin) :** à son tour, une équipe peut se rendre (`abandon` dans `site/regles/regles.js`, bouton « Se rendre » avec confirmation, aussi en salon en ligne : action `surrender`). L'adversaire gagne la manche ; les unités en vie gardent leur équipement.
+- **Barry se rend seulement sans aucune chance** (`sans_espoir` dans `cerveau/src/difficile/ai.rs`) : en attaque, même par le plus court chemin il ne peut plus poser à temps ET il ne peut plus éliminer la défense ; en défense, aucun kit ne peut atteindre la bombe à temps. Marge d'un tour (16 s) en sa défaveur. Le niveau normal (gelé) ne se rend jamais.
+- **Barry ne bloque plus devant une mine :** ses trajets contournent mines (+8 cases) et barbelés (+2) ; quand la pose ou le désamorçage n'est plus possible à temps, la position vaut presque une défaite (évaluation ×0,25 hors de la tanh). Le calcul du temps restant suit l'horloge réelle de simulation (8 s par appel d'action). Sur la scène de Gabin (mine sur une entrée, surveillances sur l'autre), Barry pose à temps ; l'ancien attendait jusqu'à la fin.
+- **Objets :** une unité dopée ou tasée n'est plus vue comme une menace de tir ; 4 nouveaux poids (garder un objet de soins, contrôle, pièges, mobilité) réglés par SPSA sur 119 essais : 0,075 · 0,108 · 0,033 · 0,064.
+- **Mesure :** 100 parties nouveau Barry contre celui du site : 47 % des matchs, 49 % des manches, Elo −21 (±70) : pas de différence de force mesurable. 33 abandons sur 403 manches.
+- **Correction de règle (choix par défaut, à confirmer) :** la zone de départ n'a que 16 cases ; avec 4 Nonos ou plus, les chiens en trop ne sont plus créés. Avant, le dernier chien restait « vivant » hors de la carte (équipe impossible à éliminer, cerveau Rust qui plante).
+
 ## 14 décembre 2026 — Première série de 10 objets
 
 - **Décision :** ajouter Dopant, Trousse de soins, Lasso, Barbelés, Mine, Caisse, Outil de brèche, Jetpack, Taser et Ceinture explosive (prix et effets : `OBJETS` et `utiliserObjet` dans `site/regles/regles.js`). Un objet prend une place d'accessoire, réservé aux humains, assuré à la mort comme les grenades.
