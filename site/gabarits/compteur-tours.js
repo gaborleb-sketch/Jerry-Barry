@@ -52,7 +52,7 @@
       texte.textContent = (choix.mode === 'tours'
         ? `Compteur de tours : les attaquants ont ${choix.avant} tours pour poser la bombe ; après la pose, les défenseurs ont ${choix.apres} tours pour la désamorcer. Le temps de réflexion ne compte pas.`
         : `Chronomètre : les attaquants ont ${c} pour poser la bombe, puis les défenseurs ${c} pour la désamorcer. Le temps ne s’écoule que pendant les tours du camp qui doit agir.`)
-        + (choix.realiste ? ' Mode réaliste : les armes à feu tirent dans toutes les directions, sur toute case à portée, si la ligne de tir est dégagée.' : '');
+        + (choix.realiste ? ' Tir réaliste : les armes à feu tirent à 360°, dans un cercle de rayon égal à leur portée (AK : 48 cases), si la ligne de tir est dégagée.' : '');
       details.hidden = choix.mode !== 'tours';
       for (const i of details.querySelectorAll('input')) i.value = choix[i.name];
     };

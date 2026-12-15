@@ -138,7 +138,7 @@ pub struct State {
   pub units: Vec<Unit>, pub effects: Vec<Effect>, pub pending: Vec<Pending>, pub drops: Vec<Drop>,
   pub lost: Vec<Lost>, pub seq: u16, pub settled: bool,
   pub pieges: Vec<Piege>, pub posees: Cells,
-  /// mode réaliste (15 décembre) : les armes à feu tirent hors alignement (site/regles/regles.js, `realiste`)
+  /// mode réaliste (15 décembre) : les armes à feu tirent à 360°, portée en cercle (site/regles/regles.js, `realiste`)
   pub realiste: bool,
 }
 
@@ -181,7 +181,9 @@ impl State {
     self.ray_libre(ax, ay, aid, bx, by, range, through, smoke, empty, false)
   }
   pub fn ray_libre(&self, ax: i32, ay: i32, aid: Option<usize>, bx: i32, by: i32, range: i32, through: bool, smoke: bool, empty: bool, libre: bool) -> bool {
-    if !inside(bx, by) || (!libre && !aligned(ax, ay, bx, by)) || dist(ax, ay, bx, by) == 0 || dist(ax, ay, bx, by) > range { return false }
+    if !inside(bx, by) || (!libre && !aligned(ax, ay, bx, by)) || dist(ax, ay, bx, by) == 0 { return false }
+    // mode réaliste : portée en cercle (dx² + dy² ≤ portée²)
+    if if libre { (bx - ax).pow(2) + (by - ay).pow(2) > range * range } else { dist(ax, ay, bx, by) > range } { return false }
     let (nx, ny, sx, sy) = ((bx - ax).abs(), (by - ay).abs(), (bx - ax).signum(), (by - ay).signum());
     let (mut x, mut y, mut ix, mut iy) = (ax, ay, 0, 0);
     if !smoke && self.effect(x, y, false) { return false }

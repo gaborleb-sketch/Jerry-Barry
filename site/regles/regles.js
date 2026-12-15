@@ -445,9 +445,10 @@ const casePose = (u, p, k) =>
 // RYTHME (15 décembre, phase de test) : rapide, moyen ou lent, pour les deux modes. Chronomètre : temps pour poser
 // et temps pour désamorcer (3, 5 ou 10 min). Compteur de tours : tours avant et après la pose (20, 30 ou 40).
 // « lent » est le réglage d'avant (10 min / 40 tours) : rien n'est enregistré dans l'état pour lui.
-// MODE RÉALISTE (15 décembre, phase de test) : les armes à feu tirent dans toutes les directions, sur toute case à
-// portée (même mesure de distance qu'avant : 3 de portée = le carré de 7×7 autour du tireur), si la ligne de tir
-// est dégagée (voir `ray`). Lance-flammes, surveillance, lasso, taser et grenades ne changent pas.
+// MODE RÉALISTE (15 décembre, phase de test) : les armes à feu tirent à 360°, sur toute case dans un CERCLE de rayon
+// égal à la portée (écart en largeur² + écart en hauteur² ≤ portée² : 4 de portée = 48 cases, 3 = 28 ; en diagonale
+// pure, 2 cases seulement pour une portée 3 ou 4), si la ligne de tir est dégagée (voir `ray`).
+// Lance-flammes, surveillance, lasso, taser, couteau et grenades ne changent pas.
 const RYTHMES = { rapide: { chrono: 180, tours: 20 }, moyen: { chrono: 300, tours: 30 }, lent: { chrono: 600, tours: 40 } };
 const TOURS_DEFAUT = { avant: 40, apres: 40 },
   SECONDES_PAR_TOUR = 16; // horloge indicative pour les IA (un tour de 2 actions ≈ 16 s du mode chrono)
@@ -763,11 +764,12 @@ function nextDeploy() {
   schedule();
 }
 // Ligne de tir case par case. Alignée (ligne, colonne, diagonale) : comme toujours. Avec `libre` (mode réaliste),
-// la cible peut être hors alignement : la ligne va du centre du tireur au centre de la cible ; elle avance d'une
+// la portée est un cercle (dx² + dy² ≤ portée²) et la cible peut être hors alignement : la ligne va du centre du tireur au centre de la cible ; elle avance d'une
 // case en largeur ou en hauteur selon le côté de la case qu'elle traverse, en diagonale quand elle passe pile par un
 // coin (alors, comme une diagonale ordinaire, un mur ou deux obstacles autour de ce coin bloquent).
 function ray(a, b, { range = 99, through = false, smoke = false, empty = false, libre = false } = {}) {
-  if (!inside(b.x, b.y) || (!libre && !aligned(a, b)) || dist(a, b) === 0 || dist(a, b) > range) return false;
+  if (!inside(b.x, b.y) || (!libre && !aligned(a, b)) || dist(a, b) === 0) return false;
+  if (libre ? (b.x - a.x) ** 2 + (b.y - a.y) ** 2 > range * range : dist(a, b) > range) return false;
   const nx = Math.abs(b.x - a.x),
     ny = Math.abs(b.y - a.y),
     sx = Math.sign(b.x - a.x),

@@ -49,10 +49,19 @@ A(tir('J1',10,9));
 T('le tir touche',U('B1').hp===1);
 scene([['J1',8,8],['B1',10,9],['B2',2,14]],{realiste:false});
 T('tir classique : refusé hors alignement',!tir('J1',10,9));
-scene([['J1',8,8],['B1',11,10],['B2',2,14]]);
-T('portée : 3 en largeur et 2 en hauteur autorisé',!!tir('J1',11,10));
-scene([['J1',8,8],['B1',12,9],['B2',2,14]]);
-T('portée : 4 en largeur refusé (pistolet)',!tir('J1',12,9));
+// sur le vrai plateau des murs coupent certaines lignes ; on vérifie la forme du cercle case par case
+const dansCercle=(r)=>{let n=0;for(let dx=-r;dx<=r;dx++)for(let dy=-r;dy<=r;dy++)if((dx||dy)&&dx*dx+dy*dy<=r*r)n++;return n};
+// cases réellement visables par le jeu, plateau vidé (sans murs ni véhicules gênants : cible déplacée case par case)
+const visables=arme=>{let n=0;for(let x=0;x<17;x++)for(let y=0;y<17;y++){if(x===8&&y===8)continue;
+ scene([['J1',8,8,{w:arme}],['B1',x,y],['B2',x===0&&y===16?1:0,16]]);E.s.walls=[];if(tir('J1',x,y))n++}return n};
+T('cercle sur plateau vide : assaut (4) → 48 cases, pistolet (3) → 28, pompe (2) → 12',visables('Assaut')===48&&visables('Pistolet')===28&&visables('Pompe')===12);
+const essai=(arme,dx,dy)=>{scene([['J1',8,8,{w:arme}],['B1',8+dx,8+dy],['B2',0,16]]);return !!tir('J1',8+dx,8+dy)};
+T('pistolet (3) : 3 tout droit, 2 en diagonale, 2+1 de côté',essai('Pistolet',3,0)&&essai('Pistolet',2,2)&&essai('Pistolet',2,1));
+T('pistolet (3) : 3 en diagonale et 3+1 de côté refusés (hors du cercle)',!essai('Pistolet',3,3)&&!essai('Pistolet',3,1));
+T('assaut (4) : 4 tout droit, 3+2 de côté',essai('Assaut',4,0)&&essai('Assaut',3,2));
+T('assaut (4) : 3 en diagonale et 4+1 de côté refusés',!essai('Assaut',3,3)&&!essai('Assaut',4,1));
+scene([['J1',8,8,{w:'Pistolet'}],['B1',11,11],['B2',0,16]],{realiste:false});
+T('tir classique : 3 en diagonale toujours permis (inchangé)',!!tir('J1',11,11));
 scene([['J1',8,8],['B1',10,9],['B2',2,14]],{crates:['9,8','9,9']});
 T('caisses sur la ligne : tir bloqué',!tir('J1',10,9));
 scene([['J1',8,8],['B1',10,9],['B3',9,8],['B2',2,14]]);

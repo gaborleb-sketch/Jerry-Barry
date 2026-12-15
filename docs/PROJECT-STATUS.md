@@ -4,7 +4,7 @@ Mis à jour le 15 décembre 2026.
 
 ## Maintenant
 
-- **Rythme et tir réaliste (15 décembre, branche `claude/modes-rythme-realiste`, phase de test, page d'essai avant fusion)** : rythme rapide / moyen / lent pour le chronomètre (3, 5, 10 min) et le compteur de tours (20, 30, 40) ; mode « tir réaliste » où les armes à feu tirent hors des 8 directions. Règles dans `site/regles/regles.js`, recopiées dans `cerveau/src/engine.rs`. Tests : `cerveau/js/test-modes.cjs`. Détails dans `docs/DECISIONS.md`.
+- **Rythme et tir réaliste (15 décembre, branche `claude/modes-rythme-realiste`, phase de test, page d'essai avant fusion)** : rythme rapide / moyen / lent pour le chronomètre (3, 5, 10 min) et le compteur de tours (20, 30, 40) ; mode « tir réaliste » où les armes à feu tirent à 360° dans un cercle de rayon égal à la portée (AK : 48 cases). Règles dans `site/regles/regles.js`, recopiées dans `cerveau/src/engine.rs`. Tests : `cerveau/js/test-modes.cjs`. Détails dans `docs/DECISIONS.md`.
 
 - **Se rendre + Barry objets (15 décembre, branche `claude/abandon-ia-objets`, page d'essai avant fusion)** : bouton « Se rendre », Barry se rend seulement sans aucune chance, ne bloque plus devant mines et surveillances, chiens en trop (4 Nonos ou plus) corrigés. Détails dans `docs/DECISIONS.md`.
 
