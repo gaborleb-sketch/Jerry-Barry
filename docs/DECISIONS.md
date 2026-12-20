@@ -125,3 +125,12 @@ Le nom affiché devient « Stéroïde ». La clé Dopant reste stable pour les s
 ## 14 décembre 2026 — Boutique unifiée
 
 La rubrique Équipements regroupe visuellement les armures, les accessoires et les objets. Leurs tables restent distinctes dans le moteur pour conserver leurs identifiants. Le nombre d’emplacements et les prix sont inchangés. Le plastron représente les points d’armure restants.
+
+## 20 décembre 2026 — Campagne « Guerre secrète », phase 1 (en test)
+
+- **Décision (Gabin) :** ajouter une campagne solo à côté de l'escarmouche, sans toucher à l'équilibrage compétitif. La phase 1 pose seulement les fondations : accueil, menus, quartier général, sauvegarde, missions asymétriques de démonstration.
+- **Un seul moteur :** une mission est un combat ordinaire avec un bloc `s.mission` dans l'état (carte, zones, renforts, conditions de fin, camp du joueur). Sans ce bloc, tout se comporte comme avant.
+- **Cerveaux d'escarmouche non réutilisés en campagne :** le cerveau Rust et Oméga sont construits pour la carte 17 × 17, cinq unités et la bombe. La campagne a sa propre IA (`site/campagne/ia.js`), déterministe, avec les mêmes noms de niveaux (facile, normal, difficile). Elle réutilise les évaluations de tir et de déplacement du moteur.
+- **Extensions prévues :** `u.mods` (dégâts, portée, déplacement, PV par unité) pour les aptitudes, équipements et implants ; `mission.actions` pour un nombre d'actions différent par camp ; `CONDITIONS_MISSION` pour de nouveaux objectifs ; `MIGRATIONS` pour faire évoluer les sauvegardes.
+- **Réglages provisoires, dans `Campagne.CONFIG` :** recrue à 200 €, 12 agents au maximum, agent éliminé de retour au QG au pistolet, Nonos et Kit absents de l'armurerie, primes des missions.
+- **Deux actions par tour pour chaque camp,** même à 15 ennemis, comme dans les règles actuelles.

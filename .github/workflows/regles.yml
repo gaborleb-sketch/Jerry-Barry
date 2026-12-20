@@ -22,6 +22,8 @@ jobs:
         run: node tests/parties-reference.mjs verifier
       - name: Mode compteur de tours (moteur et salon en ligne)
         run: node tests/compteur-tours.mjs && node --import ./tests/faux/chargeur.mjs tests/salon-tours.mjs
+      - name: Campagne Guerre secrète (missions, quartier général, sauvegardes, IA, combats de 1v3 à 5v15)
+        run: node tests/campagne.mjs
       - name: Objets (série 1) acceptés et validés par le serveur des salons
         run: node tests/objets-serveur.mjs
 

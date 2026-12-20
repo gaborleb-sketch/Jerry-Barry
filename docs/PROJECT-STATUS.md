@@ -1,8 +1,14 @@
 # État partagé du projet
 
-Mis à jour le 15 décembre 2026.
+Mis à jour le 20 décembre 2026.
 
 ## Maintenant
+
+- **Campagne « Guerre secrète », phase 1 (20 décembre, branche `claude/guerre-secrete`, phase de test, ne pas publier sans l'accord de Gabin)** : écran d'accueil animé, menu principal (Guerre secrète, Escarmouche, Paramètres), création de campagne, quartier général, armurerie, recrutement, sauvegardes multiples dans le navigateur, missions de démonstration de 3 à 15 ennemis sur deux cartes (14 × 11 et 22 × 16), renforts. Branche construite par-dessus `claude/modes-rythme-realiste` (PR #26, pas encore fusionnée).
+  - Moteur : section « MISSIONS » à la fin de `site/regles/regles.js`. Tout passe par `s.mission` ; sans lui, rien ne change (80 parties de référence identiques).
+  - Campagne : `site/campagne/` (`missions.js` cartes et missions, `campagne.js` données et sauvegardes, `ia.js` adversaire, `interface.js` et `accueil.js` écrans), style dans `site/public/campagne.css`.
+  - Tests : `site/tests/campagne.mjs` (3v3, 3v5, 5v10, 5v15, sous-effectif, renforts, sauvegarde), lancés par `npm test` et GitHub.
+  - À décider : règles Ironman, mort des agents, limite d'agents possédés, actions des grandes équipes ennemies, chiens en campagne.
 
 - **Rythme et tir réaliste (15 décembre, branche `claude/modes-rythme-realiste`, phase de test, page d'essai avant fusion)** : rythme rapide / moyen / lent pour le chronomètre (3, 5, 10 min) et le compteur de tours (20, 30, 40) ; mode « tir réaliste » où les armes à feu tirent à 360° dans un cercle de rayon égal à la portée (AK : 48 cases). Règles dans `site/regles/regles.js`, recopiées dans `cerveau/src/engine.rs`. Tests : `cerveau/js/test-modes.cjs`. Détails dans `docs/DECISIONS.md`.
 

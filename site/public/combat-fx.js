@@ -22,7 +22,7 @@ const combatFX = (() => {
     if (layer?.parentNode === board) return;
     layer?.remove();
     layer = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    layer.setAttribute("viewBox", "0 0 1700 1700");
+    layer.setAttribute("viewBox", `0 0 ${largeurCarte() * 100} ${hauteurCarte() * 100}`);
     layer.style.cssText =
       "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:24;overflow:visible";
     layer.classList.add("combatFX");
@@ -74,10 +74,10 @@ const combatFX = (() => {
   }
   function caption(p, lines, delay, kind) {
     const group = shape("g", { "data-cue": kind });
-    const x = Math.min(1610, Math.max(90, X(p))),
+    const x = Math.min(largeurCarte() * 100 - 90, Math.max(90, X(p))),
       y =
         kind === "death"
-          ? p.y === 16
+          ? p.y === hauteurCarte() - 1
             ? Y(p) - 110
             : Y(p) + 44
           : p.y === 0

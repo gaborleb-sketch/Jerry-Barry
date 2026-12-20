@@ -51,17 +51,16 @@ const OBJETS = {
   'Ceinture explosive': 150
 };
 const prixObjet = k => accessories[k] ?? OBJETS[k];
-const inside = (x, y) => x >= 0 && y >= 0 && x < N && y < N,
+// Dimensions du plateau : N × N en escarmouche, celles de la carte en mission de campagne (voir MISSIONS plus bas).
+const largeurCarte = () => s?.mission?.carte.w ?? N,
+  hauteurCarte = () => s?.mission?.carte.h ?? N;
+const inside = (x, y) => x >= 0 && y >= 0 && x < largeurCarte() && y < hauteurCarte(),
   key = (x, y) => `${x},${y}`,
   edge = (x, y, a, b) => [key(x, y), key(a, b)].sort().join('|'),
   dist = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)),
   man = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y),
   aligned = (a, b) => a.x === b.x || a.y === b.y || Math.abs(a.x - b.x) === Math.abs(a.y - b.y),
   direction = (a, b) => dirs.findIndex(d => d[0] === Math.sign(b.x - a.x) && d[1] === Math.sign(b.y - a.y));
-const baseWalls = [];
-function wall(x, y, a, b) {
-  baseWalls.push(edge(x, y, a, b));
-}
 const hallSegments = [
   [0, 5, 2, 5],
   [3, 5, 6, 5],
@@ -87,13 +86,19 @@ const hallSegments = [
   [12, 12, 12, 15],
   [12, 16, 12, 17]
 ];
-for (let [x, y, a, b] of hallSegments) {
-  if (x === a) {
-    for (let j = y; j < b; j++) wall(x - 1, j, x, j);
-  } else {
-    for (let i = x; i < a; i++) wall(i, y - 1, i, y);
+// segments [x1, y1, x2, y2] tracés sur les lignes de la grille -> murs entre deux cases
+function mursDepuis(segments) {
+  const out = [];
+  for (let [x, y, a, b] of segments) {
+    if (x === a) {
+      for (let j = y; j < b; j++) out.push(edge(x - 1, j, x, j));
+    } else {
+      for (let i = x; i < a; i++) out.push(edge(i, y - 1, i, y));
+    }
   }
+  return out;
 }
+const baseWalls = mursDepuis(hallSegments);
 const vehicles = [
   {
     'x': 2,
@@ -124,9 +129,10 @@ const vehicles = [
   }
 ];
 const vehicleCells = vehicles.flatMap(v => v.cells);
+const vehiculesCarte = () => s?.mission?.carte.vehicules ?? vehicles;
 const baseCrates = [...['0,3', '6,1', '9,1', '16,2', '5,9', '15,10', '10,14', '0,16'], ...vehicleCells];
 const site = (x, y) =>
-  x >= 13 && x <= 15 && y >= 3 && y <= 5 ? 'A' : x >= 1 && x <= 3 && y >= 12 && y <= 14 ? 'B' : '';
+  s?.mission ? '' : x >= 13 && x <= 15 && y >= 3 && y <= 5 ? 'A' : x >= 1 && x <= 3 && y >= 12 && y <= 14 ? 'B' : '';
 const deployZones = {
   'attack': [
     { 'x': 1, 'y': 2, 'w': 2, 'h': 4, 'site': 'B' },
@@ -138,7 +144,10 @@ const deployZones = {
   ]
 };
 const inZone = (z, x, y) => x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h;
-const spawn = (attack, x, y) => deployZones[attack ? 'attack' : 'defense'].some(z => inZone(z, x, y));
+const spawn = (attack, x, y) =>
+  s?.mission
+    ? s.mission.zones[attack ? 'joueur' : 'ennemi'].some(z => inZone(z, x, y)) && !solid(x, y)
+    : deployZones[attack ? 'attack' : 'defense'].some(z => inZone(z, x, y));
 const slots = attack =>
   Array.from({ length: 289 }, (_, i) => ({ x: i % 17, y: Math.floor(i / 17) })).filter(p =>
     spawn(attack, p.x, p.y)
@@ -244,7 +253,7 @@ function flameIcon() {
 function drawFX(board) {
   let ns = 'http://www.w3.org/2000/svg',
     g = document.createElementNS(ns, 'svg');
-  g.setAttribute('viewBox', '0 0 17 17');
+  g.setAttribute('viewBox', `0 0 ${largeurCarte()} ${hauteurCarte()}`);
   g.setAttribute('class', 'fxlayer');
   let add = (tag, attrs, txt) => {
     let e = document.createElementNS(ns, tag);
@@ -371,6 +380,7 @@ function ledger() {
   return s.ledger;
 }
 function earn(t, k, n) {
+  if (s.mission) return; // campagne : la récompense est versée au QG, pas pendant le combat
   if (k === 'result' || (s.round >= 2 && ['kills', 'knife', 'dogs'].includes(k))) n *= 1.5;
   ledger()[t][k] = (ledger()[t][k] || 0) + n;
   s.money[t] += n;
@@ -406,7 +416,16 @@ const solid = (x, y) => !inside(x, y) || s.crates.includes(key(x, y));
 const blocked = (x, y, a, b) => s.walls.includes(edge(x, y, a, b));
 const effect = (x, y, type) => s.effects.some(e => e.type === type && e.cells.includes(key(x, y)));
 const current = () => unit(selected);
-const mobility = u => W[u.w].m + (!u.dog && u.inv.includes(SHOES) ? 1 : 0);
+// Caractéristiques de l'arme d'une unité. `u.mods` (campagne : futures aptitudes, équipements, implants) s'ajoute aux
+// valeurs de base { d, r, m } ; absent, ce sont exactement les valeurs du tableau W.
+const statsArme = u => (u.mods ? { ...W[u.w], d: W[u.w].d + (u.mods.d || 0), r: W[u.w].r + (u.mods.r || 0), m: W[u.w].m + (u.mods.m || 0) } : W[u.w]);
+// points de vie maximum (hors stéroïde) et actions par tour : valeurs normales sauf réglage de campagne
+const pvMax = u => (u.dog ? 1 : 2) + (u.mods?.pv || 0);
+const actionsTour = t => s?.mission?.actions?.[t] ?? 2;
+// camp joué par l'IA : Barry en escarmouche, l'adversaire du joueur en mission
+const campIA = () => s?.mission?.ia ?? 'B';
+const tourIA = t => !!s?.ai && t === campIA();
+const mobility = u => statsArme(u).m + (!u.dog && u.inv.includes(SHOES) ? 1 : 0);
 const free = u => 2 - u.inv.length;
 const carry = u => u.inv.includes('Bombe');
 // La bombe appartient à l'attaque et le kit à la défense : l'autre camp ne peut pas les ramasser.
@@ -436,7 +455,7 @@ const casePose = (u, p, k) =>
   !at(p.x, p.y) &&
   !piegeEn(p.x, p.y) &&
   !(s.bomb && s.bomb.x === p.x && s.bomb.y === p.y) &&
-  !(k === 'Caisse' && (s.drops.some(o => o.x === p.x && o.y === p.y) || (p.x === CASH.x && p.y === CASH.y)));
+  !(k === 'Caisse' && (s.drops.some(o => o.x === p.x && o.y === p.y) || (!s.mission && p.x === CASH.x && p.y === CASH.y)));
 // MODE DE JEU (13 décembre) : « chrono » (chronomètre en temps réel, par défaut, inchangé) ou « tours » (compteur de tours).
 // Compteur de tours : il part de `avant` (40) et baisse de 1 à la fin de chaque tour des ATTAQUANTS ; à la pose de la
 // bombe il repart à `apres` (40) et baisse de 1 à la fin de chaque tour des DÉFENSEURS. Les actions, réactions et
@@ -960,6 +979,7 @@ function damage(u, d, source, { knife = false, ballistic = false, from = null, p
 }
 function finish(t, why) {
   if (s.stage !== 'play') return;
+  if (s.mission) return finirMission(t, why);
   settleInsurance();
   s.score[t]++;
   earn(t, 'result', 400);
@@ -972,6 +992,7 @@ function finish(t, why) {
 }
 function check() {
   if (s.stage !== 'play') return;
+  if (s.mission) return verifierMission();
   let def = enemy(s.attack),
     a = humans(s.attack).some(alive),
     d = humans(def).some(alive);
@@ -1008,7 +1029,7 @@ function canAttack(u, p, kind = 'shoot') {
     return realiste()
       ? ligneFlammes(u, p).includes(key(p.x, p.y))
       : dist(u, p) <= 3 && ray(u, p, { range: 3, through: true, smoke: true });
-  return (u.w === 'Roquettes' || !!v) && ray(u, p, { range: W[u.w].r, empty: u.w === 'Roquettes', libre: realiste() });
+  return (u.w === 'Roquettes' || !!v) && ray(u, p, { range: statsArme(u).r, empty: u.w === 'Roquettes', libre: realiste() });
 }
 function explosion(p, source, d = 2) {
   const cells = area(p);
@@ -1017,7 +1038,7 @@ function explosion(p, source, d = 2) {
     if (alive(v) && cells.includes(key(v.x, v.y)))
       damage(v, d, source, { from: v.x === p.x && v.y === p.y ? null : p });
   const destroyed = new Set(cells);
-  for (let v of vehicles) if (v.cells.some(k => destroyed.has(k))) for (let k of v.cells) destroyed.add(k);
+  for (let v of vehiculesCarte()) if (v.cells.some(k => destroyed.has(k))) for (let k of v.cells) destroyed.add(k);
   s.crates = s.crates.filter(k => !destroyed.has(k));
   s.posees = s.posees.filter(k => !destroyed.has(k));
   log('Explosion : zone résolue.');
@@ -1121,9 +1142,9 @@ function attack(u, p, kind = 'shoot', reaction = false) {
           ? Math.min(u.cad + 1, 3)
           : u.w === 'Double' && reaction
             ? 2
-            : W[u.w].d;
+            : statsArme(u).d;
     if (u.w === 'Minigun') u.cad = Math.min(u.cad + 1, 3);
-    if (W[u.w].reload) u.loaded = false;
+    if (statsArme(u).reload) u.loaded = false;
     damage(v, d, u, { ballistic: !['Chien', 'Nonos', 'Bouclier'].includes(u.w) });
   }
   check();
@@ -1326,10 +1347,11 @@ function endTurn() {
     }
   }
   s.turn = enemy(t);
-  s.ap = 2;
+  s.ap = actionsTour(s.turn);
   s.turnTime = 40;
   selected = null;
   mode = 'move';
+  if (s.mission) debutTourMission();
   render();
   schedule();
 }
@@ -1429,7 +1451,7 @@ function defuse(u) {
 //  OBJETS — première série (14 décembre). Chaque objet s'utilise en 1 action par une unité (pas un chien),
 //  une seule fois sauf le jetpack réutilisable. Démonter une caisse posée sans outil coûte 2 actions.
 // ============================================================================
-const soinsMax = u => (u.dog ? 1 : 2);
+const soinsMax = pvMax;
 // effets de la case où une unité entre (déplacement, lasso, atterrissage du jetpack)
 function entrerPiege(u) {
   if (!alive(u)) return;
@@ -1471,7 +1493,7 @@ function cibleObjet(u, k, p) {
     case 'Outil de brèche':
       return (
         voisin(u, p) &&
-        ((s.crates.includes(key(p.x, p.y)) && !vehicles.some(w => w.cells.includes(key(p.x, p.y)))) || !!piegeEn(p.x, p.y))
+        ((s.crates.includes(key(p.x, p.y)) && !vehiculesCarte().some(w => w.cells.includes(key(p.x, p.y)))) || !!piegeEn(p.x, p.y))
       );
     case 'Jetpack':
       return !ici && man(u, p) <= mobility(u) && !solid(p.x, p.y) && !at(p.x, p.y);
@@ -1519,7 +1541,7 @@ function cheminsLasso(v) {
 }
 function retirerCaisse(k) {
   let cells = new Set([k]);
-  for (let v of vehicles) if (v.cells.includes(k)) for (let c of v.cells) cells.add(c);
+  for (let v of vehiculesCarte()) if (v.cells.includes(k)) for (let c of v.cells) cells.add(c);
   s.crates = s.crates.filter(c => !cells.has(c));
   s.posees = s.posees.filter(c => !cells.has(c));
 }
@@ -1613,7 +1635,7 @@ function demonter(u, p) {
   return true;
 }
 // recharger et tourner le bouclier : aussi interdits sous dopant ou taser
-const peutRecharger = u => s.ap >= 1 && !gene(u) && !u.loaded && !!W[u.w].reload;
+const peutRecharger = u => s.ap >= 1 && !gene(u) && !u.loaded && !!statsArme(u).reload;
 const peutTourner = (u, d) => s.ap >= 1 && !gene(u) && u.w === 'Bouclier' && u.shield !== d;
 // --- interface des objets : choix de la cible (page locale et salon en ligne) ---
 let lasso = null; // { cible, chemin } pendant le choix du trajet du lasso
@@ -1679,7 +1701,7 @@ function actionCell(x, y) {
     }
     return;
   }
-  if (s.stage !== 'play' || paused || (s.ai && s.turn === 'B')) return;
+  if (s.stage !== 'play' || paused || tourIA(s.turn)) return;
   inspectedGround = p;
   if (s.ap === 0 && mode !== 'move') return;
   if (u && ['objet', 'poing', 'demonter'].includes(mode)) {
@@ -1728,9 +1750,9 @@ function watchCells(u, d) {
   let out = [];
   if (!alive(u) || !canWatch(u) || d === null || d === undefined) return out;
   let [dx, dy] = dirs[d];
-  for (let n = 1; n <= W[u.w].r; n++) {
+  for (let n = 1; n <= statsArme(u).r; n++) {
     let q = { x: u.x + dx * n, y: u.y + dy * n };
-    if (!ray(u, q, { range: W[u.w].r, through: u.w === 'Flammes', smoke: u.w === 'Flammes' })) break;
+    if (!ray(u, q, { range: statsArme(u).r, through: u.w === 'Flammes', smoke: u.w === 'Flammes' })) break;
     out.push(key(q.x, q.y));
     if (u.w !== 'Flammes') {
       let w2 = at(q.x, q.y, u.id);
@@ -1781,7 +1803,7 @@ function attackValue(u, p, k = 'shoot') {
   if (!canAttack(u, p, k)) return 0;
   let v = at(p.x, p.y, u.id),
     targets = [],
-    d = k === 'burst' ? 3 : u.w === 'Minigun' ? Math.min(u.cad + 1, 3) : W[u.w].d,
+    d = k === 'burst' ? 3 : u.w === 'Minigun' ? Math.min(u.cad + 1, 3) : statsArme(u).d,
     knife = k === 'knife',
     ballistic = !knife && !['Chien', 'Nonos', 'Bouclier', 'Flammes', 'Roquettes'].includes(u.w);
   if (knife) {
@@ -1848,4 +1870,177 @@ function routeDistances(goals) {
     }
   }
   return m;
+}
+// ============================================================================
+//  MISSIONS — moteur du mode campagne « Guerre secrète » (20 décembre, phase de test).
+//  Une mission est un combat ordinaire (mêmes actions, armes, dégâts, lignes de vue) avec sa propre carte, ses zones,
+//  ses équipes, ses renforts et ses conditions de fin, rangés dans `s.mission`. Sans `s.mission`, rien ne change.
+//  Le camp du joueur joue le rôle `attack` (il commence), l'IA joue l'autre. Aucun hasard.
+// ============================================================================
+const MISSION_MAX_JOUEUR = 5,
+  MISSION_MAX_ENNEMIS = 15; // ennemis présents en même temps, hors unités invoquées
+// Conditions de fin. Chacune répond vrai quand elle est remplie ; une mission en liste une ou plusieurs.
+// Ajouter un objectif (extraction, escorte…) = ajouter une fonction ici et la nommer dans la mission.
+const CONDITIONS_MISSION = {
+  'ennemis éliminés': m => !humans(m.ia).some(alive) && !m.renforts.length,
+  'escouade éliminée': m => !humans(m.camp).some(alive),
+  'tenir': (m, c) => m.tour > c.tours,
+  'temps écoulé': (m, c) => m.tour > c.tours
+};
+function uniteMission(t, n, o = {}) {
+  return {
+    id: t + n,
+    t,
+    dog: false,
+    x: o.x ?? -1,
+    y: o.y ?? -1,
+    hp: 2 + (o.mods?.pv || 0),
+    armor: o.armor || 0,
+    w: o.w || 'Pistolet',
+    inv: [...(o.inv || [])],
+    loaded: true,
+    cad: 0,
+    watch: null,
+    shield: o.shield ?? (t === s.attack ? 2 : 6),
+    blind: 0,
+    dope: 0,
+    dopeHp: 0,
+    tase: 0,
+    taseMove: false,
+    ...(o.agent ? { agent: o.agent } : {}),
+    ...(o.mods && Object.keys(o.mods).length ? { mods: { ...o.mods } } : {})
+  };
+}
+// cases libres d'une liste de zones, en alternant les zones (ordre fixe) ; puis, si elles sont pleines, les plus proches
+function placesZones(zones) {
+  const libre = (x, y) => inside(x, y) && !solid(x, y) && !at(x, y) && !piegeEn(x, y),
+    listes = zones.map(z => {
+      const out = [];
+      for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) if (libre(x, y)) out.push({ x, y });
+      const c = { x: z.x + (z.w - 1) / 2, y: z.y + (z.h - 1) / 2 };
+      return out.sort((a, b) => man(a, c) - man(b, c) || a.y - b.y || a.x - b.x);
+    }),
+    out = [];
+  for (let i = 0; listes.some(l => i < l.length); i++) for (const l of listes) if (l[i]) out.push(l[i]);
+  const pris = new Set(out.map(p => key(p.x, p.y)));
+  if (zones.length)
+    for (const p of [...routeDistances(zones.flatMap(z => [{ x: z.x, y: z.y }, { x: z.x + z.w - 1, y: z.y + z.h - 1 }])).keys()]) {
+      const [x, y] = p.split(',').map(Number);
+      if (!pris.has(p) && libre(x, y)) out.push({ x, y });
+    }
+  return out;
+}
+// mission : { id, nom, carte: { w, h, segments, caisses, vehicules }, zones: { joueur, ennemi }, ennemis: [unités],
+//   renforts: [{ tour, zones, unites }], victoire: [conditions], defaite: [conditions], actions? }
+// options : { camp, escouade: [unités], niveau }
+function lancerMission(mission, { camp = 'J', escouade, niveau = 'normal' }) {
+  const ennemis = mission.ennemis;
+  if (!teams.includes(camp)) throw new Error('Camp inconnu.');
+  if (!escouade?.length || escouade.length > MISSION_MAX_JOUEUR) throw new Error(`Une escouade compte de 1 à ${MISSION_MAX_JOUEUR} agents.`);
+  if (!ennemis.length || ennemis.length > MISSION_MAX_ENNEMIS) throw new Error(`Une mission compte de 1 à ${MISSION_MAX_ENNEMIS} ennemis au départ.`);
+  for (const c of [...mission.victoire, ...mission.defaite])
+    if (!Object.hasOwn(CONDITIONS_MISSION, c.type)) throw new Error('Condition inconnue : ' + c.type);
+  const m = JSON.parse(JSON.stringify(mission)),
+    ia = enemy(camp);
+  delete m.ennemis;
+  moving = false;
+  epoch++;
+  aiBusy = false;
+  paused = false;
+  fx = [];
+  inspected = null;
+  inspectedGround = null;
+  s = {
+    ai: true,
+    adversaire: 'campagne',
+    round: 1,
+    score: { J: 0, B: 0 },
+    money: { J: 0, B: 0 },
+    attack: camp,
+    turn: camp,
+    ap: 2,
+    stage: 'deploy',
+    shopTeam: camp,
+    units: [],
+    walls: mursDepuis(m.carte.segments),
+    crates: [...m.carte.caisses, ...m.carte.vehicules.flatMap(v => v.cells)],
+    effects: [],
+    pending: [],
+    drops: [],
+    pieges: [],
+    posees: [],
+    brief: false,
+    bomb: null,
+    clock: { attack: 600, defuse: 600 },
+    turnTime: 40,
+    logs: [],
+    winner: null,
+    roundWinner: null,
+    walk: null,
+    insurance: { seq: 0, lost: [], settled: false },
+    mission: { ...m, camp, ia, niveau, tour: 1, numero: ennemis.length, renforts: m.renforts || [], resultat: null }
+  };
+  s.ap = actionsTour(camp);
+  for (const [t, liste, zones] of [
+    [camp, escouade, m.zones.joueur],
+    [ia, ennemis, m.zones.ennemi]
+  ]) {
+    const places = placesZones(zones);
+    if (places.length < liste.length) throw new Error('Zone de déploiement trop petite.');
+    liste.forEach((o, i) => {
+      const u = uniteMission(t, i + 1, o);
+      if (o.x === undefined) Object.assign(u, places.find(p => !at(p.x, p.y)));
+      s.units.push(u);
+    });
+  }
+  selected = humans(camp)[0].id;
+  mode = 'move';
+  log('Mission : ' + m.nom + '.');
+  render();
+}
+function verifierMission() {
+  const m = s.mission;
+  for (const [conditions, gagnant] of [
+    [m.victoire, m.camp],
+    [m.defaite, m.ia]
+  ])
+    for (const c of conditions) if (CONDITIONS_MISSION[c.type](m, c)) return finirMission(gagnant, c.type);
+}
+function finirMission(t, why) {
+  if (s.stage !== 'play') return;
+  s.roundWinner = t;
+  s.stage = 'missionEnd';
+  s.mission.resultat = { victoire: t === s.mission.camp, raison: why };
+  log(`${t === s.mission.camp ? 'Mission réussie' : 'Mission échouée'} : ${why}.`);
+  selected = null;
+}
+// Début du tour du joueur : le compte des tours avance et les renforts prévus arrivent (le joueur les voit avant de
+// jouer). S'il ne reste aucun ennemi, la vague suivante arrive sans attendre. Au-delà de 15 ennemis présents, le reste
+// de la vague attend le tour suivant.
+function debutTourMission() {
+  const m = s.mission;
+  if (s.turn !== m.camp) return;
+  m.tour++;
+  const vide = !humans(m.ia).some(alive);
+  let avance = vide && !m.renforts.some(r => r.tour <= m.tour);
+  const reste = [];
+  for (const r of m.renforts) {
+    if (r.tour > m.tour && !avance) {
+      reste.push(r);
+      continue;
+    }
+    avance = false;
+    const unites = [...r.unites];
+    let arrives = 0;
+    while (unites.length && humans(m.ia).filter(alive).length < MISSION_MAX_ENNEMIS) {
+      const p = placesZones(r.zones || m.zones.ennemi)[0];
+      if (!p) break;
+      s.units.push(uniteMission(m.ia, ++m.numero, { ...unites.shift(), ...p }));
+      arrives++;
+    }
+    if (arrives) log(`Renforts ennemis : ${arrives} unité(s).`);
+    if (unites.length) reste.push({ ...r, tour: m.tour + 1, unites });
+  }
+  m.renforts = reste;
+  check();
 }

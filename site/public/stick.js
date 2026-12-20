@@ -297,7 +297,7 @@ const Stick = (() => {
      <g class="extra"></g></g><g class="feet" fill="none" stroke="${fast ? "#ffdc62" : color}" stroke-width="5" stroke-linecap="round"><path/><path/></g>
     </g></g>
     <g class="cue"></g>
-    ${hud ? tag(0, 32, v.id, dark, color) + (bomb || kit ? tag(77, 23, bomb ? "B" : "K", "#ffdc78", dark) : "") : ""}`;
+    ${hud ? tag(0, v.id.length > 2 ? 43 : 32, v.id, dark, color) + (bomb || kit ? tag(77, 23, bomb ? "B" : "K", "#ffdc78", dark) : "") : ""}`;
     if (dope) {
       svg.classList.add("doped");
       svg.querySelector(".helmet").style.display = "none";
