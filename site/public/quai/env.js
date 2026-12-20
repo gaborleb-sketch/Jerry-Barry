@@ -89,31 +89,24 @@ function windowPane(g,x,h){
 }
 const sections=[],items=[]
 function wall(parent,x,z,w,v,h,kind){
- let g=group(parent,x,0,z)
+ let inside=parent===scene,g=group(parent,x,0,z)
  if(v)g.rotation.y=pi/2
- let inside=parent===scene,rail=kind===2
- if(rail){
-  for(let i=-w/2;i<w/2;i+=.095)block(g,metal,i,h*.5,0,.023,h,.032)
-  for(let k of [.1,.75])block(g,metal,0,h*k,0,w,.04,.048)
- }else{
-  for(let i=0;i<w;i++){
-   let d=i+.5-w/2
-   block(g,kind?concrete:bricks,d,h*.5,0,1,h,.156)
-   block(g,stone,d,h+.02,0,.99,.065,.207)
-   block(g,metal,d,.064,0,1,.128,.18)
-   if(i%2===0)block(g,snow,d,h+.056,0,.83,.01,.14)
+ let thick=inside?.254:.16
+ // Les piliers communs occupent les extrémités, y compris les raccords en T.
+ for(let i=0;i<w;i++){
+  const d=i+.5-w/2,shrink=inside?.164:.002,span=1-shrink*2
+  block(g,kind?concrete:bricks,d,h*.5,0,span,h,thick)
+  block(g,stone,d,h+.02,0,span,.067,thick+.042)
+  block(g,metal,d,.064,0,span,.128,thick+.018)
+  block(g,metal,d,h-.13,thick/2+.011,span,.02,.02)
+  if(inside){
+   block(g,steel,d,h+.057,0,span,.009,.082)
+   for(let j of [-1,1])block(g,0xb5a995,d,h+.057,j*.128,span,.009,.014)
   }
-  block(g,metal,0,h-.136,.091,w,.021,.022)
- }
- for(let i=0;i<=w;i++)if(i===0||i===w||i%2===0){
-  let a=i-w/2
-  block(g,kind?metal:concrete,a,h/2,0,.125,h+.11,.207)
-  block(g,stone,a,h+.068,0,.156,.06,.24)
-  for(let j of [.1,h-.14])block(g,steel,a,j,0,.144,.04,.23)
  }
  if(!v&&w>=2&&inside)for(let k of [-.25,.25])lamp(g,w*k,h-.24)
  if(v&&w>=2&&inside)lamp(g,-w/2+.4,h-.25)
- if(!rail&&h>1.16)windowPane(g,0,h*.53)
+ if(!inside&&h>1.16)windowPane(g,0,h*.53)
  if(inside){
   batch(g)
   const copy=new Map()
@@ -195,16 +188,54 @@ export function build({spans,props,brick,asphalt,lights,engine,s}){
  bricks=crop(brick,185,158,279,147)
  paint=crop(props,462,146,144,63);rust=crop(props,742,487,290,110);grain=crop(props,1216,871,125,34)
  brief=group(scene,engine.CASH.x+.5,0,engine.CASH.y+.5)
- block(brief,rubber,0,.068,0,.553,.129,.367)
- block(brief,0x513523,0,.14,0,.544,.027,.358)
- for(let i of [-1,1])block(brief,steel,i*.196,.15,0,.036,.027,.368)
- block(brief,rubber,0,.085,-.214,.172,.051,.07)
- contact(brief,.94,.71)
+ // Valise ouverte, coque graphite, intérieur en mousse et liasses cerclées.
+ const brass=0xd09c4f,leather=0x20232b
+ contact(brief,1.35,1.07)
+ brief.rotation.y=-.14
+ block(brief,leather,0,.081,0,.696,.142,.433)
+ let lid=group(brief,0,.144,-.20);lid.rotation.x=-.57
+ block(lid,metal,0,.188,0,.696,.38,.051)
+ block(lid,rubber,0,.19,.031,.629,.31,.017)
+ for(let i of [-1,1]){
+  block(lid,steel,i*.326,.188,.021,.027,.377,.041)
+  block(lid,steel,0,.19+i*.175,.021,.68,.027,.043)
+  block(brief,steel,0,.141,i*.207,.69,.026,.023)
+  block(brief,steel,i*.337,.14,0,.023,.021,.403)
+  block(brief,brass,i*.244,.104,.223,.084,.085,.023)
+  block(brief,metal,i*.094,.08,.259,.033,.031,.094)
+  for(let j of [-1,1])block(brief,steel,i*.323,.071,j*.19,.052,.118,.053)
+ }
+ block(brief,leather,0,.079,.304,.205,.048,.045)
+ for(let i=-1;i<=1;i++)for(let j of [-1,1]){
+  let x=i*.202,z=j*.09,h=.197+(i+j+3)%3*.029
+  let cash=group(brief,x,h,z);cash.rotation.y=.076*(i+j)
+  block(cash,0xc3ce9c,0,-.015,0,.187,.091,.143)
+  block(cash,0x437853,0,.034,0,.17,.009,.125)
+  block(cash,0xffcf6c,0,-.009,0,.041,.105,.15)
+  for(let l of [-1,1])cyl(cash,0xc8d7a1,l*.051,.041,0,.019,.005,.019)
+ }
+ halo(brief,0,.27,.005,.92,0xffb534);batch(brief)
  emitters=lights.map(([x,z])=>V(x/100,.72,z/100+.23))
+ const posts=new Map()
  for(let {x,y,a,b,v} of spans){
   let w=(v?b-y:a-x)/100
-  wall(scene,(x+a)/200,(y+b)/200,w,v,v&&w>=3?1.42:w===1?.83:1.04,v&&w===2?2:w===1||w>=3?1:0)
+  wall(scene,(x+a)/200,(y+b)/200,w,v,.93,w===1?1:0)
+  for(let i=0;i<=w;i++){
+   let px=x/100+(v?0:i),pz=y/100+(v?i:0),id=px+','+pz
+   posts.set(id,{px,pz,ends:(posts.get(id)?.ends||0)+(i===0||i===w?1:2)})
+  }
  }
+ const pillars=group(scene)
+ for(let {px,pz,ends} of posts.values()){
+  block(pillars,concrete,px,.47,pz,.326,.94,.326)
+  block(pillars,stone,px,.962,pz,.326,.076,.326)
+  for(let h of [.115,.83])block(pillars,metal,px,h,pz,.327,.047,.327)
+  if(ends===1){
+   for(let i of [-1,0,1])block(pillars,0xeab059,px+i*.076,1.007,pz,.037,.012,.218).rotation.y=-.36
+   block(pillars,0xeab059,px,.724,pz,.33,.041,.33)
+  }
+ }
+ batch(pillars)
  const city=group(scene)
  block(city,0x151923,8.5,-.076,8.5,50,.12,50)
  for(let x=0;x<18;x+=3){
@@ -235,7 +266,12 @@ export function build({spans,props,brick,asphalt,lights,engine,s}){
  }
 }
 export function updateScene(s,units,hover,center){
+ for(let k of s.crates)if(!items.some(([cells])=>cells.includes(k))){
+  let [x,z]=k.split(',').map(Number),g=group(scene,x+.5,0,z+.5)
+  crate(g);batch(g);items.push([[k],g])
+ }
  brief.visible=!!s.brief
+ brief.scale.setScalar(units.some(u=>u.x+.5===brief.position.x&&u.y+.5===brief.position.z)?.56:1)
  for(let [cells,g] of items)g.visible=cells.every(k=>s.crates.includes(k))
  for(let {x,z,w,v,copy,g} of sections){
   let fade=[...units,hover].some(p=>p&&!v&&p.y===z-1&&Math.abs(p.x+.5-x)<w/2)
