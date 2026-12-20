@@ -53,3 +53,10 @@ for (const [gabarit, sortie] of sorties) {
   }
   console.log(`OK ${sortie}`);
 }
+
+// Bac à sable graphique autonome. Expose uniquement les lectures du moteur du salon.
+const sourceQuai = fs.readFileSync(path.join(ici,'lib/engine.js'),'utf8');
+const hookQuai = 'return {get:()=>s,apply,';
+if (!sourceQuai.includes(hookQuai)) throw Error('Vérifier la liaison du prototype Quai 17');
+fs.writeFileSync(path.join(ici,'public/quai/moteur.js'),sourceQuai.replace(hookQuai,
+  'return {N,W,dirs,site,spawn,vehicles,vehicleCells,CASH,canStartWalk,canAttack,shotRange,ray,canWatch,watchCells,canWatchDirection,direction,at,unit,canPass,peutRecharger,carry,collectCash,legal:walkPaths,movementLeft,get:()=>s,apply,'));
