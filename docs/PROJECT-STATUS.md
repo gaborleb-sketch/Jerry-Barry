@@ -4,7 +4,7 @@ Mis à jour le 20 décembre 2026.
 
 ## Maintenant
 
-- **Quai 17** (20 décembre, branche `codex/quai-17`, aperçu uniquement). Ouvrir `/quai/index.html` après `node construire.cjs` depuis site et service HTTP de public. Rendu Canvas 2,5D, deux joueurs sur le même écran, équipement prédéfini. Duel utilise des positions de démonstration. Déploiement utilise les zones officielles. Le module quai/moteur.js est généré depuis le moteur des salons, sans modification des règles. Ne pas fusionner sans validation.
+- **Quai 17** (20 décembre, branche `codex/quai-17`, aperçu uniquement). Ouvrir `/quai/index.html` après `node construire.cjs` depuis site et service HTTP de public. Deuxième itération avec perspective légère, textures WebP originales et reflets précalculés. Rendu Canvas 2,5D, deux joueurs sur le même écran, équipement prédéfini. Duel utilise des positions de démonstration. Déploiement utilise les zones officielles. Le module quai/moteur.js est généré depuis le moteur des salons, sans modification des règles. Ne pas fusionner sans validation.
 
 - **Se rendre + Barry objets (15 décembre, branche `claude/abandon-ia-objets`, page d'essai avant fusion)** : bouton « Se rendre », Barry se rend seulement sans aucune chance, ne bloque plus devant mines et surveillances, chiens en trop (4 Nonos ou plus) corrigés. Détails dans `docs/DECISIONS.md`.
 
