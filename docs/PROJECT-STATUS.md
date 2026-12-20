@@ -1,8 +1,12 @@
 # État partagé du projet
 
-Mis à jour le 15 décembre 2026.
+Mis à jour le 20 décembre 2026.
 
 ## Maintenant
+
+- **Quai 17 · V4 expérimentale** dans `/quai/v3.html`. Commandes locales, achats et transferts, inspection épinglable, vision tactique, butin, valise, lasers et maçonnerie. Les données restent celles du moteur des salons. Les parties réseau et IA utilisent toujours le site d’origine.
+
+- **Quai 17** (20 décembre, branche `codex/quai-17`, aperçu uniquement). Ouvrir `/quai/index.html` après `node construire.cjs` depuis site et service HTTP de public. La V3 se teste dans `/quai/v3.html#ruelle` (WebGL 2, Three.js r160 sous MIT, géométrie dans env.js et agents.js, interactions dans v3.js). Ruelle présente un tir hors axe après deux surveillances Barry. Charger sans ancre pour Duel. Les appareils sans WebGL 2 reviennent à la V2. Deuxième itération avec perspective légère, textures WebP originales et reflets précalculés. Rendu Canvas 2,5D, deux joueurs sur le même écran, équipement prédéfini. Duel utilise des positions de démonstration. Déploiement utilise les zones officielles. Le module quai/moteur.js est généré depuis le moteur des salons, sans modification des règles. Ne pas fusionner sans validation.
 
 - **Se rendre + Barry objets (15 décembre, branche `claude/abandon-ia-objets`, page d'essai avant fusion)** : bouton « Se rendre », Barry se rend seulement sans aucune chance, ne bloque plus devant mines et surveillances, chiens en trop (4 Nonos ou plus) corrigés. Détails dans `docs/DECISIONS.md`.
 
