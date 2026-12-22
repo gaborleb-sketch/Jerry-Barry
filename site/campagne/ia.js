@@ -9,6 +9,16 @@ const IaCampagne = (() => {
     normal: { directe: 0.1, large: 0, garde: true, grenades: true, finesse: true },
     difficile: { directe: 0.15, large: 0.12, garde: true, grenades: true, finesse: true, plans: 14 }
   };
+  // comportement d'une unité (u.conduite) : approche = envie d'avancer, risque = peur du danger, garde = goût de la surveillance
+  const CONDUITES = {
+    soldat: { approche: 1, risque: 1, garde: 1 },
+    defenseur: { approche: 0.2, risque: 1.1, garde: 1.6, eveil: 6 }, // attend qu'on l'approche
+    assaillant: { approche: 1.4, risque: 0.4, garde: 0.5 },
+    prudent: { approche: 0.8, risque: 1.7, garde: 1.3, distance: 4 },
+    soutien: { approche: 0.7, risque: 1.4, garde: 1, groupe: 0.25 },
+    agressif: { approche: 1.5, risque: 0, garde: 0.3 },
+    veteran: { approche: 1, risque: 1.3, garde: 1.4 }
+  };
   const FATIGUE = 14; // à partir de ce tour l'IA arrête d'être prudente : une mission ne s'éternise pas
 
   // cases que chaque ennemi peut toucher après un déplacement, avec les dégâts
@@ -35,12 +45,13 @@ const IaCampagne = (() => {
   const danger = (u, foes) => foes.reduce((n, e) => n + (e.loaded && !e.blind ? Math.max(0, attackValue(e, u)) : 0), 0);
 
   function meilleureGrenade(u, garder) {
+    const R = porteeLancer(u);
     for (const k of new Set(u.inv)) {
-      if (!['Explosive', 'Molotov', 'Flashbang'].includes(k)) continue;
-      for (let x = u.x - 4; x <= u.x + 4; x++)
-        for (let y = u.y - 4; y <= u.y + 4; y++) {
+      if (!['Explosive', 'Molotov', 'Flashbang'].includes(k) || paUnite(u) < coutAction(u, 'grenade')) continue;
+      for (let x = u.x - R; x <= u.x + R; x++)
+        for (let y = u.y - R; y <= u.y + R; y++) {
           const p = { x, y };
-          if (man(u, p) > 4 || man(u, p) === 0 || solid(x, y)) continue;
+          if (man(u, p) > R || man(u, p) === 0 || solid(x, y)) continue;
           const cases = k === 'Molotov' ? molotovArea(p) : area(p);
           let v = 0;
           for (const e of s.units.filter(alive)) {
@@ -52,6 +63,61 @@ const IaCampagne = (() => {
           }
           garder({ op: 'grenade', id: u.id, p, k }, v);
         }
+    }
+  }
+
+  // Objectifs du camp qui joue : cases à rejoindre, et combien cela compte
+  function buts(t) {
+    const m = s.mission;
+    if (!m) return null;
+    if (t !== m.camp) return m.zone ? { cases: casesZone(m.zone), poids: m.victoire.some(c => c.type === 'tenir') ? 0.45 : 0.3 } : null;
+    const reste = (m.points || []).filter(p => !p.fait && !p.bonus);
+    if (reste.length) return { cases: reste, poids: 0.5 };
+    if (m.extraction) return { cases: (m.sortie || []).flatMap(casesZone), poids: 0.6 };
+    return m.zone ? { cases: casesZone(m.zone), poids: 0.5 } : null;
+  }
+  const casesZone = z => {
+    const out = [];
+    for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) out.push({ x, y });
+    return out;
+  };
+  // Secours, objectifs et aptitudes actives : `garder(action, valeur)`
+  function actionsSpeciales(u, foes, tir, n, garder) {
+    const R = rpg();
+    if (!R) return;
+    const act = (k, p, v) => garder({ op: 'aptitude', id: u.id, k, p }, v);
+    for (const p of R.cibles(u, 'relever')) act('relever', p, 9);
+    if (u.t === s.mission.camp) {
+      for (const p of R.cibles(u, 'interagir')) act('interagir', p, 8);
+      const faits = objectifsFaits(s.mission),
+        attendus = s.units.some(v => v.t === u.t && v.aTerre && v.aTerre.reste > 0) && live(u.t).length > 1;
+      if (s.mission.extraction && faits && !attendus) for (const p of R.cibles(u, 'evacuer')) act('evacuer', p, 8.5);
+    }
+    const menace = danger(u, foes);
+    for (const k of u.rpg?.act || []) {
+      if (!R.pret(u, k)) continue;
+      const f = APTITUDES[k].actif.faire,
+        riche = paUnite(u) >= 2;
+      for (const p of R.cibles(u, k)) {
+        const v = at(p.x, p.y);
+        let x = 0;
+        if (f.soin) x = 3.4 + Math.min(f.soin, pvMax(v) - v.hp);
+        else if (f.delai) x = s.units.find(d => d.aTerre && d.x === p.x && d.y === p.y).aTerre.reste <= 1 ? 6 : 0;
+        else if (f.ramener) x = 6;
+        else if (f.degats) x = impact(u, v, f.degats);
+        else if (f.paAllies) x = live(u.t).filter(a => a !== u && dist(a, u) <= f.rayon).length * 1.8 - 1;
+        else if (f.pa && v && v !== u) x = 1 + Math.min(5, tactical(v).value * 0.6);
+        else if (f.pa) x = tir.value > 0 ? 2.5 : 0;
+        else if (f.armure) x = 2.4;
+        else if (f.brouille) x = v.watch !== null || (statsArme(v).reload && v.loaded) ? 2.8 : 0;
+        else if (f.etat === 'marque') x = riche && tir.value > 0 && tir.value < 6 ? 2.6 : 0;
+        else if (f.etat === 'concentre') x = riche && tir.value > 0 && tir.value < 6 && tir.k !== 'knife' ? 2.7 : 0;
+        else if (f.etat === 'forteresse') x = menace > 3 ? 1.6 : 0;
+        else if (f.fumee) x = menace > 6 && tir.value <= 0 ? 2 : 0;
+        else if (f.stress && v && v !== u) x = (v.rpg.stress || 0) / 28;
+        else if (f.stressAllies) x = live(u.t).filter(a => (a.rpg?.stress || 0) >= 60).length * 1.6;
+        if (x > 0) act(k, p, n.finesse ? x : x * 0.6);
+      }
     }
   }
 
@@ -91,7 +157,7 @@ const IaCampagne = (() => {
   }
   const pas = (u, chemin) => {
     move(u, chemin);
-    spend();
+    if (s.stage === 'play') spendPour(u, 'deplacement');
   };
   // valeur d'une position pour le camp t : unités, vie, armure, tirs possibles et distance à l'ennemi
   function bilan(t) {
@@ -99,7 +165,8 @@ const IaCampagne = (() => {
     const force = c => live(c).reduce((n, u) => n + 7 + u.hp * 3 + u.armor * 1.5, 0),
       foes = live(enemy(t)),
       own = live(t);
-    let v = force(t) - force(enemy(t));
+    const sol = c => s.units.filter(u => u.t === c && u.aTerre).length * 4 + s.units.filter(u => u.t === c && u.evacue).length * 14;
+    let v = force(t) - force(enemy(t)) + sol(t) - sol(enemy(t));
     if (foes.length && own.length) {
       const routes = routeDistances(foes);
       v -= Math.min(...own.map(u => routes.get(key(u.x, u.y)) ?? 99)) * ((s.mission?.tour ?? 1) > FATIGUE ? 0.6 : 0.12);
@@ -117,12 +184,17 @@ const IaCampagne = (() => {
       if (tous) tous.push({ ...a, v });
       if (v > 0 && (!best || v > best.v + 1e-9)) best = { ...a, v };
     };
-    if (!foes.length || s.ap < 1) return { op: 'end' };
+    const but = buts(t);
+    if ((!foes.length && !but) || tourFini()) return { op: 'end' };
     const prudence = (s.mission?.tour ?? 1) > FATIGUE ? 0 : 1,
       large = n.large && prudence ? dangerLarge(foes) : null,
-      routes = routeDistances(foes);
+      routes = routeDistances(foes),
+      versBut = but && routeDistances(but.cases);
     for (const u of own) {
-      const tir = tactical(u);
+      if (paUnite(u) < 1 || u.epuise) continue;
+      const tir = tactical(u),
+        C = CONDUITES[u.conduite] || CONDUITES.soldat;
+      actionsSpeciales(u, foes, tir, n, garder);
       // facile : se contente d'un tir possible, sans chercher le meilleur
       if (tir.value > 0)
         garder({ op: 'attack', id: u.id, p: { x: tir.p.x, y: tir.p.y }, k: tir.k }, n.finesse ? tir.value : 1 + tir.value * 0.01);
@@ -133,7 +205,11 @@ const IaCampagne = (() => {
       const orig = { x: u.x, y: u.y },
         loin = routes.get(key(u.x, u.y)) ?? 99,
         risque = p => (n.directe ? n.directe * danger(u, foes) : 0) + (large ? n.large * (large.get(key(p.x, p.y)) || 0) : 0),
-        avant = prudence * risque(orig);
+        avant = prudence * C.risque * risque(orig),
+        dort = prudence && C.eveil && loin > C.eveil && u.hp >= pvMax(u) && !(versBut && t !== s.mission.camp),
+        approche = !foes.length ? 0 : (prudence ? C.approche : 1) * (dort ? 0.1 : 1) * (versBut ? 0.45 : 1),
+        butIci = versBut ? versBut.get(key(u.x, u.y)) ?? 60 : 0,
+        groupe = C.groupe && own.length > 1 ? p => Math.min(...own.filter(a => a !== u).map(a => dist(a, p))) * C.groupe : null;
       for (const chemin of paths(u).values()) {
         const p = chemin.at(-1),
           apres = routes.get(key(p.x, p.y)) ?? 99,
@@ -142,12 +218,15 @@ const IaCampagne = (() => {
         Object.assign(u, p);
         const valeur = tactical(u).value,
           suite = n.finesse ? valeur : valeur > 0 ? 1 : 0,
-          r = prudence * risque(p);
+          r = prudence * C.risque * risque(p);
         Object.assign(u, orig);
         garder(
           { op: 'move', id: u.id, path: chemin },
-          (loin - apres) * 0.42 +
-            Math.max(0, suite - (n.finesse ? tir.value : 0)) * (s.ap >= 2 ? 0.8 : 0.35) -
+          (loin - apres) * 0.42 * approche +
+            (versBut ? (butIci - (versBut.get(key(p.x, p.y)) ?? 60)) * but.poids : 0) -
+            (prudence && C.distance && apres < C.distance && valeur < 6 ? (C.distance - apres) * 0.5 : 0) -
+            (groupe ? groupe(p) - groupe(orig) : 0) +
+            Math.max(0, suite - (n.finesse ? tir.value : 0)) * (paUnite(u) >= 2 ? 0.8 : 0.35) -
             (r - avant) -
             degats * 2
         );
@@ -160,12 +239,12 @@ const IaCampagne = (() => {
             const [x, y] = k.split(',').map(Number);
             return foes.some(e => man(e, { x, y }) <= mobility(e));
           }).length;
-          garder({ op: 'watch', id: u.id, d }, utiles ? 0.5 + utiles * 0.3 : 0);
+          garder({ op: 'watch', id: u.id, d }, utiles ? (0.5 + utiles * 0.3) * C.garde : 0);
         }
     }
     if (best) return best;
     // rien d'utile : interdit de passer son tour si un déplacement est possible
-    const u = own.find(u => canStartWalk(u) && walkPaths(u).size);
+    const u = own.find(u => canStartWalk(u) && walkPaths(u).size && !(CONDUITES[u.conduite]?.eveil && canPass()));
     return u && !canPass() ? { op: 'move', id: u.id, path: [...paths(u).values()][0] } : { op: 'end' };
   }
   // joue l'action ; `deplacer(u, chemin)` finit par spend() (animé dans la page, immédiat dans les tests)
@@ -174,14 +253,17 @@ const IaCampagne = (() => {
     switch (a.op) {
       case 'attack':
         if (!attack(u, a.p, a.k)) throw new Error('Tir refusé.');
-        return spend(a.k === 'burst' ? 2 : 1);
+        return spend(a.k === 'burst' ? 2 : 1, u);
+      case 'aptitude':
+        if (!rpg().activer(u, a.k, a.p)) throw new Error('Action refusée : ' + a.k);
+        return;
       case 'grenade':
         if (!throwGrenade(u, a.p, a.k)) throw new Error('Grenade refusée.');
-        return spend();
+        return spendPour(u, 'grenade');
       case 'reload':
         u.loaded = true;
         u.watch = null;
-        return spend();
+        return spend(1, u);
       case 'watch':
         if (!activateWatch(u, a.d)) throw new Error('Surveillance refusée.');
         return;
@@ -192,5 +274,5 @@ const IaCampagne = (() => {
         return endTurn();
     }
   }
-  return { NIVEAUX, choisir, jouer };
+  return { NIVEAUX, CONDUITES, choisir, jouer, pas };
 })();

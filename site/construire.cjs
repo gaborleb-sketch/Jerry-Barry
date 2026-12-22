@@ -45,7 +45,7 @@ for (const [gabarit, sortie] of sorties) {
     // Mode campagne « Guerre secrète » et écran d'accueil (site/campagne/)
     if (resultat.split('/*@@CAMPAGNE@@*/').length !== 2) throw new Error('index.html : marqueur CAMPAGNE manquant');
     resultat = resultat.replace('/*@@CAMPAGNE@@*/', () =>
-      ['missions', 'campagne', 'ia', 'interface', 'accueil'].map(f => fs.readFileSync(path.join(ici, 'campagne', f + '.js'), 'utf8')).join('\n'));
+      require('./campagne/ordre.json').page.map(f => fs.readFileSync(path.join(ici, 'campagne', f + '.js'), 'utf8')).join('\n'));
   }
   fs.mkdirSync(path.dirname(path.join(ici, sortie)), { recursive: true });
   fs.writeFileSync(path.join(ici, sortie), resultat);

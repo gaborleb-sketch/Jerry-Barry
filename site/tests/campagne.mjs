@@ -8,8 +8,8 @@ const site = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const lire = f => readFileSync(path.join(site, f), 'utf8');
 const source = `'use strict';${lire('regles/regles.js')}
 function noteCause(){}function onKill(){}function onToss(){}function onObjet(){}function render(){}schedule=()=>{};
-${lire('campagne/missions.js')}${lire('campagne/campagne.js')}${lire('campagne/ia.js')}
-return {Missions,Campagne,IaCampagne,W,get s(){return s},set s(v){s=v},lancerMission,nextDeploy,endTurn,abandon,live,humans,unit,solid,move,spend,fresh,
+${JSON.parse(lire('campagne/ordre.json')).donnees.map(f => lire('campagne/' + f + '.js')).join('\n')}
+return {Missions,Campagne,IaCampagne,W,Agents,Rpg,Equilibrage,Effets,TRAITS,APTITUDES,IMPLANTS,MODIFS,ENNEMIS,ennemi,get s(){return s},set s(v){s=v},lancerMission,nextDeploy,endTurn,abandon,live,humans,unit,solid,move,spend,fresh,
  actionCell,routeDistances,key,mobility,statsArme,spawn,inside,enemy,kill,check,tourIA,select:id=>{selected=id},
  avec(etat,f){const garde=[s,selected,mode,fx];s=structuredClone(etat);try{return f()}finally{[s,selected,mode,fx]=garde}}}`;
 const charger = () => new Function(source)();
@@ -30,9 +30,9 @@ function simuler(E, niveaux, max = 1200) {
     pire = Math.max(pire, performance.now() - t0);
     assert.equal(JSON.stringify(E.s), avant, 'réfléchir ne doit rien changer');
     trace.push(JSON.stringify(a));
-    E.IaCampagne.jouer(a, (u, p) => { E.move(u, p); E.spend(); });
+    E.IaCampagne.jouer(a, (u, p) => { E.IaCampagne.pas(u, p); });
     const cases = new Set();
-    for (const u of E.s.units.filter(u => u.hp > 0)) {
+    for (const u of E.s.units.filter(u => u.hp > 0 && !u.evacue)) {
       assert.ok(E.inside(u.x, u.y) && !E.solid(u.x, u.y), u.id + ' hors de la carte ou dans un obstacle');
       assert.ok(!cases.has(E.key(u.x, u.y)), 'deux unités sur la même case');
       cases.add(E.key(u.x, u.y));
@@ -57,7 +57,7 @@ console.log('Cartes et missions');
       for (const u of E.humans('B')) assert.ok(E.spawn(false, u.x, u.y));
     });
   test('les cartes ont des dimensions différentes', () =>
-    assert.deepEqual(Object.values(E.Missions.CARTES).map(c => [c.w, c.h]), [[14, 11], [22, 16]]));
+    assert.deepEqual(Object.values(E.Missions.CARTES).map(c => [c.w, c.h]), [[14, 11], [22, 16], [17, 12], [18, 14], [20, 11]]));
   test('grande carte : les agents se répartissent sur les deux zones', () => {
     E.lancerMission(E.Missions.construire('demo10'), { escouade: escouade(4) });
     assert.equal(E.humans('J').filter(u => u.y < 8).length, 2);
@@ -166,11 +166,11 @@ console.log('Campagne et quartier général');
   test('armurerie : prix du jeu, ancien matériel au stock, refus', () => {
     const c = C.creer({ sansTutoriel: true });
     assert.ok(C.acheter(c, 'Assaut', 'a1')); assert.equal(c.budget, 1000 - E.W.Assaut.p); assert.equal(C.agent(c, 'a1').w, 'Assaut');
-    assert.ok(C.acheter(c, 'Pompe', 'a1')); assert.deepEqual(c.stock, ['Assaut']);
+    assert.ok(C.acheter(c, 'Pompe', 'a1')); assert.deepEqual(c.stock, [{ k: 'Assaut' }]);
     assert.ok(C.equiper(c, 'a2', 0)); assert.equal(C.agent(c, 'a2').w, 'Assaut'); assert.equal(c.stock.length, 0);
     assert.ok(C.acheter(c, 'Lourde', 'a3')); assert.equal(c.budget, 100);
     for (const k of ['AWP', 'Nonos', 'Kit']) assert.ok(!C.acheter(c, k, 'a1'));
-    assert.ok(C.ranger(c, 'a3', 'armure')); assert.deepEqual(c.stock, ['Lourde']); assert.ok(!C.ranger(c, 'a3', 'arme'));
+    assert.ok(C.ranger(c, 'a3', 'armure')); assert.deepEqual(c.stock, [{ k: 'Lourde' }]); assert.ok(!C.ranger(c, 'a3', 'arme'));
   });
   test('troisième accessoire : part au stock', () => {
     const c = C.creer({ sansTutoriel: true });
@@ -178,20 +178,21 @@ console.log('Campagne et quartier général');
     assert.equal(C.agent(c, 'a1').inv.length, 2);
     assert.equal(c.stock.length, 1);
   });
-  test('recrutement : fermé pendant l’introduction, 5 en escouade, limite configurable', () => {
+  test('recrutement : fermé pendant l’introduction, 5 en escouade, 10 au total', () => {
     const c = C.creer();
-    assert.equal(C.recruter(c), null);
-    c.etape = 'libre'; c.budget = 5000;
-    for (let i = 0; i < 4; i++) assert.ok(C.recruter(c));
-    assert.equal(c.agents.length, 7); assert.equal(c.escouade.length, 5);
+    assert.equal(C.recruter(c, c.candidats[0].cle), null);
+    c.etape = 'libre'; c.budget = 90000;
+    for (let i = 0; i < 7; i++) { if (!c.candidats.length) C.renouvelerCandidats(c); assert.ok(C.recruter(c, c.candidats[0].cle)); }
+    assert.equal(c.agents.length, 10); assert.equal(c.escouade.length, 5);
+    C.renouvelerCandidats(c); assert.equal(C.recruter(c, c.candidats[0].cle), null, 'jamais plus de 10');
     assert.ok(!C.basculerEscouade(c, 'a7'));
     assert.ok(C.basculerEscouade(c, 'a1') && C.basculerEscouade(c, 'a7'));
-    c.agentsMax = 7; assert.equal(C.recruter(c), null);
   });
   test('parcours : mission 1 → armurerie → mission 2 → campagne libre ; une défaite fait recommencer', () => {
-    const c = C.creer();
+    const c = C.creer({ preset: 'classique' });
     const finir = gagne => {
       E.nextDeploy();
+      E.unit(c.faction + '1').sansSecours = true;
       if (!gagne) E.abandon(c.faction);
       else { for (const u of E.humans(E.enemy(c.faction))) E.kill(u, null); E.check(); }
       return C.conclure(c, E.s);
@@ -203,22 +204,11 @@ console.log('Campagne et quartier général');
     assert.equal(c.budget, 1300); assert.ok(C.armurerieOuverte(c) && !C.recrutementOuvert(c));
     C.partir(c, 'demo5'); finir(true);
     assert.equal(c.etape, 'libre'); assert.ok(C.recrutementOuvert(c));
-    assert.equal(C.missionsOuvertes(c).length, 5); assert.equal(C.conclure(c), null);
-  });
-  test('après la mission : survivants gardent leur équipement, éliminés reviennent au pistolet', () => {
-    const c = C.creer({ sansTutoriel: true });
-    C.acheter(c, 'Assaut', 'a1'); C.acheter(c, 'Pompe', 'a2'); C.acheter(c, 'Légère', 'a1');
-    C.partir(c, 'demo3'); E.nextDeploy();
-    E.kill(E.unit('J2'), null);
-    for (const u of E.humans('B')) E.kill(u, null);
-    E.check();
-    assert.deepEqual(C.conclure(c, E.s).pertes, ['a2']);
-    assert.deepEqual([C.agent(c, 'a1').w, C.agent(c, 'a1').armor, C.agent(c, 'a2').w], ['Assaut', 1, 'Pistolet']);
-    assert.equal(c.agents.length, 3);
+    assert.equal(C.missionsOuvertes(c).length, 5); assert.equal(C.conclure(c, E.s), null, 'une récompense ne se touche qu’une fois'); assert.equal(c.budget, 1800);
   });
   test('sauvegarde : campagne et combat en cours retrouvés à l’identique, plusieurs parties, suppression', () => {
     const st = stockage(), M = C.magasin(st), c = C.creer({ faction: 'B' }, 1000), d = C.creer({}, 2000);
-    C.partir(c, 'demo3'); E.nextDeploy(); c.combat = E.s;
+    assert.ok(C.partir(c, 'demo3')); E.nextDeploy(); c.combat = E.s;
     assert.ok(M.enregistrer(d, 10) && M.enregistrer(c, 20));
     const r = C.magasin(st).derniere();
     assert.deepEqual(r, JSON.parse(JSON.stringify(c)));

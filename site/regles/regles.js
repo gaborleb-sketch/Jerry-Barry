@@ -408,7 +408,8 @@ const log = t => {
   s.logs = s.logs.slice(0, 30);
 };
 const unit = id => s.units.find(u => u.id === id);
-const alive = u => u && u.hp > 0;
+// `evacue` : agent sorti de la carte en mission de campagne
+const alive = u => u && u.hp > 0 && !u.evacue;
 const humans = t => s.units.filter(u => u.t === t && !u.dog);
 const live = t => s.units.filter(u => u.t === t && alive(u));
 const at = (x, y, except) => s.units.find(u => alive(u) && u.id !== except && u.x === x && u.y === y);
@@ -418,20 +419,43 @@ const effect = (x, y, type) => s.effects.some(e => e.type === type && e.cells.in
 const current = () => unit(selected);
 // Caractéristiques de l'arme d'une unité. `u.mods` (campagne : futures aptitudes, équipements, implants) s'ajoute aux
 // valeurs de base { d, r, m } ; absent, ce sont exactement les valeurs du tableau W.
-const statsArme = u => (u.mods ? { ...W[u.w], d: W[u.w].d + (u.mods.d || 0), r: W[u.w].r + (u.mods.r || 0), m: W[u.w].m + (u.mods.m || 0) } : W[u.w]);
+// RPG DE CAMPAGNE (22 décembre, expérimental) : traits, aptitudes, implants, stress, mise à terre. Ses règles sont dans
+// site/campagne/rpg.js, qui remplit `Rpg` (page web et tests seulement). `rpg()` est nul partout ailleurs et en
+// escarmouche : chaque point d'accroche redonne alors exactement la règle commune.
+let Rpg = null;
+const rpg = () => (Rpg !== null && s?.mission?.rpg ? Rpg : null);
+// Actions : 2 par équipe et par tour (s.ap). En campagne, un agent peut avoir en plus des actions à lui seul (u.pa),
+// dépensées en premier.
+const paUnite = u => s.ap + (u?.pa || 0);
+const tourFini = () => s.ap <= 0 && !live(s.turn).some(u => u.pa > 0 && !u.epuise);
+function payer(n, u) {
+  if (u?.pa) {
+    const k = Math.min(u.pa, n);
+    u.pa -= k;
+    n -= k;
+  }
+  s.ap = Math.max(0, s.ap - n);
+}
+const porteeLancer = u => 4 + (rpg()?.stat(u, 'lancer') || 0);
+// coût d'une action ('ramassage', 'grenade', 'relever', 'interagir'…), puis paiement
+const coutAction = (u, quoi, n = 1) => rpg()?.cout(u, quoi, n) ?? n;
+const spendPour = (u, quoi, n = 1) => spend(rpg()?.consommerCout(u, quoi, n) ?? n, u);
+const statsArme = u => rpg()?.arme(u) ?? statsArmeBase(u);
+const statsArmeBase = u => (u.mods ? { ...W[u.w], d: W[u.w].d + (u.mods.d || 0), r: W[u.w].r + (u.mods.r || 0), m: W[u.w].m + (u.mods.m || 0) } : W[u.w]);
 // points de vie maximum (hors stéroïde) et actions par tour : valeurs normales sauf réglage de campagne
-const pvMax = u => (u.dog ? 1 : 2) + (u.mods?.pv || 0);
+const pvMax = u => (u.dog ? 1 : 2) + (u.mods?.pv || 0) + (rpg()?.stat(u, 'pv') || 0);
 const actionsTour = t => s?.mission?.actions?.[t] ?? 2;
 // camp joué par l'IA : Barry en escarmouche, l'adversaire du joueur en mission
 const campIA = () => s?.mission?.ia ?? 'B';
 const tourIA = t => !!s?.ai && t === campIA();
-const mobility = u => statsArme(u).m + (!u.dog && u.inv.includes(SHOES) ? 1 : 0);
+const mobiliteBase = u => statsArmeBase(u).m + (!u.dog && u.inv.includes(SHOES) ? 1 : 0);
+const mobility = u => rpg()?.mobilite(u) ?? mobiliteBase(u);
 const free = u => 2 - u.inv.length;
 const carry = u => u.inv.includes('Bombe');
 // La bombe appartient à l'attaque et le kit à la défense : l'autre camp ne peut pas les ramasser.
 const objetDuCamp = (u, k) => (k === 'Bombe' ? u.t === s.attack : k === 'Kit' ? u.t !== s.attack : true);
 // Dopant actif ou taser : l'unité ne peut que se déplacer (et frapper au poing si elle est dopée).
-const gene = u => !!(u && (u.dope > 0 || u.tase));
+const gene = u => !!(u && (u.dope > 0 || u.tase || u.epuise));
 const piegeEn = (x, y) => s.pieges.find(o => o.x === x && o.y === y);
 // Un état enregistré avant les objets (partie sauvegardée, replay, salon en cours) reçoit les champs manquants.
 function completerEtat() {
@@ -780,6 +804,7 @@ function nextDeploy() {
     selected = null;
     mode = 'move';
     log(`${names[s.turn]} commencent.`);
+    rpg()?.debutTour(s.turn);
   }
   render();
   schedule();
@@ -867,7 +892,8 @@ function canStartWalk(u) {
     s.stage === 'play' &&
     alive(u) &&
     u.t === s.turn &&
-    ((s.walk?.id === u.id && s.walk.left > 0) || (s.ap > 0 && !(u.tase && u.taseMove)))
+    !u.epuise &&
+    ((s.walk?.id === u.id && s.walk.left > 0) || (paUnite(u) > 0 && !(u.tase && u.taseMove)))
   );
 }
 function walkStep(u, p, hook = () => {}) {
@@ -881,8 +907,9 @@ function walkStep(u, p, hook = () => {}) {
     return false;
   if (s.walk?.id !== u.id) {
     walkClose();
-    s.ap--;
+    payer(rpg()?.consommerCout(u, 'deplacement', 1) ?? 1, u);
     s.walk = { id: u.id, left: mobility(u), total: mobility(u) };
+    rpg()?.deplacement(u);
     u.watch = null;
     if (u.tase) u.taseMove = true;
   }
@@ -891,14 +918,14 @@ function walkStep(u, p, hook = () => {}) {
   hook(u, p);
   if (s.stage !== 'play' || !alive(u) || s.walk.left === 0) {
     walkClose();
-    if (s.stage === 'play' && s.ap === 0) endTurn();
+    if (s.stage === 'play' && tourFini()) endTurn();
   }
   return true;
 }
 function finishWalk() {
   if (!s.walk) return false;
   walkClose();
-  if (s.stage === 'play' && s.ap === 0) endTurn();
+  if (s.stage === 'play' && tourFini()) endTurn();
   else render();
   return true;
 }
@@ -926,12 +953,14 @@ function drop(u, k) {
   }
   if (u.dog) delete u.cargoInsuranceIds;
   else if (W[k]) delete u.weaponInsuranceIds;
+  if (W[k] && u.wm) o.mod = u.wm; // modification d'atelier (campagne) : elle suit l'arme
   s.drops.push(o);
   if (W[k] && k !== 'Chien')
     log(u.id + ' laisse ' + k + ' au sol en ' + String.fromCharCode(65 + u.x) + (u.y + 1) + '.');
 }
 function kill(u, source, knife = false) {
   if (!alive(u)) return;
+  if (rpg()?.tomber(u, source)) return; // campagne : à terre, pas encore mort
   onKill(u);
   u.hp = 0;
   u.watch = null;
@@ -945,8 +974,9 @@ function kill(u, source, knife = false) {
   if (source && source.t !== u.t)
     earn(source.t, u.dog ? 'dogs' : knife ? 'knife' : 'kills', u.dog ? 0 : knife ? 150 : 50);
   log(`${u.id} éliminé.`);
+  rpg()?.mort(u, source, knife);
 }
-function damage(u, d, source, { knife = false, ballistic = false, from = null, pierce = false } = {}) {
+function damage(u, d, source, { knife = false, ballistic = false, from = null, pierce = false, feu = false, souffle = false } = {}) {
   if (!alive(u)) return;
   if (u.w === 'Bouclier' && (from || source)) {
     let dr = direction(u, from || source);
@@ -956,6 +986,11 @@ function damage(u, d, source, { knife = false, ballistic = false, from = null, p
       return;
     }
   }
+  const r = rpg();
+  if (r) {
+    d = r.degatsSubis(u, d, source, { knife, feu, souffle });
+    if (d <= 0) return;
+  }
   animate(u, u, 'damage', '−' + Math.min(d, knife || pierce ? u.hp : u.hp + u.armor));
   let n = d;
   if (!knife && !pierce) {
@@ -963,12 +998,13 @@ function damage(u, d, source, { knife = false, ballistic = false, from = null, p
     u.armor -= a;
     n -= a;
   }
+  if (r && n >= u.hp && r.survit(u)) n = u.hp - 1;
   if (u.dopeHp > 0) u.dopeHp -= Math.min(u.dopeHp, n); // le PV temporaire du dopant part en premier
   if (n >= u.hp) {
     // ceinture explosive : tout dégât mortel (sauf le couteau) la fait exploser sur la case du porteur
     const ceinture = !knife && !u.dog && u.inv.includes('Ceinture explosive');
     kill(u, source, knife);
-    if (ceinture) {
+    if (ceinture && !u.aTerre) {
       animate(u, u, 'beltShot', 'CEINTURE !');
       log(`${u.id} : la ceinture explosive se déclenche.`);
       noteCause('Ceinture explosive');
@@ -976,6 +1012,7 @@ function damage(u, d, source, { knife = false, ballistic = false, from = null, p
     }
   } else u.hp -= n;
   log(`${u.id} : ${d} dégât(s).`);
+  r?.blesse(u, n, source, { knife, feu, souffle });
 }
 function finish(t, why) {
   if (s.stage !== 'play') return;
@@ -1012,7 +1049,7 @@ function canAttack(u, p, kind = 'shoot') {
     const foe = at(p.x, p.y, u.id);
     if (!foe || !alive(foe) || foe.t === u.t) return false;
   }
-  if (!alive(u) || !inside(p.x, p.y) || (!aligned(u, p) && !realiste()) || dist(u, p) === 0) return false;
+  if (!alive(u) || u.vip || !inside(p.x, p.y) || (!aligned(u, p) && !realiste()) || dist(u, p) === 0) return false;
   if (kind === 'poing')
     return !u.dog && u.dope > 0 && !u.tase && !!at(p.x, p.y, u.id) && dist(u, p) === 1 && ray(u, p, { range: 1, smoke: true });
   if (gene(u)) return false;
@@ -1024,7 +1061,7 @@ function canAttack(u, p, kind = 'shoot') {
     return !!v && dist(u, p) === 1 && ray(u, p, { range: 1, smoke: true });
   }
   if (u.blind || !u.loaded) return false;
-  if (u.w === 'AWP' && live(enemy(u.t)).some(e => dist(u, e) <= 1)) return false;
+  if (u.w === 'AWP' && live(enemy(u.t)).some(e => dist(u, e) <= 1) && !rpg()?.regle(u, 'boutPortant')) return false;
   if (u.w === 'Flammes')
     return realiste()
       ? ligneFlammes(u, p).includes(key(p.x, p.y))
@@ -1036,7 +1073,7 @@ function explosion(p, source, d = 2) {
   animate(p, p, 'fire', 'BOUM');
   for (const v of s.units)
     if (alive(v) && cells.includes(key(v.x, v.y)))
-      damage(v, d, source, { from: v.x === p.x && v.y === p.y ? null : p });
+      damage(v, d, source, { from: v.x === p.x && v.y === p.y ? null : p, souffle: true });
   const destroyed = new Set(cells);
   for (let v of vehiculesCarte()) if (v.cells.some(k => destroyed.has(k))) for (let k of v.cells) destroyed.add(k);
   s.crates = s.crates.filter(k => !destroyed.has(k));
@@ -1088,7 +1125,7 @@ function fireLine(u, p) {
     for (const k of cells) {
       const [x, y] = k.split(',').map(Number),
         v = at(x, y);
-      if (v) damage(v, 1, u, { pierce: true });
+      if (v) damage(v, 1, u, { pierce: true, feu: true });
     }
     s.effects.push({ type: 'fire', cells, owner: u.t, left: 2, source: u.id, flame: true, fd: direction(u, p) });
     return;
@@ -1101,7 +1138,7 @@ function fireLine(u, p) {
     if (!ray(u, q, { range: 3, through: true, smoke: true })) break;
     cells.push(key(q.x, q.y));
     let v = at(q.x, q.y);
-    if (v) damage(v, 1, u, { pierce: true });
+    if (v) damage(v, 1, u, { pierce: true, feu: true });
   }
   s.effects.push({
     type: 'fire',
@@ -1122,7 +1159,7 @@ function attack(u, p, kind = 'shoot', reaction = false) {
   if (kind === 'poing') {
     damage(v, 2, u);
   } else if (kind === 'knife') {
-    damage(v, 1, u, { knife: true });
+    damage(v, rpg()?.attaque(u, v, 1, kind, reaction).d ?? 1, u, { knife: true });
   } else if (u.w === 'Roquettes') {
     u.loaded = false;
     explosion(p, u);
@@ -1130,10 +1167,11 @@ function attack(u, p, kind = 'shoot', reaction = false) {
     fireLine(u, p);
   } else if (u.w === 'Double' && !reaction) {
     let targets = v && v.t === u.t ? [v] : live(enemy(u.t)).filter(e => canAttack(u, e));
-    for (let e of targets) {
+    const plan = targets.map(e => rpg()?.attaque(u, e, 1, kind, false, targets.length > 1) ?? { d: 1, perce: false });
+    targets.forEach((e, i) => {
       animate(u, e);
-      damage(e, 1, u, { ballistic: true });
-    }
+      damage(e, plan[i].d, u, { ballistic: true, pierce: plan[i].perce });
+    });
   } else {
     let d =
       kind === 'burst'
@@ -1145,14 +1183,18 @@ function attack(u, p, kind = 'shoot', reaction = false) {
             : statsArme(u).d;
     if (u.w === 'Minigun') u.cad = Math.min(u.cad + 1, 3);
     if (statsArme(u).reload) u.loaded = false;
-    damage(v, d, u, { ballistic: !['Chien', 'Nonos', 'Bouclier'].includes(u.w) });
+    const plan = rpg()?.attaque(u, v, d, kind, reaction) ?? { d, perce: false };
+    damage(v, plan.d, u, { ballistic: !['Chien', 'Nonos', 'Bouclier'].includes(u.w), pierce: plan.perce });
   }
+  rpg()?.apresAttaque(u, v, kind, reaction);
   check();
   return true;
 }
+// directions couvertes par une surveillance : une seule, sauf angle élargi en campagne
+const anglesSurveilles = (u, d) => rpg()?.angles(u, d) ?? [d];
 function watchTarget(u, d = u.watch) {
   return live(enemy(u.t))
-    .filter(v => direction(u, v) === d && aligned(u, v) && canAttack(u, v))
+    .filter(v => anglesSurveilles(u, d).includes(direction(u, v)) && aligned(u, v) && canAttack(u, v))
     .sort((a, b) => dist(u, a) - dist(u, b) || a.id.localeCompare(b.id))[0];
 }
 function reactions() {
@@ -1162,7 +1204,14 @@ function reactions() {
     if (!candidates.length) break;
     let u = candidates[0],
       v = watchTarget(u);
+    const d = u.watch,
+      r = rpg();
+    if (r?.esquive(v, u)) {
+      u.watch = null;
+      continue;
+    }
     attack(u, v, 'shoot', true);
+    r?.apresReaction(u, d);
   }
 }
 function movementStep(u, q) {
@@ -1172,7 +1221,7 @@ function movementStep(u, q) {
   u.y = q.y;
   let e = s.effects.find(e => e.type === 'fire' && e.cells.includes(key(q.x, q.y)));
   if (e) noteCause(e.flame ? 'Flammes' : 'Molotov');
-  if (e) damage(u, 1, unit(e.source) || { t: e.owner }, { pierce: !!e.flame, from: { x: u.x, y: u.y } });
+  if (e) damage(u, 1, unit(e.source) || { t: e.owner }, { pierce: !!e.flame, from: { x: u.x, y: u.y }, feu: true });
   entrerPiege(u);
   reactions();
   if (!alive(u) && occupied) {
@@ -1185,6 +1234,7 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function moveAnimated(u, path) {
   if (moving || !path.length || s.stage !== 'play') return;
   moving = true;
+  rpg()?.deplacement(u);
   let serial = epoch;
   u.watch = null;
   try {
@@ -1228,12 +1278,13 @@ async function moveAnimated(u, path) {
   } finally {
     if (serial === epoch) {
       moving = false;
-      spend();
+      spendPour(u, 'deplacement');
     }
   }
 }
 function move(u, p) {
   u.watch = null;
+  rpg()?.deplacement(u);
   for (let q of p) {
     if (!alive(u) || s.stage !== 'play') break;
     movementStep(u, q);
@@ -1260,13 +1311,13 @@ function throwGrenade(u, p, k) {
     gene(u) ||
     !u.inv.includes(k) ||
     !['Explosive', 'Fumigène', 'Flashbang', 'Molotov'].includes(k) ||
-    man(u, p) > 4 ||
+    man(u, p) > porteeLancer(u) ||
     man(u, p) === 0 ||
     solid(p.x, p.y)
   )
     return false;
   onToss(u, p, k);
-  u.inv.splice(u.inv.indexOf(k), 1);
+  if (!rpg()?.grenadeGardee(u, k)) u.inv.splice(u.inv.indexOf(k), 1);
   u.watch = null;
   if (k === 'Fumigène' || k === 'Molotov') {
     s.effects.push({
@@ -1296,7 +1347,7 @@ function abandon(t) {
 // RÈGLE (13 décembre) : interdit de passer son tour. On ne peut terminer son tour avant d'avoir joué ses 2 actions
 // que si aucune de ses unités ne peut se déplacer.
 function canPass() {
-  return s.stage === 'play' && (s.ap <= 0 || !live(s.turn).some(u => canStartWalk(u) && walkPaths(u).size > 0));
+  return s.stage === 'play' && (s.ap <= 0 || !!s.mission?.rpg || !live(s.turn).some(u => canStartWalk(u) && walkPaths(u).size > 0));
 }
 function endTurn() {
   if (moving || s.stage !== 'play') return;
@@ -1305,7 +1356,7 @@ function endTurn() {
   for (let u of live(t)) {
     let e = s.effects.find(e => e.type === 'fire' && e.cells.includes(key(u.x, u.y)));
     if (e) noteCause(e.flame ? 'Flammes' : 'Molotov');
-    if (e) damage(u, 1, unit(e.source) || { t: e.owner }, { pierce: !!e.flame, from: { x: u.x, y: u.y } });
+    if (e) damage(u, 1, unit(e.source) || { t: e.owner }, { pierce: !!e.flame, from: { x: u.x, y: u.y }, feu: true });
     if (u.blind > 0) u.blind--;
     if (u.dope > 0 && --u.dope === 0) {
       u.hp -= u.dopeHp;
@@ -1325,12 +1376,14 @@ function endTurn() {
     } else
       for (let u of s.units)
         if (alive(u) && dist(u, e) <= 4 && man(u, e) <= 4 && (dist(u, e) === 0 || ray(u, e, { range: 4 }))) {
-          u.blind = 2;
+          u.blind = rpg()?.flash(u) ?? 2;
+          if (!u.blind) continue;
           log(`${u.id} aveuglé pour 2 de ses tours.`);
         }
   }
   for (let e of s.effects) if (e.owner !== t) e.left--;
   s.effects = s.effects.filter(e => e.left > 0);
+  rpg()?.finTour(t);
   check();
   if (s.stage !== 'play') {
     render();
@@ -1352,6 +1405,7 @@ function endTurn() {
   selected = null;
   mode = 'move';
   if (s.mission) debutTourMission();
+  if (s.stage === 'play') rpg()?.debutTour(s.turn);
   render();
   schedule();
 }
@@ -1364,11 +1418,11 @@ function collectCash(u) {
   spend(CASH.cost);
   return true;
 }
-function spend(n = 1) {
+function spend(n = 1, u = null) {
   if (s.stage === 'play') {
     walkClose();
-    s.ap -= n;
-    if (s.ap <= 0) endTurn();
+    payer(n, u);
+    if (tourFini()) endTurn();
     else {
       render();
       schedule();
@@ -1377,7 +1431,7 @@ function spend(n = 1) {
 }
 function pickup(u, k) {
   let idx = s.drops.findIndex(o => o.x === u.x && o.y === u.y && o.k === k);
-  if (idx < 0 || !objetDuCamp(u, k) || gene(u)) return false;
+  if (idx < 0 || !objetDuCamp(u, k) || gene(u) || paUnite(u) < coutAction(u, 'ramassage')) return false;
   if (u.dog) {
     if (u.inv.length) return false;
     u.inv.push(k);
@@ -1386,6 +1440,7 @@ function pickup(u, k) {
     u.w = k;
     u.loaded = true;
     u.cad = 0;
+    if (s.mission) rpg()?.changerArme(u, s.drops[idx].mod);
   } else {
     if (free(u) <= 0 || (k === SHOES && u.inv.includes(SHOES))) return false;
     u.inv.push(k);
@@ -1396,7 +1451,8 @@ function pickup(u, k) {
   s.drops.splice(idx, 1);
   u.watch = null;
   log(u.id + ' récupère ' + nomObjet(k) + '.');
-  spend();
+  rpg()?.ramasse(u);
+  spendPour(u, 'ramassage');
   return true;
 }
 function hand(u, v, k) {
@@ -1420,7 +1476,7 @@ function hand(u, v, k) {
   }
   u.inv.splice(u.inv.indexOf(k), 1);
   u.watch = null;
-  spend();
+  spendPour(u, 'don');
   return true;
 }
 function plant(u) {
@@ -1546,7 +1602,7 @@ function retirerCaisse(k) {
   s.posees = s.posees.filter(c => !cells.has(c));
 }
 function utiliserObjet(u, k, p, chemin = []) {
-  if (s.stage !== 'play' || u?.t !== s.turn || s.ap < 1 || !cibleObjet(u, k, p)) return false;
+  if (s.stage !== 'play' || u?.t !== s.turn || paUnite(u) < 1 || !cibleObjet(u, k, p)) return false;
   let v = at(p.x, p.y, u.id);
   if (k === 'Lasso' && !cheminLasso(v, chemin)) return false;
   walkClose();
@@ -1562,6 +1618,7 @@ function utiliserObjet(u, k, p, chemin = []) {
   } else if (k === 'Trousse de soins') {
     v.hp += 1;
     animate(u, v, 'heal', '+1 PV');
+    rpg()?.soigne(u, v);
   } else if (k === 'Taser') {
     animate(u, v, 'taser');
     if (shieldBlocks(u, v)) {
@@ -1603,11 +1660,12 @@ function utiliserObjet(u, k, p, chemin = []) {
   } else if (k === 'Ceinture explosive') {
     animate(u, u, 'belt', 'CEINTURE');
     noteCause('Ceinture explosive');
+    if (rpg()) u.sansSecours = true; // geste volontaire : pas de mise à terre
     kill(u, u);
     explosion({ x: u.x, y: u.y }, u);
   }
   check();
-  spend();
+  spend(1, u);
   return true;
 }
 // démonter une caisse posée, depuis une case voisine, sans outil : 2 actions
@@ -1618,7 +1676,7 @@ function peutDemonter(u, p) {
     u.t === s.turn &&
     !u.dog &&
     !gene(u) &&
-    s.ap >= 2 &&
+    paUnite(u) >= 2 &&
     !!p &&
     voisin(u, p) &&
     s.posees.includes(key(p.x, p.y))
@@ -1631,18 +1689,19 @@ function demonter(u, p) {
   animate(u, p, 'crateOff', 'DÉMONTÉE');
   retirerCaisse(key(p.x, p.y));
   log(`${u.id} démonte une caisse.`);
-  spend(2);
+  spend(2, u);
   return true;
 }
 // recharger et tourner le bouclier : aussi interdits sous dopant ou taser
-const peutRecharger = u => s.ap >= 1 && !gene(u) && !u.loaded && !!statsArme(u).reload;
-const peutTourner = (u, d) => s.ap >= 1 && !gene(u) && u.w === 'Bouclier' && u.shield !== d;
+const peutRecharger = u => paUnite(u) >= 1 && !gene(u) && !u.loaded && !!statsArme(u).reload;
+const peutTourner = (u, d) => paUnite(u) >= 1 && !gene(u) && u.w === 'Bouclier' && u.shield !== d;
 // --- interface des objets : choix de la cible (page locale et salon en ligne) ---
 let lasso = null; // { cible, chemin } pendant le choix du trajet du lasso
 // renvoie l'action prête à jouer, true si le choix continue (trajet du lasso), false si la case ne convient pas
 function actionObjet(u, p) {
   if (mode === 'poing') return canAttack(u, p, 'poing') ? { op: 'attack', id: u.id, p, k: 'poing' } : false;
   if (mode === 'demonter') return peutDemonter(u, p) ? { op: 'demonter', id: u.id, p } : false;
+  if (mode === 'aptitude') return rpg()?.cible(u, item, p) ? { op: 'aptitude', id: u.id, k: item, p } : false;
   if (mode !== 'objet') return false;
   if (item !== 'Lasso') return cibleObjet(u, item, p) ? { op: 'item', id: u.id, k: item, p } : false;
   if (!lasso) {
@@ -1667,6 +1726,7 @@ function caseObjet(u, p) {
   if (!u || u.t !== s.turn) return '';
   if (mode === 'poing') return canAttack(u, p, 'poing') ? 'target' : '';
   if (mode === 'demonter') return peutDemonter(u, p) ? 'target' : '';
+  if (mode === 'aptitude') return rpg()?.cible(u, item, p) ? 'target' : '';
   if (mode !== 'objet') return '';
   if (item !== 'Lasso' || !lasso) return cibleObjet(u, item, p) ? 'target' : '';
   if (lasso.chemin.some(q => q.x === p.x && q.y === p.y)) return 'path';
@@ -1679,7 +1739,8 @@ function jouerObjet(a) {
   mode = 'move';
   item = '';
   lasso = null;
-  if (a.op === 'attack') return attack(u, a.p, a.k) ? (spend(), true) : (render(), false);
+  if (a.op === 'attack') return attack(u, a.p, a.k) ? (spend(1, u), true) : (render(), false);
+  if (a.op === 'aptitude') return rpg()?.activer(u, a.k, a.p) || (render(), false);
   if (a.op === 'demonter') return demonter(u, a.p) || (render(), false);
   return utiliserObjet(u, a.k, a.p, a.chemin || []) || (render(), false);
 }
@@ -1703,15 +1764,15 @@ function actionCell(x, y) {
   }
   if (s.stage !== 'play' || paused || tourIA(s.turn)) return;
   inspectedGround = p;
-  if (s.ap === 0 && mode !== 'move') return;
-  if (u && ['objet', 'poing', 'demonter'].includes(mode)) {
+  if (paUnite(u) === 0 && mode !== 'move' && !(v && v.t === s.turn)) return;
+  if (u && ['objet', 'poing', 'demonter', 'aptitude'].includes(mode)) {
     let a = actionObjet(u, p);
     if (a === true) return render();
     if (a) return jouerObjet(a);
   }
   if (u && mode === 'hand' && v && hand(u, v, item)) return;
   if (u && mode === 'grenade' && throwGrenade(u, p, item)) {
-    spend();
+    spendPour(u, 'grenade');
     return;
   }
   if (u && mode === 'watch' && canWatch(u) && dist(u, p) > 0 && aligned(u, p)) {
@@ -1722,10 +1783,10 @@ function actionCell(x, y) {
   if (
     u &&
     ['shoot', 'burst', 'knife'].includes(mode) &&
-    s.ap >= (mode === 'burst' ? 2 : 1) &&
+    paUnite(u) >= (mode === 'burst' ? 2 : 1) &&
     attack(u, p, mode)
   ) {
-    spend(mode === 'burst' ? 2 : 1);
+    spend(mode === 'burst' ? 2 : 1, u);
     return;
   }
   if (v && v.t !== s.turn) {
@@ -1749,33 +1810,35 @@ function actionCell(x, y) {
 function watchCells(u, d) {
   let out = [];
   if (!alive(u) || !canWatch(u) || d === null || d === undefined) return out;
-  let [dx, dy] = dirs[d];
-  for (let n = 1; n <= statsArme(u).r; n++) {
-    let q = { x: u.x + dx * n, y: u.y + dy * n };
-    if (!ray(u, q, { range: statsArme(u).r, through: u.w === 'Flammes', smoke: u.w === 'Flammes' })) break;
-    out.push(key(q.x, q.y));
-    if (u.w !== 'Flammes') {
-      let w2 = at(q.x, q.y, u.id);
-      if (w2 && w2.t !== u.t) break;
+  for (const angle of anglesSurveilles(u, d)) {
+    let [dx, dy] = dirs[angle];
+    for (let n = 1; n <= statsArme(u).r; n++) {
+      let q = { x: u.x + dx * n, y: u.y + dy * n };
+      if (!ray(u, q, { range: statsArme(u).r, through: u.w === 'Flammes', smoke: u.w === 'Flammes' })) break;
+      out.push(key(q.x, q.y));
+      if (u.w !== 'Flammes') {
+        let w2 = at(q.x, q.y, u.id);
+        if (w2 && w2.t !== u.t) break;
+      }
     }
   }
-  if (u.w === 'AWP' && live(enemy(u.t)).some(e => dist(u, e) <= 1)) return [];
+  if (u.w === 'AWP' && live(enemy(u.t)).some(e => dist(u, e) <= 1) && !rpg()?.regle(u, 'boutPortant')) return [];
   return out;
 }
 function activateWatch(u, d) {
-  if (!canWatchDirection(u, d) || s.ap < 1) return false;
+  if (!canWatchDirection(u, d) || paUnite(u) < coutAction(u, 'surveillance')) return false;
   u.watch = d;
   previewWatch = null;
   mode = 'move';
   log(u.id + ' surveille ' + dn[d] + '.');
-  spend();
+  spendPour(u, 'surveillance');
   return true;
 }
 function canWatchDirection(u, d) {
   return Number.isInteger(d) && d >= 0 && d < dirs.length && canWatch(u) && !watchTarget(u, d);
 }
 function canWatch(u) {
-  return !u.dog && !gene(u) && !['Bouclier', 'Nonos'].includes(u.w) && u.loaded && !u.blind;
+  return !u.dog && !u.vip && !gene(u) && !['Bouclier', 'Nonos'].includes(u.w) && u.loaded && !u.blind && !rpg()?.regle(u, 'sansSurveillance');
 }
 function schedule() {
   if (!s.ai || s.stage !== 'play' || s.turn !== 'B' || paused || aiBusy || moving) return;
@@ -1794,9 +1857,10 @@ function impact(u, v, d, knife = false, ballistic = false) {
   if (shieldBlocks(u, v)) return 0;
   let effective = knife ? v.hp : v.hp + v.armor;
   return (
-    Math.min(d, effective) * 2 +
-    (d >= effective ? (v.dog ? 2 : 6) : 0) +
-    (v.inv.includes('Bombe') || v.inv.includes('Kit') ? Math.min(d, effective) : 0)
+    (Math.min(d, effective) * 2 +
+      (d >= effective ? (v.dog ? 2 : 6) : 0) +
+      (v.inv.includes('Bombe') || v.inv.includes('Kit') ? Math.min(d, effective) : 0)) *
+    (rpg()?.attrait(v) ?? 1)
   );
 }
 function attackValue(u, p, k = 'shoot') {
@@ -1826,13 +1890,18 @@ function attackValue(u, p, k = 'shoot') {
         ray(u, e, { range: 3, through: true, smoke: true })
     );
   } else if (v) targets = [v];
-  return targets.reduce((n, e) => n + (e.t === u.t ? -1.65 : 1) * impact(u, e, d, knife, ballistic), 0);
+  const r = rpg(),
+    direct = knife || !['Flammes', 'Roquettes'].includes(u.w);
+  return targets.reduce(
+    (n, e) => n + (e.t === u.t ? -1.65 : 1) * impact(u, e, r && direct ? r.prevoir(u, e, d, k).d : d, knife, ballistic),
+    0
+  );
 }
 function tactical(u) {
   let best = { value: 0 };
   for (let v of live(enemy(u.t)))
     for (let k of ['shoot', 'knife', 'burst']) {
-      if (k === 'burst' && (u.w !== 'Assaut' || s.ap < 2)) continue;
+      if (k === 'burst' && (u.w !== 'Assaut' || paUnite(u) < 2)) continue;
       let value = attackValue(u, v, k) / (k === 'burst' ? 1.5 : 1);
       if (value > best.value) best = { value, u, p: v, k };
     }
@@ -1885,8 +1954,16 @@ const CONDITIONS_MISSION = {
   'ennemis éliminés': m => !humans(m.ia).some(alive) && !m.renforts.length,
   'escouade éliminée': m => !humans(m.camp).some(alive),
   'tenir': (m, c) => m.tour > c.tours,
-  'temps écoulé': (m, c) => m.tour > c.tours
+  'temps écoulé': (m, c) => m.tour > c.tours,
+  // points d'intérêt (terminal, dossier, otage) tous réglés ; `m.extraction` demande en plus d'évacuer (verifierMission)
+  'objectifs remplis': m => !m.extraction && objectifsFaits(m),
+  // zone tenue : un agent dedans et aucun ennemi, à la fin de `c.tours` tours du joueur de suite
+  'zone tenue': (m, c) => (m.tenue || 0) >= c.tours,
+  'zone perdue': m => (m.perdue || 0) >= 2,
+  'otage perdu': m => (m.points || []).some(p => p.unite && !alive(unit(p.unite)) && !unit(p.unite)?.evacue)
 };
+// un point `bonus` rapporte quelque chose mais n'est jamais obligatoire
+const objectifsFaits = m => (m.points || []).every(p => p.fait || p.bonus);
 function uniteMission(t, n, o = {}) {
   return {
     id: t + n,
@@ -1894,7 +1971,7 @@ function uniteMission(t, n, o = {}) {
     dog: false,
     x: o.x ?? -1,
     y: o.y ?? -1,
-    hp: 2 + (o.mods?.pv || 0),
+    hp: o.hp ?? 2 + (o.mods?.pv || 0) + (rpg() && o.rpg ? Rpg.pvBase(o) : 0),
     armor: o.armor || 0,
     w: o.w || 'Pistolet',
     inv: [...(o.inv || [])],
@@ -1908,6 +1985,8 @@ function uniteMission(t, n, o = {}) {
     tase: 0,
     taseMove: false,
     ...(o.agent ? { agent: o.agent } : {}),
+    // campagne RPG : profil (traits, aptitudes…), modification d'arme ou d'armure, visage, comportement de l'IA
+    ...Object.fromEntries(['rpg', 'wm', 'am', 'look', 'nom', 'conduite'].filter(k => o[k]).map(k => [k, structuredClone(o[k])])),
     ...(o.mods && Object.keys(o.mods).length ? { mods: { ...o.mods } } : {})
   };
 }
@@ -1993,6 +2072,7 @@ function lancerMission(mission, { camp = 'J', escouade, niveau = 'normal' }) {
       s.units.push(u);
     });
   }
+  rpg()?.debutMission();
   selected = humans(camp)[0].id;
   mode = 'move';
   log('Mission : ' + m.nom + '.');
@@ -2000,6 +2080,11 @@ function lancerMission(mission, { camp = 'J', escouade, niveau = 'normal' }) {
 }
 function verifierMission() {
   const m = s.mission;
+  // tous les agents encore debout ont quitté la carte : objectif rempli = réussite, sinon repli
+  if (!live(m.camp).some(u => !u.dog) && humans(m.camp).some(u => u.evacue)) {
+    const reussi = m.extraction && objectifsFaits(m) && (m.points || []).every(p => p.genre !== 'otage' || unit(p.unite)?.evacue);
+    return finirMission(reussi ? m.camp : m.ia, reussi ? 'évacuation' : 'repli');
+  }
   for (const [conditions, gagnant] of [
     [m.victoire, m.camp],
     [m.defaite, m.ia]
@@ -2021,6 +2106,11 @@ function debutTourMission() {
   const m = s.mission;
   if (s.turn !== m.camp) return;
   m.tour++;
+  if (m.zone) {
+    const dans = t => live(t).some(u => inZone(m.zone, u.x, u.y));
+    m.tenue = dans(m.camp) && !dans(m.ia) ? (m.tenue || 0) + 1 : 0;
+    m.perdue = dans(m.ia) && !dans(m.camp) ? (m.perdue || 0) + 1 : 0;
+  }
   const vide = !humans(m.ia).some(alive);
   let avance = vide && !m.renforts.some(r => r.tour <= m.tour);
   const reste = [];
@@ -2035,7 +2125,9 @@ function debutTourMission() {
     while (unites.length && humans(m.ia).filter(alive).length < MISSION_MAX_ENNEMIS) {
       const p = placesZones(r.zones || m.zones.ennemi)[0];
       if (!p) break;
-      s.units.push(uniteMission(m.ia, ++m.numero, { ...unites.shift(), ...p }));
+      const u = uniteMission(m.ia, ++m.numero, { ...unites.shift(), ...p });
+      rpg()?.preparer(u);
+      s.units.push(u);
       arrives++;
     }
     if (arrives) log(`Renforts ennemis : ${arrives} unité(s).`);
