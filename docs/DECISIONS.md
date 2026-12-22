@@ -134,3 +134,13 @@ La rubrique Équipements regroupe visuellement les armures, les accessoires et l
 - **Extensions prévues :** `u.mods` (dégâts, portée, déplacement, PV par unité) pour les aptitudes, équipements et implants ; `mission.actions` pour un nombre d'actions différent par camp ; `CONDITIONS_MISSION` pour de nouveaux objectifs ; `MIGRATIONS` pour faire évoluer les sauvegardes.
 - **Réglages provisoires, dans `Campagne.CONFIG` :** recrue à 200 €, 12 agents au maximum, agent éliminé de retour au QG au pistolet, Nonos et Kit absents de l'armurerie, primes des missions.
 - **Deux actions par tour pour chaque camp,** même à 15 ennemis, comme dans les règles actuelles.
+
+## 22 décembre 2026 — Campagne « Guerre secrète », phase 2 RPG (en test)
+
+- **Décision (Gabin) :** ajouter une couche RPG complète à la campagne, sur une branche expérimentale, sans rien changer à l'escarmouche ni au multijoueur.
+- **Effets en données :** traits, aptitudes, implants et modifications partagent un seul vocabulaire (`site/campagne/effets.js`). Moteur, IA, prévisions de dégâts et descriptions lisent la même source.
+- **Actions en plus = actions personnelles :** l'équipe garde 2 actions par tour. Une action gagnée n'appartient qu'à celui qui l'a gagnée, avec un plafond, pour éviter les tours sans fin.
+- **Aucun hasard en combat.** Le tirage à graine sert seulement aux recrues, aux visages, aux missions et aux événements.
+- **Limite d'agents :** 10 au lieu de 12 en phase 1. Un agent mort l'est pour de bon (interrupteur « Mort permanente »).
+- **Une partie de la phase 1 est convertie** à l'ouverture ; l'original est copié à part au premier enregistrement.
+- **Laboratoire :** travaille sur une campagne à part, jamais enregistrée.

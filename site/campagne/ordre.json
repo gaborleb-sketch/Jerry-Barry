@@ -1,4 +1,4 @@
 {
-  "donnees": ["contenu/traits", "contenu/aptitudes", "contenu/implants", "contenu/identites", "contenu/ennemis", "contenu/evenements", "config", "effets", "rpg", "agents", "missions", "campagne", "ia"],
-  "page": ["contenu/traits", "contenu/aptitudes", "contenu/implants", "contenu/identites", "contenu/ennemis", "contenu/evenements", "config", "effets", "rpg", "agents", "missions", "campagne", "ia", "visages", "interface", "salles", "laboratoire", "accueil"]
+  "donnees": ["contenu/traits", "contenu/aptitudes", "contenu/implants", "contenu/identites", "contenu/ennemis", "contenu/evenements", "config", "effets", "rpg", "agents", "missions", "campagne", "archetypes", "ia"],
+  "page": ["contenu/traits", "contenu/aptitudes", "contenu/implants", "contenu/identites", "contenu/ennemis", "contenu/evenements", "config", "effets", "rpg", "agents", "missions", "campagne", "archetypes", "ia", "visages", "combat", "interface", "salles", "laboratoire", "accueil"]
 }

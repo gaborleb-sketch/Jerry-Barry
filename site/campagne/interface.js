@@ -11,7 +11,7 @@ const stockageSur = (() => {
 })();
 const Reglages = (() => {
   const CLE = 'jb-parametres',
-    v = { intro: true, vitesse: 'normale' };
+    v = { intro: true, vitesse: 'normale', volume: 0, revelation: true };
   try {
     Object.assign(v, JSON.parse(stockageSur.getItem(CLE) || '{}'));
   } catch {}
@@ -61,21 +61,42 @@ function h(quoi, ...enfants) {
   e.append(...enfants.filter(x => x !== null && x !== undefined && x !== false));
   return e;
 }
+// petits sons d'interface, faits à la volée (aucun fichier). Volume dans Paramètres ; 0 par défaut.
+const Sons = (() => {
+  let ctx = null;
+  const NOTES = { niveau: [[660, 0], [880, 0.09]], clic: [[320, 0]], treuil: [[140, 0], [150, 0.12], [140, 0.24]], commun: [[392, 0]], rare: [[392, 0], [523, 0.12]], epique: [[392, 0], [523, 0.12], [659, 0.24]], legendaire: [[392, 0], [523, 0.12], [659, 0.24], [1047, 0.36]] };
+  return {
+    jouer(nom) {
+      const v = Number(Reglages.lire('volume')) || 0;
+      if (!v || !NOTES[nom]) return;
+      try {
+        ctx ||= new AudioContext();
+        for (const [f, d] of NOTES[nom]) {
+          const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + d;
+          o.type = 'triangle';
+          o.frequency.value = f;
+          g.gain.setValueAtTime(v * 0.12, t);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+          o.connect(g).connect(ctx.destination);
+          o.start(t);
+          o.stop(t + 0.2);
+        }
+      } catch {}
+    }
+  };
+})();
 const figurine = (t, a = {}) => Stick.create({ id: '', t, dog: false, w: 'Pistolet', armor: 0, inv: [], dope: 0, ...a }, false);
 
 const QG = (() => {
   const magasin = Campagne.magasin(stockageSur);
   let c = null, // campagne ouverte
-    agentChoisi = null,
-    rayon = 'arme',
     avis = '';
-  const euros = n => n.toLocaleString('fr-FR') + ' €';
-  const nomObjetQG = k => (k in ARMURES ? 'Armure ' + k.toLowerCase() : nomObjet(k));
-  const image = k => (W[k] ? svgIcon(k) : objetIcon(k));
+  const euros = n => n.toLocaleString('fr-FR') + '\u00a0€';
   const pluriel = (n, mot) => n + ' ' + mot + (n > 1 ? 's' : '');
   function sauver() {
     if (!c) return;
-    if (s?.mission) c.combat = s;
+    if (s?.mission && !s.mission.comptee) c.combat = s;
+    if (c.essai) return; // laboratoire : jamais enregistré
     if (!magasin.enregistrer(c)) avis = 'Sauvegarde impossible sur cet appareil : la campagne sera perdue en fermant la page.';
   }
   function entete(titre, surtitre, ...droite) {
@@ -111,6 +132,8 @@ const QG = (() => {
           ),
           entree('Nouvelle campagne', 'Choisir sa faction et sa difficulté', creation, false, derniere ? '' : 'principal'),
           entree('Charger une partie', parties.length ? pluriel(parties.length, 'sauvegarde') : 'Aucune sauvegarde', chargement, !parties.length),
+          entree('Campagne de démonstration', 'Une base déjà bien remplie, pour tout essayer sans attendre', () => ouvrir(Demonstration.creer())),
+          entree('Laboratoire', 'Créer des agents, tester des combats, régler l’équilibre. Sans toucher aux sauvegardes', () => Laboratoire.ouvrir()),
           entree('Retour au menu principal', '', () => accueil.choix())
         )
       )
@@ -120,11 +143,11 @@ const QG = (() => {
     const lignes = magasin.liste().map(p => {
       const ligne = h(
         'article.sauvegarde.camp' + p.faction,
-        h('div.vignette', figurine(p.faction, p.agents[0])),
+        h('div.vignette', p.agents[0] ? figurine(p.faction, p.agents[0]) : ''),
         h(
           'div',
-          h('b', `${Campagne.FACTIONS[p.faction].nom} · ${Campagne.DIFFICULTES[p.difficulte]}${p.parametres.ironman ? ' · Ironman' : ''}`),
-          h('span', `${euros(p.budget)} · ${pluriel(p.agents.length, 'agent')} · ${pluriel(p.bilan.victoires, 'victoire')}${p.combat ? ' · mission en cours' : ''}`),
+          h('b', `${Campagne.FACTIONS[p.faction].nom} · ${Campagne.DIFFICULTES[p.difficulte]}${p.parametres.ironman ? ' · Ironman' : ''}${p.demo ? ' · Démonstration' : ''}`),
+          h('span', `Semaine ${p.semaine} · ${euros(p.budget)} · ${pluriel(p.agents.length, 'agent')} · ${pluriel(p.bilan.victoires, 'victoire')}${p.combat ? ' · mission en cours' : ''}`),
           h('small', 'Jouée le ' + new Date(p.modifiee).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }))
         ),
         h(
@@ -142,7 +165,7 @@ const QG = (() => {
     Ecran.montrer('qg', entete('Charger une partie', 'Guerre secrète', bouton('Retour', menuCampagne)), h('main.liste', ...lignes));
   }
   function creation() {
-    const choix = { faction: 'J', difficulte: 'normal', ironman: false, sansTutoriel: false };
+    const choix = { faction: 'J', difficulte: 'normal', preset: 'rpg', ironman: false, sansTutoriel: false };
     const details = { facile: 'Les ennemis avancent et tirent sans réfléchir.', normal: 'Les ennemis évitent le danger et surveillent.', difficile: 'Les ennemis anticipent ta riposte.' };
     const dessiner = () => {
       const faction = t => {
@@ -176,14 +199,24 @@ const QG = (() => {
               })
             ),
             h('p.note', details[choix.difficulte]),
+            h('h2', 'Règles de campagne'),
+            h(
+              'div.segments',
+              ...Object.entries(Equilibrage.PREREGLAGES).map(([k, p]) => {
+                const b = bouton(p.nom, () => { choix.preset = k; dessiner(); });
+                b.setAttribute('aria-pressed', choix.preset === k);
+                return b;
+              })
+            ),
+            h('p.note', Equilibrage.PREREGLAGES[choix.preset].detail + ' Chaque système se règle ensuite dans la base.'),
             h('h2', 'Options'),
-            option('ironman', 'Ironman', 'Choix enregistré avec la campagne. Ses règles arriveront dans une prochaine version.'),
-            option('sansTutoriel', 'Passer l’introduction', 'Armurerie, recrutement et toutes les missions ouverts tout de suite.'),
-            h('p.depart', `Départ : ${Campagne.CONFIG.agentsInitiaux} agents, un pistolet chacun, ${euros(Campagne.CONFIG.budgetInitial)}.`),
+            option('ironman', 'Ironman', 'Tout est enregistré après chaque action. Pas de retour en arrière, règles verrouillées, agents morts pour de bon.'),
+            option('sansTutoriel', 'Passer l’introduction', 'Toute la base et toutes les missions ouvertes tout de suite.'),
+            h('p.depart', `Départ : ${Equilibrage.DEFAUTS.effectif.depart} agents, un pistolet chacun, ${euros(Equilibrage.DEFAUTS.economie.budget)}.`),
             bouton('Lancer la campagne', () => {
-              c = Campagne.creer(choix);
+              c = Campagne.creer({ ...choix, options: choix.ironman ? { mortPermanente: true } : null });
               sauver();
-              quartier();
+              Salles.base();
             }, 'principal grand')
           )
         )
@@ -195,8 +228,8 @@ const QG = (() => {
     if (!partie) return menuCampagne();
     c = partie;
     avis = '';
-    agentChoisi = null;
-    c.combat ? reprendreCombat() : quartier();
+    Salles.oublier();
+    c.combat ? reprendreCombat() : Salles.base();
   }
 
   // ---------- quartier général ----------
@@ -204,202 +237,21 @@ const QG = (() => {
     sauver();
     menuCampagne();
   }
-  function cadre(onglet, ...contenu) {
-    const onglets = h(
-      'nav.onglets',
-      ...[['quartier', 'Quartier général', quartier], ['armurerie', 'Armurerie', armurerie]].map(([k, nom, f]) => {
-        const ferme = k === 'armurerie' && !Campagne.armurerieOuverte(c),
-          b = bouton(nom + (ferme ? ' (après la 1re mission)' : ''), () => { avis = ''; f(); }, '', ferme);
-        if (k === onglet) b.setAttribute('aria-current', 'page');
-        return b;
-      })
-    );
+  // cadre commun des salles : titre, retour à la base, budget
+  function cadre(titre, ...contenu) {
+    const base = titre === 'La base';
     Ecran.montrer(
       'qg camp' + c.faction,
       h(
         'div.qgTete',
-        h('div', h('small', `${Campagne.FACTIONS[c.faction].nom} · ${Campagne.DIFFICULTES[c.difficulte]}${c.parametres.ironman ? ' · Ironman' : ''}`), h('h1', 'Guerre secrète')),
-        onglets,
-        h('div.qgOutils', h('div.budget', h('small', 'Budget'), h('b', euros(c.budget))), bouton('Quitter', quitterQG))
+        base ? '' : bouton('← Base', () => { avis = ''; Salles.base(); }, 'versBase'),
+        h('div', h('small', c.essai ? 'Laboratoire, rien n’est enregistré' : `${Campagne.FACTIONS[c.faction].nom} · semaine ${c.semaine} · ${Campagne.DIFFICULTES[c.difficulte]}${c.parametres.ironman ? ' · Ironman' : ''}`), h('h1', titre)),
+        h('div.qgOutils', h('div.budget', h('small', 'Budget'), h('b', euros(c.budget))), base && bouton('Quitter', quitterQG))
       ),
       avis ? h('p.avis', avis) : '',
       ...contenu
     );
     Ecran.racine.querySelector('.avis')?.setAttribute('role', 'status');
-  }
-  const equipement = a => [a.w, a.armor ? 'Armure ' + Campagne.nomArmure(a.armor).toLowerCase() : null, ...a.inv.map(nomObjet)].filter(Boolean);
-  function ficheAgent(a) {
-    const dedans = c.escouade.includes(a.id),
-      pleine = c.escouade.length >= Campagne.CONFIG.escouadeMax;
-    const envoyer = bouton(dedans ? 'Laisser au QG' : 'Ajouter à l’escouade', () => {
-      Campagne.basculerEscouade(c, a.id);
-      sauver();
-      quartier();
-    }, dedans ? '' : 'principal', !dedans && pleine);
-    return h(
-      'article.agent',
-      h('div.portrait', figurine(c.faction, a)),
-      h('div.agentTexte', h('b', a.nom), h('span', equipement(a).join(' · ')), h('small', a.missions ? pluriel(a.missions, 'mission') : 'Jamais déployé')),
-      h(
-        'div.agentActions',
-        envoyer,
-        Campagne.armurerieOuverte(c) && bouton('Équiper', () => { agentChoisi = a.id; armurerie(); })
-      )
-    );
-  }
-  const CONSIGNES = {
-    mission1: ['Introduction, étape 1 sur 2', 'Envoie tes trois agents dans l’entrepôt. Des conseils s’affichent pendant le combat. Au retour : une prime et l’accès à l’armurerie.'],
-    mission2: ['Introduction, étape 2 sur 2', 'L’armurerie est ouverte : dépense ta prime pour mieux équiper tes agents, puis repars. Cette mission ouvre le recrutement.']
-  };
-  function quartier() {
-    const reserve = c.agents.filter(a => !c.escouade.includes(a.id)),
-      max = Campagne.CONFIG.escouadeMax,
-      r = c.dernierResultat;
-    const places = [];
-    for (let i = 0; i < max; i++) {
-      const a = Campagne.agent(c, c.escouade[i]);
-      places.push(h('span.place' + (a ? '.prise' : ''), a ? figurine(c.faction, a) : '', h('small', a ? a.nom : 'Libre')));
-    }
-    const missions = Campagne.missionsOuvertes(c).map(id => {
-      const f = Missions.FORMATS[id],
-        carte = Missions.CARTES[f.carte],
-        b = bouton('', () => lancer(id), 'mission', !c.escouade.length);
-      b.append(
-        h('b', f.titre),
-        h('span', f.detail),
-        h('small', `${carte.nom}, ${carte.w} × ${carte.h} · prime ${euros(f.recompense)}`),
-        h('strong', `Lancer à ${c.escouade.length} contre ${f.ennemis.length}`)
-      );
-      return b;
-    });
-    const recrutement = Campagne.recrutementOuvert(c);
-    cadre(
-      'quartier',
-      h(
-        'main.quartier',
-        h(
-          'section.effectif',
-          h('h2', 'Escouade en mission', h('small', `${c.escouade.length} sur ${max}`)),
-          h('div.places', ...places),
-          c.escouade.length
-            ? h('div.agents', ...c.escouade.map(id => ficheAgent(Campagne.agent(c, id))))
-            : h('p.vide', 'Ajoute au moins un agent pour partir en mission.'),
-          h('h2', 'Réserve au QG', h('small', `${pluriel(c.agents.length, 'agent')} sur ${c.agentsMax} au total`)),
-          reserve.length ? h('div.agents', ...reserve.map(ficheAgent)) : h('p.vide', 'Tous tes agents partent en mission.'),
-          recrutement
-            ? bouton(`Recruter un agent · ${euros(Campagne.CONFIG.prixRecrue)}`, () => {
-                const a = Campagne.recruter(c);
-                if (a) avis = `${a.nom} rejoint la cellule avec un pistolet.`;
-                sauver();
-                quartier();
-              }, 'recruter', c.budget < Campagne.CONFIG.prixRecrue || c.agents.length >= c.agentsMax)
-            : h('p.note', 'Le recrutement ouvre après l’introduction.')
-        ),
-        h(
-          'section.operations',
-          CONSIGNES[c.etape] && h('div.consigne', h('b', CONSIGNES[c.etape][0]), h('p', CONSIGNES[c.etape][1])),
-          h('h2', 'Missions'),
-          c.etape === 'libre' && h('p.note', 'Missions de démonstration : elles servent à tester les formats de combat.'),
-          h('div.missions', ...missions),
-          r && h('div.dernier.' + (r.victoire ? 'gagne' : 'perdu'), h('h2', 'Dernier rapport'), h('b', r.victoire ? 'Mission réussie' : 'Mission échouée'), h('p', `${r.mission}, ${pluriel(r.tours, 'tour')}. ${r.gain ? 'Prime : ' + euros(r.gain) + '. ' : ''}${r.pertes.length ? pluriel(r.pertes.length, 'agent') + ' hors de combat, équipement perdu.' : 'Aucune perte.'}`)),
-          h('h2', 'Matériel en stock', h('small', c.stock.length ? pluriel(c.stock.length, 'pièce') : 'Vide')),
-          c.stock.length > 0 && h('p.stockTexte', c.stock.map(nomObjetQG).join(' · '))
-        )
-      )
-    );
-  }
-
-  // ---------- armurerie ----------
-  const AIDE_EQUIPEMENT = {
-    'Légère': '1 point d’armure',
-    Lourde: '2 points d’armure',
-    Explosive: '2 dégâts de zone à la fin du tour adverse',
-    Fumigène: 'Masque les lignes de vue pendant 2 tours adverses',
-    Flashbang: 'Aveugle les unités exposées pendant 2 de leurs tours',
-    Molotov: 'Enflamme une zone pendant 2 tours adverses',
-    [SHOES]: '+1 case de déplacement',
-    ...OBJET_AIDE
-  };
-  function armurerie() {
-    if (!Campagne.armurerieOuverte(c)) return quartier();
-    const a = Campagne.agent(c, agentChoisi) || Campagne.agent(c, c.escouade[0]) || c.agents[0];
-    agentChoisi = a.id;
-    const haut = Ecran.racine.scrollTop;
-    const faire = (ok, texte) => {
-      avis = ok ? texte : '';
-      sauver();
-      armurerie();
-      Ecran.racine.scrollTop = haut;
-    };
-    const emplacement = (nom, k, quoi) => {
-      const b = h('div.emplacement' + (k ? '' : '.libre'), h('small', nom), k ? image(k) : '', h('b', k ? nomObjetQG(k) : 'Libre'));
-      if (k && k !== 'Pistolet') b.append(bouton('Ranger', () => faire(Campagne.ranger(c, a.id, quoi), nomObjetQG(k) + ' rangé au stock.')));
-      return b;
-    };
-    const article = o => {
-      const w = W[o.k],
-        refus = Campagne.refus(a, o.k),
-        cher = c.budget < o.prix,
-        versStock = refus === 'Accessoires complets';
-      const b = bouton('', () => faire(Campagne.acheter(c, o.k, a.id), `${nomObjetQG(o.k)} acheté, ${versStock ? 'rangé au stock' : 'donné à ' + a.nom}.`), 'article', cher || (!!refus && !versStock));
-      b.append(
-        image(o.k),
-        h('b', nomObjetQG(o.k)),
-        h('span', w ? `${o.k === 'Minigun' ? '1 à 3' : o.k === 'Assaut' ? '1 ou 3' : w.d} dégâts · portée ${w.r} · déplacement ${w.m}${w.reload ? ' · à recharger' : ''}` : AIDE_EQUIPEMENT[o.k] || ''),
-        h('strong', euros(o.prix)),
-        refus || cher ? h('small', versStock ? 'Ira au stock' : refus || 'Budget insuffisant') : ''
-      );
-      return b;
-    };
-    cadre(
-      'armurerie',
-      h(
-        'main.armurerie',
-        h(
-          'section.vestiaire',
-          h(
-            'div.choixAgent',
-            ...c.agents.map(x => {
-              const b = bouton('', () => { agentChoisi = x.id; avis = ''; armurerie(); });
-              b.setAttribute('aria-pressed', x === a);
-              b.append(figurine(c.faction, x), h('span', x.nom, h('small', c.escouade.includes(x.id) ? 'Escouade' : 'Réserve')));
-              return b;
-            })
-          ),
-          h('div.mannequin', figurine(c.faction, a)),
-          h(
-            'div.emplacements',
-            emplacement('Arme', a.w, 'arme'),
-            emplacement('Armure', a.armor ? Campagne.nomArmure(a.armor) : null, 'armure'),
-            emplacement('Accessoire 1', a.inv[0], 0),
-            emplacement('Accessoire 2', a.inv[1], 1)
-          ),
-          h('h2', 'Stock du QG', h('small', c.stock.length ? pluriel(c.stock.length, 'pièce') : 'Vide')),
-          h(
-            'div.stock',
-            ...c.stock.map((k, i) => {
-              const refus = Campagne.refus(a, k),
-                b = bouton('', () => faire(Campagne.equiper(c, a.id, i), `${nomObjetQG(k)} donné à ${a.nom}.`), '', !!refus);
-              b.append(image(k), h('span', nomObjetQG(k), h('small', refus || 'Donner à ' + a.nom)));
-              return b;
-            })
-          )
-        ),
-        h(
-          'section.magasin',
-          h(
-            'div.segments',
-            ...[['arme', 'Armes'], ['armure', 'Armures'], ['objet', 'Accessoires']].map(([k, nom]) => {
-              const b = bouton(nom, () => { rayon = k; avis = ''; armurerie(); });
-              b.setAttribute('aria-pressed', rayon === k);
-              return b;
-            })
-          ),
-          h('p.note', `Les achats vont à ${a.nom}. L’ancien matériel retourne au stock.`),
-          h('div.articles', ...Campagne.catalogue().filter(o => o.genre === rayon).map(article))
-        )
-      )
-    );
   }
 
   // ---------- combat ----------
@@ -429,7 +281,7 @@ const QG = (() => {
   }
   function lancer(id) {
     nettoyerCombat();
-    if (!Campagne.partir(c, id)) return quartier();
+    if (!Campagne.partir(c, id)) return Salles.operations();
     sauver();
     entrerCombat();
   }
@@ -443,6 +295,7 @@ const QG = (() => {
     nettoyerCombat();
     s = null;
     $('app').replaceChildren();
+    if (c?.essai) return Laboratoire.ouvrir();
     menuCampagne();
   }
   // Conseils de la première mission, un à la fois, au moment où ils servent.
@@ -450,6 +303,7 @@ const QG = (() => {
     ['placer', () => s.stage === 'deploy', 'Place tes agents', 'Touche un agent, puis une case de ta zone de départ. Ensuite, valide le déploiement.'],
     ['actions', () => s.turn === s.mission.camp, 'Deux actions par tour', 'Ton escouade partage 2 actions. Touche un agent, puis une case verte voisine pour le faire avancer.'],
     ['tirer', () => s.turn === s.mission.camp && live(s.mission.camp).some(u => live(s.mission.ia).some(e => canAttack(u, e, 'shoot'))), 'Un ennemi est à portée', 'Choisis l’agent, touche « Attaquer », puis la case rouge. Le pistolet tire en ligne droite ou en diagonale, jusqu’à 3 cases.'],
+    ['relever', () => s.units.some(u => u.aTerre && u.t === s.mission.camp) && s.turn === s.mission.camp, 'Un agent est à terre', 'Amène un allié sur une case voisine, pas en diagonale, puis touche « Relever ». Le chiffre sur le corps compte les tours qui restent.'],
     ['surveiller', () => s.turn === s.mission.camp && s.mission.tour >= 3, 'Surveille un passage', '« Surveillance » fait tirer ton agent tout seul si un ennemi passe dans la direction choisie pendant le tour adverse.']
   ];
   function conseil() {
@@ -498,11 +352,12 @@ const QG = (() => {
     if (rendre) {
       rendre.textContent = 'Abandonner la mission';
       rendre.title = 'Retour au QG sans prime';
-      rendre.onclick = () => confirm('Abandonner la mission ? Tes agents encore debout gardent leur équipement, mais tu ne touches pas la prime.') && abandon(m.camp);
+      rendre.onclick = () => confirm(s.units.some(u => u.aTerre && u.agent) ? 'Abandonner la mission ? Tes agents à terre seront perdus. Les autres rentrent sans la prime.' : 'Abandonner la mission ? Tes agents encore debout rentrent avec leur équipement, sans la prime.') && abandon(m.camp);
     }
     const aide = conseil(),
       cote = app.querySelector('.controlPane');
     if (aide && cote) cote.prepend(aide);
+    CombatRpg.decorer(app);
     if (s.stage === 'missionEnd') annoncerFin();
   }
   let finAnnoncee = null;
@@ -516,51 +371,102 @@ const QG = (() => {
       if (s === etat) rapport();
     }, 1300);
   }
+  const RAISONS = {
+    'ennemis éliminés': 'Tous les ennemis sont éliminés.', 'escouade éliminée': 'Ton escouade est hors de combat.', 'évacuation': 'Objectif rempli, tout le monde est rentré.', repli: 'L’escouade s’est repliée sans remplir l’objectif.',
+    'zone tenue': 'La zone est à toi.', 'zone perdue': 'La zone est tombée.', tenir: 'La position a tenu.', 'objectifs remplis': 'Tous les objectifs sont remplis.', 'otage perdu': 'L’otage n’a pas survécu.'
+  };
+  const SORT = { vivant: '', recupere: 'Récupéré au sol', perdu: 'Mort', rapatrie: 'Rapatrié, équipement perdu' };
+  // Le bilan est calculé puis appliqué et enregistré tout de suite, une seule fois : l'animation n'est qu'un affichage.
   function rapport() {
     if (!c) return;
+    const e = s,
+      m = e.mission,
+      avant = Object.fromEntries(c.agents.map(a => [a.id, { niveau: a.niveau, xp: a.xp, look: a.look, nom: Agents.nomCourt(a), implants: { ...a.implants } }])),
+      etapeAvant = c.etape;
+    const b = Campagne.bilanMission(c, e),
+      r = Campagne.conclure(c, e);
+    s = null; // la mission est comptée : elle ne doit plus jamais être enregistrée comme « en cours »
+    if (!r) return void Salles.base();
+    if (etapeAvant !== c.etape) {
+      avis = c.etape === 'mission2' ? 'L’armurerie est ouverte.' : 'Introduction terminée : toute la base est ouverte.';
+    }
+    const essai = c.essai;
+    if (essai) Laboratoire.noter(e.logs);
     sauver();
-    const m = s.mission,
-      gagne = m.resultat.victoire,
-      agents = s.units.filter(u => u.agent),
-      raisons = { 'ennemis éliminés': 'Tous les ennemis sont éliminés.', 'escouade éliminée': 'Ton escouade est hors de combat.' };
-    const troupe = h(
-      'div.troupe',
-      ...agents.map(u => {
-        const a = Campagne.agent(c, u.agent),
-          f = figurine(u.t, u);
-        if (u.hp > 0 && gagne) setTimeout(() => Stick.animate(f, 'win', 300, 1700), 0);
-        return h('div' + (u.hp > 0 ? '' : '.horsCombat'), f, h('b', a?.nom || u.id), h('small', u.hp > 0 ? u.hp + ' PV' : 'Hors de combat'));
-      })
-    );
+    nettoyerCombat();
+    const k = Campagne.cfg(c);
+    const cartes = b.agents.map((x, i) => {
+      const a0 = avant[x.id],
+        fin = r.agents[i],
+        f = figurine(m.camp, { ...e.units.find(u => u.agent === x.id), watch: null, look: a0.look, implants: a0.implants }),
+        parti = fin.etat === 'perdu';
+      if (!parti && b.victoire) setTimeout(() => Stick.animate(f, 'win', 300, 1700), 0);
+      const jauge = h('div.xp', h('i')),
+        niveau = h('b.niveau', 'Niv. ' + a0.niveau);
+      const carte = h(
+        'article.bilanAgent' + (parti ? '.mort' : ''),
+        h('div.portrait', f),
+        h('div', h('b', a0.nom), niveau, jauge,
+          h('span', parti ? `Mort${x.mort?.par ? ', tombé face à ' + (/^[JB]\d+$/.test(x.mort.par) ? 'un ennemi' : x.mort.par) : ''}.` : [`+${x.xp} XP`, SORT[fin.etat], fin.blessure && c.options.blessures && (fin.blessure === 'grave' ? 'Gravement blessé' : 'Blessé')].filter(Boolean).join(' · ')),
+          !parti && h('details', h('summary', 'Détail'), ...x.lignes.map(l => h('p', `${l.nom} : +${l.v} XP`))),
+          ...(fin.acquis || []).map(t => h('p.acquis', (t.gagne ? 'Nouveau trait : ' : 'Trait perdu : ') + TRAITS[t.id].nom + '. ' + Effets.texte(TRAITS[t.id]).join(' ')))
+        )
+      );
+      carte.jouer = tout => {
+        if (parti) return;
+        let n = a0.niveau, xp = a0.xp, reste = x.xp;
+        const max = () => (n >= k.niveaux.max ? 1 : Agents.xpPour(n, k)),
+          peindre = () => { jauge.firstChild.style.width = Math.min(100, (xp / max()) * 100) + '%'; niveau.textContent = 'Niv. ' + n; };
+        const avancer = d => {
+          xp += d;
+          reste -= d;
+          while (n < k.niveaux.max && xp >= Agents.xpPour(n, k)) {
+            xp -= Agents.xpPour(n++, k);
+            niveau.classList.add('gagne');
+            if (!tout) Sons.jouer('niveau');
+          }
+          peindre();
+        };
+        peindre();
+        if (tout) return avancer(reste);
+        const pas = Math.max(1, Math.ceil(x.xp / 45));
+        carte.minuteur = setInterval(() => (reste > 0 && carte.isConnected ? avancer(Math.min(pas, reste)) : clearInterval(carte.minuteur)), 30);
+      };
+      return carte;
+    });
+    $('app').replaceChildren();
     Ecran.montrer(
-      'qg rapport ' + (gagne ? 'gagne' : 'perdu') + ' camp' + m.camp,
+      'qg rapport ' + (b.victoire ? 'gagne' : 'perdu') + ' camp' + m.camp,
       h(
         'main.dossier',
         h('small', m.nom),
-        h('h1', gagne ? 'Mission réussie' : 'Mission échouée'),
-        h('p.accroche', raisons[m.resultat.raison] || (gagne ? 'Objectif atteint.' : 'Mission abandonnée.')),
-        troupe,
+        h('h1', b.victoire ? 'Mission réussie' : 'Mission échouée'),
+        h('p.accroche', RAISONS[b.raison] || (b.victoire ? 'Objectif atteint.' : 'Mission abandonnée.')),
+        h('div.bilanAgents', ...cartes),
         h(
           'dl',
-          h('div', h('dt', 'Prime'), h('dd', euros(gagne ? m.recompense : 0))),
+          h('div', h('dt', 'Argent gagné'), h('dd', euros(b.gain))),
           h('div', h('dt', 'Tours'), h('dd', String(m.tour))),
-          h('div', h('dt', 'Ennemis éliminés'), h('dd', String(humans(m.ia).filter(u => u.hp <= 0).length)))
+          h('div', h('dt', 'Ennemis éliminés'), h('dd', String(e.units.filter(u => u.t === m.ia && u.hp <= 0).length)))
         ),
-        agents.some(u => u.hp <= 0) && h('p.note', 'Les agents hors de combat reviennent au QG avec un pistolet. Leur équipement est perdu.'),
-        bouton('Retour au quartier général', () => {
-          const avant = c.etape;
-          Campagne.conclure(c, s);
-          avis = avant === c.etape ? '' : c.etape === 'mission2' ? 'L’armurerie est ouverte.' : 'Introduction terminée : le recrutement et toutes les missions sont ouverts.';
-          nettoyerCombat();
-          s = null;
-          $('app').replaceChildren();
-          sauver();
-          quartier();
-        }, 'principal grand')
+        b.secondaires.length > 0 && h('ul.secondaires', ...b.secondaires.map(x => h('li' + (x.fait ? '.fait' : ''), `${x.nom} · ${x.fait ? '+' + euros(x.prime) : 'manqué'}`))),
+        b.traits !== 0 && h('p.note', `Traits de tes agents : ${b.traits > 0 ? '+' : '−'}${euros(Math.abs(b.traits))}.`),
+        b.butin && h('p.butin', 'Butin rapporté : ' + Campagne.nomPiece(b.butin) + (b.butin.mod ? '. ' + Effets.texte(MODIFS[b.butin.mod]).join(' ') : '') + ' Il t’attend au stock.'),
+        r.notes.length > 0 && h('p.note', 'Pendant ce temps à la base : ' + r.notes.join(' ')),
+        bouton(essai ? 'Retour au laboratoire' : 'Retour à la base', () => (essai ? Laboratoire.ouvrir() : Salles.base()), 'principal grand')
       )
     );
+    const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    for (const x of cartes) x.jouer(calme);
+    // toucher une carte termine l'animation
+    Ecran.racine.querySelector('.bilanAgents').onclick = ev => {
+      if (ev.target.closest('details')) return;
+      for (const x of cartes) if (x.minuteur) { clearInterval(x.minuteur); x.minuteur = 0; x.querySelector('.niveau').classList.remove('gagne'); x.jouer(true); }
+    };
   }
-  return { menu: menuCampagne, sauver, habiller, quitterCombat, texteNouveau, get campagne() { return c; } };
+  // laboratoire et démonstration : ouvrent une campagne donnée
+  const poser = partie => { c = partie; avis = ''; };
+  return { menu: menuCampagne, sauver, habiller, quitterCombat, texteNouveau, cadre, lancer, bouton, euros, pluriel, ouvrir, poser, entrerCombat, nettoyerCombat, entete, dire: x => void (avis = x || ''), get campagne() { return c; } };
 })();
 
 // sol d'une carte de mission : dalles, sans image à charger

@@ -12,7 +12,7 @@ const Effets = (() => {
     portee: v => `${signe(v)} de portée`,
     degats: v => `${signe(v)} dégât`,
     lancer: v => `${signe(v)} case${Math.abs(v) > 1 ? 's' : ''} de portée de lancer`,
-    action: v => `${signe(v)} action personnelle à chaque tour`,
+    action: v => `${signe(v)} ${v > 1 ? 'actions personnelles' : 'action personnelle'} à chaque tour`,
     delai: v => `${signe(v)} tour${Math.abs(v) > 1 ? 's' : ''} de survie à terre`,
     stressGain: v => `${signe(v)} % de stress reçu`,
     seuil: v => (v > 0 ? `craque ${v} points plus tard` : `craque ${-v} points plus tôt`),
@@ -109,12 +109,12 @@ const Effets = (() => {
   };
   const autour = f => (f.rayon >= 99 ? 'tous les alliés' : `les alliés à ${f.rayon} case${f.rayon > 1 ? 's' : ''}`);
   const FAIRE = {
-    pa: v => `${signe(v)} action personnelle`,
+    pa: v => `${signe(v)} ${v > 1 ? 'actions personnelles' : 'action personnelle'}`,
     elan: v => `${signe(v)} case${v > 1 ? 's' : ''} par déplacement ce tour`,
     stress: v => `${signe(v)} de stress`,
     stressAllies: (v, f) => `${signe(v)} de stress pour ${autour(f)}`,
     elanAllies: (v, f) => `${signe(v)} case${v > 1 ? 's' : ''} par déplacement pour ${autour(f)}`,
-    paAllies: (v, f) => `${signe(v)} action personnelle pour ${autour(f)}`,
+    paAllies: (v, f) => `${signe(v)} ${v > 1 ? 'actions personnelles' : 'action personnelle'} pour ${autour(f)}`,
     recharge: () => 'arme rechargée',
     soin: v => `rend ${v} PV`,
     armure: v => `répare ${v} point d’armure`,

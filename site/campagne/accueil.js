@@ -144,6 +144,7 @@ const accueil = (() => {
         'main.liste',
         h('section', h('h2', 'Introduction animée'), segments([[true, 'Au lancement'], [false, 'Passer directement au menu']], Reglages.lire('intro'), k => Reglages.ecrire('intro', k))),
         h('section', h('h2', 'Vitesse des ennemis en campagne'), segments([['lente', 'Lente'], ['normale', 'Normale'], ['rapide', 'Rapide']], Reglages.lire('vitesse'), k => Reglages.ecrire('vitesse', k)), h('p.note', 'Temps laissé entre deux actions ennemies. Le rythme des escarmouches se choisit dans leur menu.')),
+        h('section', h('h2', 'Sons de la base'), segments([[0, 'Coupés'], [0.4, 'Doux'], [1, 'Forts']], Reglages.lire('volume'), k => { Reglages.ecrire('volume', k); Sons.jouer('niveau'); })),
         h('section', h('h2', 'Le jeu'), h('div.segments', btn('Règles du combat', () => $('rules').onclick()), btn('Nouveautés', () => $('notesJB').showModal()))),
         h('section', h('h2', 'Mises à jour'), versionBloc())
       )

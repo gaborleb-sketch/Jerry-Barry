@@ -1,8 +1,12 @@
 # État partagé du projet
 
-Mis à jour le 20 décembre 2026.
+Mis à jour le 22 décembre 2026.
 
 ## Maintenant
+
+- **Campagne « Guerre secrète », phase 2 RPG (22 décembre, branche `claude/guerre-secrete-rpg`, phase de test, ne pas publier sans l'accord de Gabin)** : agents à identité persistante, traits, niveaux, aptitudes, implants, stress, mise à terre, base à dix salles, Recrut-O-Matic, laboratoire, campagne de démonstration. Branche construite par-dessus la phase 1. Détails, contenu exact et liste de ce qui n'existe pas : `docs/CAMPAGNE-RPG.md`.
+  - Escarmouche, multijoueur, spectateur : inchangés (80 parties de référence identiques). Le cerveau Rust n'a pas été modifié et ne joue pas la campagne.
+  - Équilibrage à faire par Gabin : une escouade de niveau 25 gagne presque toujours, même en « Suicidaire ».
 
 - **Campagne « Guerre secrète », phase 1 (20 décembre, branche `claude/guerre-secrete`, phase de test, ne pas publier sans l'accord de Gabin)** : écran d'accueil animé, menu principal (Guerre secrète, Escarmouche, Paramètres), création de campagne, quartier général, armurerie, recrutement, sauvegardes multiples dans le navigateur, missions de démonstration de 3 à 15 ennemis sur deux cartes (14 × 11 et 22 × 16), renforts. Branche construite par-dessus `claude/modes-rythme-realiste` (PR #26, pas encore fusionnée).
   - Moteur : section « MISSIONS » à la fin de `site/regles/regles.js`. Tout passe par `s.mission` ; sans lui, rien ne change (80 parties de référence identiques).

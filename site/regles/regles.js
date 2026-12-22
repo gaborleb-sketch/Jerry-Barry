@@ -405,7 +405,7 @@ let s,
 const $ = id => document.getElementById(id);
 const log = t => {
   s.logs.unshift(t);
-  s.logs = s.logs.slice(0, 30);
+  s.logs = s.logs.slice(0, s.mission ? 120 : 30);
 };
 const unit = id => s.units.find(u => u.id === id);
 // `evacue` : agent sorti de la carte en mission de campagne
@@ -1986,7 +1986,7 @@ function uniteMission(t, n, o = {}) {
     taseMove: false,
     ...(o.agent ? { agent: o.agent } : {}),
     // campagne RPG : profil (traits, aptitudes…), modification d'arme ou d'armure, visage, comportement de l'IA
-    ...Object.fromEntries(['rpg', 'wm', 'am', 'look', 'nom', 'conduite'].filter(k => o[k]).map(k => [k, structuredClone(o[k])])),
+    ...Object.fromEntries(['rpg', 'wm', 'am', 'look', 'nom', 'conduite', 'type'].filter(k => o[k]).map(k => [k, structuredClone(o[k])])),
     ...(o.mods && Object.keys(o.mods).length ? { mods: { ...o.mods } } : {})
   };
 }

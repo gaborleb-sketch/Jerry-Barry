@@ -89,8 +89,8 @@ const Missions = (() => {
   const FIN = { victoire: [{ type: 'ennemis éliminés' }], defaite: [PERTE] };
   // Mission de démonstration, en plusieurs formats (introduction, laboratoire et tests).
   const FORMATS = {
-    demo3: { titre: '3 ennemis', detail: 'Petit entrepôt, ennemis au pistolet.', carte: 'entrepot', recompense: 300, ennemis: pistolets(3) },
-    demo5: { titre: '5 ennemis', detail: 'Petit entrepôt, ennemis au pistolet.', carte: 'entrepot', recompense: 500, ennemis: pistolets(5) },
+    demo3: { nom: 'Premier contact', titre: '3 ennemis', detail: 'Petit entrepôt, ennemis au pistolet.', carte: 'entrepot', recompense: 300, ennemis: pistolets(3) },
+    demo5: { nom: 'Ils sont revenus', titre: '5 ennemis', detail: 'Petit entrepôt, ennemis au pistolet.', carte: 'entrepot', recompense: 500, ennemis: pistolets(5) },
     renforts: {
       titre: '4 ennemis + renforts',
       detail: '3 ennemis de plus arrivent au tour 4.',
@@ -119,7 +119,7 @@ const Missions = (() => {
     if (!f) throw new Error('Mission inconnue : ' + id);
     return structuredClone({
       id,
-      nom: 'Démonstration · ' + f.titre,
+      nom: f.nom || 'Démonstration · ' + f.titre,
       recompense: f.recompense,
       carte: CARTES[f.carte],
       zones: ZONES[f.carte],

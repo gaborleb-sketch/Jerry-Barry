@@ -18,7 +18,6 @@ const SURNOMS = `Moustache|Ghost|Boulon|Bulldozer|Monsieur Propre|Papy|Le Compta
 |Dernier Métro|Choucroute|Pince-Monseigneur|Courant d’air|Vendredi 13|La Science`.replace(/\n/g, '').split('|');
 // Visage : une valeur par calque. Le dessin est dans campagne/visages.js.
 const VISAGE = {
-  peau: ['#f3d2b3', '#e8b98f', '#c98d5f', '#9c6540', '#6b4229', '#f7e0cc'],
   poil: ['#2b1d14', '#5a3820', '#8c5a2b', '#c8963e', '#d9d4cc', '#8d8d92', '#b5432a', '#17171c'],
   cheveux: ['chauve', 'ras', 'court', 'brosse', 'raie', 'long', 'crete', 'iroquois', 'couronne', 'queue', 'bol', 'boucles', 'banane', 'meche'],
   moustache: ['', '', '', 'fine', 'epaisse', 'guidon', 'crayon', 'morse', 'chevron', 'brosse'],

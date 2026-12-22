@@ -773,7 +773,7 @@ const combatFX = (() => {
       [{ opacity: 0 }, { opacity: 1, offset: .01 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }],
       1000, delay,
     );
-    caption(v, [["ÉLIMINÉ", "#ffb49a"]], delay + 360, "death");
+    caption(v, [[v.aTerre ? "À TERRE" : "ÉLIMINÉ", "#ffb49a"]], delay + 360, "death");
     const loot = board.querySelector(
       '[data-pos="' + key(v.x, v.y) + '"] .groundLoot',
     );

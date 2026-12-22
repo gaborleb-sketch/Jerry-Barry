@@ -259,6 +259,8 @@ const Stick = (() => {
       fast = v.inv.includes(SHOES),
       jet = v.inv.includes("Jetpack"),
       dope = v.dope > 0;
+    // agent de campagne : visage et implants (campagne/visages.js) ; absent partout ailleurs
+    const perso = !!v.look && typeof Visages !== "undefined";
     const color = colors[v.t],
       w = v.w;
     const gear = jet || bomb || kit || w === "Flammes";
@@ -275,7 +277,7 @@ const Stick = (() => {
       <path d="M71 3l2 5 6-1m-6 10-1-5-5 1" stroke="#ff4731" fill="none"/>
     </g>`;
     const limb = (cls, width) =>
-      `<g class="${cls}" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="${dark}" stroke-width="${width + 4 + (dope ? (cls.startsWith("arm") ? 10 : 4) : 0)}"/><path stroke="${color}" stroke-width="${width + (dope ? (cls.startsWith("arm") ? 10 : 4) : 0)}"/>${dope ? '<path class="vein" stroke="#ff4d3a" stroke-width="1.6"/>' : ""}</g>`;
+      `<g class="${cls}" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="${dark}" stroke-width="${width + 4 + (dope ? (cls.startsWith("arm") ? 10 : 4) : 0)}"/><path stroke="${(perso && Visages.membre(v, cls)) || color}" stroke-width="${width + (dope ? (cls.startsWith("arm") ? 10 : 4) : 0)}"/>${dope ? '<path class="vein" stroke="#ff4d3a" stroke-width="1.6"/>' : ""}</g>`;
     svg.innerHTML = `
     <ellipse cx="50" cy="82" rx="37" ry="7" fill="#05101999" stroke="${color}" stroke-width="2" class="baseRing"/>
     ${dope ? '<ellipse class="dopeAura" cx="50" cy="46" rx="43" ry="41" fill="#ff5a3c22" stroke="#ff6a3c" stroke-width="3"/>' : ""}
@@ -287,7 +289,7 @@ const Stick = (() => {
      <path d="M50 32V61" stroke="${dark}" stroke-width="15"/>
      <path d="M50 31V61" stroke="${color}" stroke-width="${dope ? 14 : 10}"/>
      ${v.armor ? `<g class="plate">${v.armor>1 ? Equipment.art("Lourde",29,25,42) : Equipment.art("Légère",33,28,34)}</g>` : ""}
-     <g class="helmet"><circle cx="50" cy="21" r="13.5" fill="${color}" stroke="${dark}" stroke-width="2.5"/><path d="M46 21h16" stroke="${dark}" stroke-linecap="round" stroke-width="7"/><path d="M54 19.8h6" stroke="${dope ? "#ff3b30" : "#fff"}" stroke-width="${dope ? 3 : 2}" stroke-linecap="round"/></g>
+     ${perso ? Visages.torse(v) : ""}<g class="helmet">${perso ? Visages.tete(v, color) : `<circle cx="50" cy="21" r="13.5" fill="${color}" stroke="${dark}" stroke-width="2.5"/><path d="M46 21h16" stroke="${dark}" stroke-linecap="round" stroke-width="7"/><path d="M54 19.8h6" stroke="${dope ? "#ff3b30" : "#fff"}" stroke-width="${dope ? 3 : 2}" stroke-linecap="round"/>`}</g>
      ${dope ? angry : ""}
      ${v.inv.includes("Ceinture explosive") ? Equipment.art("Ceinture explosive",32,43,36) : ""}
      ${limb("armL", 7)}${limb("armR", 7)}

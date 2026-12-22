@@ -484,7 +484,7 @@ const Campagne = (() => {
   }
   // Reporte une mission terminée. Ne s'applique qu'une fois : `c.combat` est vidé dans la même opération.
   function conclure(c, e = c.combat) {
-    if (!c.combat || !e?.mission?.resultat || e.mission.id !== c.combat.mission.id) return null;
+    if (!c.combat || !e?.mission?.resultat || e.mission.comptee || e.mission.id !== c.combat.mission.id) return null;
     const garde = s;
     s = e;
     const b = bilanMission(c, e);
@@ -545,7 +545,7 @@ const Campagne = (() => {
       }
       const epitaphe = Agents.pris(Agents.alea(c), EPITAPHES);
       a.historique.push({ s: c.semaine, t: 'Mort en mission : ' + m.nom });
-      c.memorial.push({ agent: structuredClone(a), titres: Agents.titres(a), semaine: c.semaine, mission: m.nom, cause: x.mort?.par ? `${x.mort.par}${x.mort.arme ? ' (' + x.mort.arme + ')' : ''}` : 'laissé sur place', epitaphe });
+      c.memorial.push({ agent: structuredClone(a), titres: Agents.titres(a), semaine: c.semaine, mission: m.nom, cause: x.mort?.par ? `${/^[JB]\d+$/.test(x.mort.par) ? 'un ennemi' : x.mort.par}${x.mort.arme ? ' (' + x.mort.arme + ')' : ''}` : 'laissé sur place', epitaphe });
       c.bilan.morts++;
       retirer(c, a.id);
     }
@@ -560,6 +560,7 @@ const Campagne = (() => {
     if (b.butin) c.stock.push({ ...b.butin });
     c.bilan[b.victoire ? 'victoires' : 'defaites']++;
     if (b.victoire && MISSION_ETAPE[c.etape] === m.id) c.etape = ETAPES[ETAPES.indexOf(c.etape) + 1];
+    e.mission.comptee = true;
     c.combat = null;
     notes.push(...passerSemaine(c, partis, true));
     if (c.etape === 'libre') {
@@ -653,7 +654,7 @@ const Campagne = (() => {
     };
   }
   return {
-    VERSION, CLE, CLE_SECOURS, FACTIONS, DIFFICULTES, cfg, creer, agent, catalogue, genre, NIVEAU_ARMURE, nomPiece, prixVente, prixAchat, refus, acheter, equiper, ranger, vendre,
+    VERSION, CLE, CLE_SECOURS, FACTIONS, DIFFICULTES, cfg, creer, inscrire, agent, catalogue, genre, NIVEAU_ARMURE, nomPiece, prixVente, prixAchat, refus, acheter, equiper, ranger, vendre,
     usureAgent, prixReparation, reparer, refusModif, modifier, renouvelerCandidats, renouvelerTableau, prixRecrue, recruter, reveler, tirerAveugle, secoursOuvert, secours,
     renvoyer, surnommer, recrutementOuvert, armurerieOuverte, disponible, etat, basculerEscouade, apprendre, basculerActive, ameliorer, refusRecyclage, recycler, refusImplant,
     coutImplant, repriseImplant, implanter, prixSoin, soigner, choisirActivite, lien, rapprocher, amis, attendre, repondreEvenement, missionsOuvertes, mission, renseigne,

@@ -9,7 +9,7 @@ const lire = f => readFileSync(path.join(site, f), 'utf8');
 const source = `'use strict';${lire('regles/regles.js')}
 function noteCause(){}function onKill(){}function onToss(){}function onObjet(){}function render(){}schedule=()=>{};
 ${JSON.parse(lire('campagne/ordre.json')).donnees.map(f => lire('campagne/' + f + '.js')).join('\n')}
-return {Missions,Campagne,IaCampagne,W,Agents,Rpg,Equilibrage,Effets,TRAITS,APTITUDES,IMPLANTS,MODIFS,ENNEMIS,ennemi,EVENEMENTS_QG,ACTIVITES,OBJETS,ARMURES,
+return {Missions,Campagne,IaCampagne,W,Agents,Rpg,Equilibrage,Effets,TRAITS,APTITUDES,FAMILLES,IMPLANTS,MODIFS,ARCHETYPES,Archetypes,Demonstration,simulerRecrues,ENNEMIS,ennemi,EVENEMENTS_QG,ACTIVITES,OBJETS,ARMURES,
  get s(){return s},set s(v){s=v},lancerMission,nextDeploy,endTurn,live,humans,unit,solid,move,spend,fresh,pvMax,paUnite,coutAction,porteeLancer,watchCells,activateWatch,
  man,attack,canAttack,throwGrenade,pickup,damage,routeDistances,key,mobility,statsArme,inside,enemy,kill,check,tourIA,abandon,paths,canStartWalk,actionCell,select:id=>{selected=id},setMode:(m,i)=>{mode=m;item=i},
  avec(etat,f){const garde=[s,selected,mode,fx];s=structuredClone(etat);try{return f()}finally{[s,selected,mode,fx]=garde}}}`;
@@ -367,6 +367,42 @@ if (!partie || partie === 'campagne') {
   });
   test('quatre préréglages : une mission jouée et conclue sans erreur', () => {
     for (const preset of Object.keys(E.Equilibrage.PREREGLAGES)) { const c = libre({ preset }); assert.ok(jouer(c).victoire, preset); assert.ok(jouer(c, undefined, false) || c.escouade.length === 0); }
+  });
+  test('les 13 archétypes sont légaux : construits avec les seules règles de la campagne, sans refus', () => {
+    const E = charger();
+    const c = E.Campagne.creer({ sansTutoriel: true, graine: 3 }, 1);
+    for (const id of Object.keys(E.ARCHETYPES)) {
+      const { agent: a, refus } = E.Archetypes.construire(c, id);
+      assert.deepEqual(refus, [], id);
+      const p = E.Agents.points(a, E.Equilibrage.DEFAUTS, c.options), cap = E.Agents.capacite(a, E.Equilibrage.DEFAUTS, c.options);
+      assert.ok(p.aptitudes >= 0 && p.plus >= 0 && cap.prise <= cap.max, id);
+      for (const m of [a.wm, a.am].filter(Boolean)) assert.ok(E.MODIFS[m].pour.includes(m === a.wm ? a.w : a.armure), id + ' ' + m);
+      for (const t of a.traits) for (const x of E.TRAITS[t].incompatibles || []) assert.ok(!a.traits.includes(x), `${id} : ${t} et ${x}`);
+    }
+  });
+  test('la démonstration se sauvegarde, se recharge et part en mission', () => {
+    const E = charger();
+    const c = E.Demonstration.creer(5), m = E.Campagne.magasin(stockage());
+    assert.ok(m.enregistrer(c, 6));
+    const d = m.charger ? m.charger(c.id) : m.liste().find(x => x.id === c.id);
+    assert.equal(d.agents.length, 9);
+    assert.equal(d.demo, true);
+    assert.ok(E.Campagne.partir(d, d.tableau[0].id));
+  });
+  test('une mission comptée ne peut plus jamais l’être une deuxième fois', () => {
+    const E = charger();
+    const c = E.Demonstration.creer(5);
+    E.Campagne.partir(c, c.tableau[0].id);
+    E.nextDeploy();
+    E.s.turn = E.enemy(c.faction);
+    E.abandon(E.s.turn);
+    const etat = E.s, avant = c.budget;
+    assert.ok(E.Campagne.conclure(c, etat));
+    const apres = JSON.stringify([c.budget, c.agents.map(a => a.xp)]);
+    assert.ok(c.budget > avant);
+    c.combat = etat; // ce que ferait une sauvegarde prise au mauvais moment
+    assert.equal(E.Campagne.conclure(c, etat), null);
+    assert.equal(JSON.stringify([c.budget, c.agents.map(a => a.xp)]), apres);
   });
 }
 
