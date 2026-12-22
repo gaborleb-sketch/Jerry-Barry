@@ -164,7 +164,7 @@ console.log('Campagne et quartier général');
     assert.throws(() => C.creer({ faction: 'X' }));
   });
   test('armurerie : prix du jeu, ancien matériel au stock, refus', () => {
-    const c = C.creer({ sansTutoriel: true });
+    const c = C.creer({ sansTutoriel: true, options: { traits: false } });
     assert.ok(C.acheter(c, 'Assaut', 'a1')); assert.equal(c.budget, 1000 - E.W.Assaut.p); assert.equal(C.agent(c, 'a1').w, 'Assaut');
     assert.ok(C.acheter(c, 'Pompe', 'a1')); assert.deepEqual(c.stock, [{ k: 'Assaut' }]);
     assert.ok(C.equiper(c, 'a2', 0)); assert.equal(C.agent(c, 'a2').w, 'Assaut'); assert.equal(c.stock.length, 0);
@@ -173,7 +173,7 @@ console.log('Campagne et quartier général');
     assert.ok(C.ranger(c, 'a3', 'armure')); assert.deepEqual(c.stock, [{ k: 'Lourde' }]); assert.ok(!C.ranger(c, 'a3', 'arme'));
   });
   test('troisième accessoire : part au stock', () => {
-    const c = C.creer({ sansTutoriel: true });
+    const c = C.creer({ sansTutoriel: true, options: { traits: false } });
     for (let i = 0; i < 3; i++) assert.ok(C.acheter(c, 'Explosive', 'a1'));
     assert.equal(C.agent(c, 'a1').inv.length, 2);
     assert.equal(c.stock.length, 1);
