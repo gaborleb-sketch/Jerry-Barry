@@ -95,12 +95,20 @@ const CombatRpg = (() => {
     return b;
   };
   const effets = u => [...['t', 'a', 'i'].flatMap((k, i) => (u.rpg?.[k] || []).map(id => [TRAITS, APTITUDES, IMPLANTS][i][id])), MODIFS[u.wm], MODIFS[u.am]].filter(Boolean);
+  // liens de l'agent avec les alliés présents sur la carte
+  const liensPresents = u => s.units.filter(v => v !== u && v.t === u.t && v.agent && (v.hp > 0 || v.aTerre) && !v.evacue).flatMap(v => (u.rpg?.liens?.[v.agent] || []).filter(t => t !== 'camarade').map(t => [v, RELATIONS[t]]));
   function resume(u, ouvert = false) {
     const l = effets(u);
-    if (!l.length) return null;
+    const liens = liensPresents(u);
+    if (!l.length && !liens.length) return null;
     const d = el('details', '', 'effetsAgent');
     d.open = ouvert;
-    d.append(el('summary', `${l.length} trait(s), aptitude(s) et implant(s)`));
+    d.append(el('summary', `${l.length} trait(s), aptitude(s) et implant(s)${liens.length ? ` · ${liens.length} lien(s)` : ''}`));
+    for (const [v, r] of liens) {
+      const p = el('p', '', 'lienCombat');
+      p.append(el('b', `${r.nom} : ${nom(v.id)}. `), document.createTextNode(r.effet(Equilibrage.fusion(Equilibrage.DEFAUTS, s.mission.rpg), s.mission.rpg.o)));
+      d.append(p);
+    }
     for (const x of l) {
       const p = el('p');
       p.append(el('b', x.nom + ' '), document.createTextNode(Effets.texte(x).join(' ')));
@@ -146,7 +154,7 @@ const CombatRpg = (() => {
       rangee.append(b);
       return b;
     };
-    if (s.units.some(v => v.aTerre && v.t === u.t)) ajouter('relever', 'Relever', Rpg.cout(u, 'relever', 1), 'Un allié à terre sur une case voisine (pas en diagonale). Il revient à 1 PV et agira au tour suivant.', 'secours');
+    if (s.units.some(v => v.aTerre && v.t === u.t)) ajouter('relever', 'Relever', Rpg.coutActif(u, 'relever'), 'Un allié à terre sur une case voisine (pas en diagonale). Il revient à 1 PV et agira au tour suivant.', 'secours');
     const pts = (s.mission.points || []).filter(p => !p.fait);
     if (pts.length && !u.vip) {
       const verbe = { terminal: 'Saboter', dossier: 'Prendre le dossier', otage: 'Libérer l’otage', coffre: 'Ouvrir le coffre' };

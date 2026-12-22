@@ -148,7 +148,7 @@ const Salles = (() => {
     mission1: ['Introduction, étape 1 sur 2', 'Entre dans la salle des opérations et envoie tes trois agents dans l’entrepôt. Des conseils s’affichent pendant le combat.'],
     mission2: ['Introduction, étape 2 sur 2', 'L’armurerie est ouverte : dépense ta prime pour mieux équiper tes agents, puis repars en mission. Le reste de la base ouvre au retour.']
   };
-  const consequences = f => [f.argent && (f.argent > 0 ? '+' : '−') + euros(Math.abs(f.argent)), f.stress && o().stress && `${f.stress > 0 ? '+' : '−'}${Math.abs(f.stress)} de stress pour tous`, f.xp && `+${f.xp} XP pour tous`, f.lien && o().relations && 'ils se rapprochent', f.objet && 'tu reçois : ' + nomObjet(f.objet)].filter(Boolean).join(', ') || 'Aucune conséquence';
+  const consequences = f => [f.argent && (f.argent > 0 ? '+' : '−') + euros(Math.abs(f.argent)), f.stress && o().stress && `${f.stress > 0 ? '+' : '−'}${Math.abs(f.stress)} de stress pour tous`, f.xp && `+${f.xp} XP pour tous`, f.lien && o().relations && 'ils se rapprochent', f.rivaux && `les rivaux se rapprochent (${f.rivaux} points)`, f.xpEleves && `+${f.xpEleves} XP pour les élèves`, f.objet && 'tu reçois : ' + nomObjet(f.objet)].filter(Boolean).join(', ') || 'Aucune conséquence';
 
   // ---------- opérations ----------
   function operations() {
@@ -190,7 +190,7 @@ const Salles = (() => {
       return b;
     };
     cadre('Opérations', h('main.operations', h('section', h('h2', 'Missions', x.etape === 'libre' && h('small', 'Renouvelées après chaque mission')), h('div.missions', ...tableau)), fiche,
-      h('section.depart', h('h2', 'Escouade', h('small', `${esc.length} sur ${max}`)), h('div.equipe', ...x.agents.map(personne)), ...alertes.map(a => h('p.alerte', a)),
+      h('section.depart', h('h2', 'Escouade', h('small', `${esc.length} sur ${max}`)), h('div.equipe', ...x.agents.map(personne)), liensEscouade(esc), ...alertes.map(a => h('p.alerte', a)),
         bouton(`Partir à ${esc.length} contre ${m.ennemis.length}`, () => QG.lancer(id), 'principal grand', !esc.length))));
   }
   function avertissements(m, esc) {
@@ -295,11 +295,30 @@ const Salles = (() => {
     };
     cadre(Agents.nomCourt(a), h('main.fiche', choixAgent(fiche), enTeteAgent(a, fiche), segments(onglets, onglet, i => { onglet = i; QG.dire(''); fiche(); }), ...corps[onglet]()));
   }
+  const etiquetteLien = t => h('b.lien' + (RELATIONS[t].bon ? '.bon' : t === 'rival' ? '.mauvais' : ''), RELATIONS[t].nom);
   function relations(a) {
     if (!o().relations) return h('p.vide', 'Relations désactivées dans cette campagne.');
-    const l = c().agents.filter(b => b !== a && C.lien(c(), a.id, b.id) > 0).sort((x, y) => C.lien(c(), a.id, y.id) - C.lien(c(), a.id, x.id));
-    if (!l.length) return h('p.vide', 'Il ne connaît encore personne. Les missions, les sauvetages et le café rapprochent.');
-    return h('ul.liens', ...l.map(b => h('li', portrait(b, true), h('span', h('b', Agents.nomCourt(b)), h('small', C.lien(c(), a.id, b.id) >= k().relations.amitie ? 'Amis : côte à côte, 25 % de stress en moins. Mais voir l’autre blessé le touche davantage.' : `Encore ${k().relations.amitie - C.lien(c(), a.id, b.id)} avant de devenir amis`)))));
+    const l = c().agents.filter(b => b !== a && (C.lien(c(), a.id, b.id) > 0 || C.liens(c(), a.id, b.id).length)).sort((x, y) => C.liens(c(), a.id, y.id).length - C.liens(c(), a.id, x.id).length || C.lien(c(), a.id, y.id) - C.lien(c(), a.id, x.id));
+    const guide = h('details.guideLiens', h('summary', 'Comment naissent les liens'), ...Object.values(RELATIONS).map(r => h('p', h('b', r.nom + ' : '), r.ne(k()))));
+    if (!l.length) return h('div', h('p.vide', 'Il ne connaît encore personne. Les missions, les sauvetages et le café rapprochent.'), guide);
+    return h('div', h('ul.liens', ...l.map(b => {
+      const types = C.liens(c(), a.id, b.id),
+        n = C.lien(c(), a.id, b.id),
+        reste = k().relations.amitie - n;
+      return h('li', portrait(b, true), h('div', h('p', h('strong', Agents.nomCourt(b)), ...types.map(etiquetteLien)), ...types.filter(t => t !== 'camarade').map(t => h('small', RELATIONS[t].effet(k(), o()))),
+        !types.includes('frere') && reste > 0 && h('small', types.includes('rival') ? `Encore ${pluriel(reste, 'point')} de lien, ou un sauvetage, pour se réconcilier` : `Encore ${pluriel(reste, 'point')} avant de devenir amis`)));
+    })), guide);
+  }
+  // liens utiles entre les agents choisis pour la mission
+  function liensEscouade(esc) {
+    if (!o().relations) return null;
+    const l = [];
+    for (const a of esc) for (const b of esc) for (const t of C.liens(c(), a.id, b.id)) {
+      if (['camarade', 'eleve', 'creancier', 'protecteur'].includes(t) || (['ami', 'frere', 'rival'].includes(t) && a.id > b.id)) continue;
+      const [x, y] = [Agents.nomCourt(a), Agents.nomCourt(b)];
+      l.push(h('li', etiquetteLien(t), h('span', { ami: `${x} et ${y}`, frere: `${x} et ${y}`, rival: `${x} et ${y}`, mentor: `${y} forme ${x}`, dette: `${x} doit la vie à ${y}`, protege: `${x} protège ${y}` }[t])));
+    }
+    return l.length ? h('details.liensEscouade', h('summary', `Liens dans l’escouade (${l.length})`), h('ul', ...l)) : null;
   }
 
   // ---------- armurerie ----------
@@ -509,7 +528,7 @@ const Salles = (() => {
   // ---------- mémorial ----------
   function memorial() {
     const x = c();
-    cadre('Mémorial', h('main.liste.large', x.memorial.length ? h('div.tombes', ...[...x.memorial].reverse().map(m => h('article.tombe', h('div.portrait', portrait(m.agent)), h('h3', Agents.nomComplet(m.agent)), h('p', `${m.agent.matricule} · niveau ${m.agent.niveau} · ${pluriel(m.agent.stats.missions, 'mission')}`), h('p.epitaphe', m.epitaphe), h('small', `Semaine ${m.semaine}, ${m.mission}. Tombé face à : ${m.cause}.`), m.titres.length > 0 && h('p.titres', ...m.titres.map(t => h('span', t))), h('details', h('summary', 'Sa fiche'), ...[...m.agent.traits, ...m.agent.acquis].map(t => carteEffet(TRAITS[t])), h('ol.chrono', ...[...m.agent.historique].reverse().map(e => h('li', h('small', 'Semaine ' + e.s), e.t))))))) : h('p.vide', 'Le mur est vide. Continuez comme ça.')));
+    cadre('Mémorial', h('main.liste.large', x.memorial.length ? h('div.tombes', ...[...x.memorial].reverse().map(m => h('article.tombe', h('div.portrait', portrait(m.agent)), h('h3', Agents.nomComplet(m.agent)), h('p', `${m.agent.matricule} · niveau ${m.agent.niveau} · ${pluriel(m.agent.stats.missions, 'mission')}`), h('p.epitaphe', m.epitaphe), h('small', `Semaine ${m.semaine}, ${m.mission}. Tombé face à : ${m.cause}.`), m.proches?.length > 0 && h('p.regrette', `Regretté par ${m.proches.join(', ')}.`), m.titres.length > 0 && h('p.titres', ...m.titres.map(t => h('span', t))), h('details', h('summary', 'Sa fiche'), ...[...m.agent.traits, ...m.agent.acquis].map(t => carteEffet(TRAITS[t])), h('ol.chrono', ...[...m.agent.historique].reverse().map(e => h('li', h('small', 'Semaine ' + e.s), e.t))))))) : h('p.vide', 'Le mur est vide. Continuez comme ça.')));
   }
   return { base, operations, caserne, fiche, armurerie, atelier, entrainement, clinique, infirmerie, detente, recrutement, memorial, oublier, portrait, carteEffet, POL, segments, statsAgent, arbre, choisir: id => (choisi = id) };
 })();

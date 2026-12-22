@@ -79,6 +79,10 @@ Rpg = (() => {
   }
 
   // ---------- coûts en actions ----------
+  // liens apportés depuis la base : u.rpg.liens = { idAgent: ['ami', 'dette'…] } (contenu/relations.js)
+  const lie = (u, v, type) => !!(v?.agent && u?.rpg?.liens?.[v.agent]?.includes(type));
+  const enRelation = (u, type) => live(u.t).filter(v => v !== u && lie(u, v, type));
+  const coutRelever = (u, v) => (lie(u, v, 'dette') ? 0 : cout(u, 'relever', 1));
   const effetsCout = (u, quoi, c) => (u?.rpg ? (profil(u).regles.cout || []).filter(e => e.quoi === quoi && actif(u, e, c)) : []);
   function cout(u, quoi, n = 1) {
     let v = n;
@@ -253,6 +257,11 @@ Rpg = (() => {
     for (const v of live(u.t)) if (v !== u && v.rpg) {
       stresser(v, cfg().stress.allieATerre, u);
       evenement(v, 'allieATerre', { cible: u });
+      if (lie(v, u, 'frere') && !v.rpg.n['frere:m']) {
+        v.rpg.n['frere:m'] = 1;
+        gagner(v, 1);
+        signaler(v, 'Frère d’armes', '+1 action pour ' + nom(u));
+      }
     }
     crediter(source, u);
     return true;
@@ -264,6 +273,12 @@ Rpg = (() => {
     if (dernier.engin) source.rpg.stats.grenade++;
     stresser(source, cfg().stress.elimination);
     evenement(source, 'elimination', { cible: u });
+    for (const v of enRelation(source, 'rival')) if (!v.rpg.n['rival:t']) {
+      v.rpg.n['rival:t'] = 1;
+      elancer(v, 1);
+      signaler(v, 'Rivalité', '+1 mobilité : pas question de rester derrière');
+    }
+    for (const v of enRelation(source, 'mentor')) stresser(v, -(cfg().relations?.fierte || 0));
   }
   function mort(u, source, knife) {
     u.mort = { tour: s.mission.tour, par: source && source.t !== u.t ? nom(source) : null, arme: knife ? 'Couteau' : source?.w || null };
@@ -285,7 +300,7 @@ Rpg = (() => {
   function relever(u, v) {
     v.aTerre = null;
     v.rpg.rea++;
-    v.hp = Math.min(pvMax(v), regle(u, 'releveMieux') ? 2 : cfg().secours.pv);
+    v.hp = Math.min(pvMax(v), regle(u, 'releveMieux') || lie(u, v, 'protege') ? 2 : cfg().secours.pv);
     v.epuise = true; // il agira à partir du prochain tour allié
     v.rpg.releve = true;
     v.rpg.stats.releves++;
@@ -305,6 +320,7 @@ Rpg = (() => {
     if (n > 0) {
       let p = 100 + stat(u, 'stressGain');
       if (live(u.t).some(v => v !== u && dist(u, v) <= 2 && u.rpg.amis?.includes(v.agent))) p += cfg().stress.partenaire;
+      if (enRelation(u, 'rival').some(v => dist(u, v) <= 2)) p += cfg().relations?.tension || 0;
       if (live(u.t).some(v => v !== u && dist(u, v) <= 2 && regle(v, 'auraStress'))) p -= 25;
       // l'ami touché fait plus mal
       if (autour?.agent && u.rpg.amis?.includes(autour.agent)) p += 50;
@@ -561,6 +577,10 @@ Rpg = (() => {
       const q = p ? pointEn(u, p) : (s.mission.points || []).find(q => pointEn(u, q));
       return cout(u, 'interagir', q?.cout || 1);
     }
+    if (id === 'relever') {
+      const l = s.units.filter(v => peutRelever(u, v) && (!p || (v.x === p.x && v.y === p.y)));
+      return l.length ? Math.min(...l.map(v => coutRelever(u, v))) : cout(u, 'relever', 1);
+    }
     return COMMUNES[id] ? cout(u, id, COMMUNES[id].cout) : APTITUDES[id].actif.cout;
   }
   const limites = id => ({ ...APTITUDES[id].actif, id: 'actif-' + id });
@@ -575,7 +595,7 @@ Rpg = (() => {
   }
   function cible(u, id, p) {
     if (!pret(u, id) || !p || !inside(p.x, p.y)) return false;
-    if (id === 'relever') return peutRelever(u, s.units.find(v => v.aTerre && v.x === p.x && v.y === p.y));
+    if (id === 'relever') return peutRelever(u, s.units.find(v => v.aTerre && v.x === p.x && v.y === p.y)) && paUnite(u) >= coutActif(u, id, p);
     if (id === 'interagir') {
       const q = pointEn(u, p);
       return !!q && !u.vip && paUnite(u) >= coutActif(u, id, p);
@@ -614,8 +634,10 @@ Rpg = (() => {
     walkClose();
     u.watch = null;
     if (id === 'relever') {
-      const n = consommerCout(u, 'relever', 1);
-      relever(u, s.units.find(v => v.aTerre && v.x === p.x && v.y === p.y));
+      const v = s.units.find(v => v.aTerre && v.x === p.x && v.y === p.y),
+        n = lie(u, v, 'dette') ? 0 : consommerCout(u, 'relever', 1);
+      if (lie(u, v, 'dette')) signaler(u, 'Dette de vie', 'relève gratuitement');
+      relever(u, v);
       check();
       spend(n, u);
       return true;
@@ -708,7 +730,7 @@ Rpg = (() => {
   return {
     AMELIORATIONS, NOMS_PLUS, COMMUNES, profil, stat: lire, valeur: stat, regle, arme, mobilite, pvBase, cout, consommerCout, prevoir, attaque, apresAttaque,
     degatsSubis, survit, blesse, tomber, mort, relever, stresser, seuilCraquage, typeCraquage, debutMission, debutTour, finTour, deplacement,
-    esquive, apresReaction, angles, flash, soigne, ramasse, changerArme, grenadeGardee: () => false, cible, cibles, pret, activer, coutActif, restantes,
+    esquive, apresReaction, angles, flash, soigne, ramasse, changerArme, grenadeGardee: () => false, cible, cibles, lie, pret, activer, coutActif, restantes,
     apercu, attrait, dansSortie, pointEn, evenement, nom, appliquer, achever, option, preparer
   };
 })();

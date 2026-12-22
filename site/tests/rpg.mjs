@@ -9,7 +9,7 @@ const lire = f => readFileSync(path.join(site, f), 'utf8');
 const source = `'use strict';${lire('regles/regles.js')}
 function noteCause(){}function onKill(){}function onToss(){}function onObjet(){}function render(){}schedule=()=>{};
 ${JSON.parse(lire('campagne/ordre.json')).donnees.map(f => lire('campagne/' + f + '.js')).join('\n')}
-return {Missions,Campagne,IaCampagne,W,Agents,Rpg,Equilibrage,Effets,TRAITS,APTITUDES,FAMILLES,IMPLANTS,MODIFS,ARCHETYPES,Archetypes,Demonstration,simulerRecrues,ENNEMIS,ennemi,EVENEMENTS_QG,ACTIVITES,OBJETS,ARMURES,
+return {Missions,Campagne,IaCampagne,W,Agents,Rpg,Equilibrage,Effets,TRAITS,APTITUDES,FAMILLES,IMPLANTS,MODIFS,ARCHETYPES,Archetypes,Demonstration,simulerRecrues,ENNEMIS,ennemi,EVENEMENTS_QG,ACTIVITES,RELATIONS,OBJETS,ARMURES,
  get s(){return s},set s(v){s=v},lancerMission,nextDeploy,endTurn,live,humans,unit,solid,move,spend,fresh,pvMax,paUnite,coutAction,porteeLancer,watchCells,activateWatch,
  man,attack,canAttack,throwGrenade,pickup,damage,routeDistances,key,mobility,statsArme,inside,enemy,kill,check,tourIA,abandon,paths,canStartWalk,actionCell,select:id=>{selected=id},setMode:(m,i)=>{mode=m;item=i},
  avec(etat,f){const garde=[s,selected,mode,fx];s=structuredClone(etat);try{return f()}finally{[s,selected,mode,fx]=garde}}}`;
@@ -261,6 +261,17 @@ if (!partie || partie === 'combat') {
     assert.equal(E.statsArme(u).r, 4); E.s.drops.push({ x: 4, y: 5, k: 'Pompe' }); assert.ok(E.pickup(u, 'Pompe'));
     assert.equal(E.statsArme(u).r, 2); assert.equal(E.s.drops[0].mod, 'lunette'); E.pickup(u, 'Pistolet'); assert.equal(u.wm, 'lunette');
   });
+  test('liens en combat : secours gratuit, 2 PV, action du frère d’armes, élan du rival, tension', () => {
+    const E = charger(), L = (id, ...t) => ({ [id]: t });
+    let S = scene(E, [{ x: 1, y: 1, liens: { ...L('a2', 'frere', 'dette', 'protege') } }, { x: 1, y: 2, liens: L('a1', 'frere', 'creancier') }, { x: 0, y: 8 }], [{ x: 12, y: 5 }]);
+    E.s.turn = 'J'; E.s.ap = 2; const pa = S.J(1).pa || 0;
+    E.kill(S.J(2), S.B(1)); assert.ok(S.J(2).aTerre); assert.equal(S.J(1).pa - pa, 1, 'une action pour le frère d’armes');
+    assert.equal(E.Rpg.coutActif(S.J(1), 'relever'), 0); const ap = [E.s.ap, S.J(1).pa]; assert.ok(E.Rpg.activer(S.J(1), 'relever', { x: 1, y: 2 })); assert.deepEqual([E.s.ap, S.J(1).pa, S.J(2).hp], [...ap, 2]);
+    S = scene(E, [{ x: 1, y: 1 }, { x: 1, y: 2 }], [{ x: 12, y: 5 }]); E.s.turn = 'J'; E.kill(S.J(2), S.B(1)); assert.equal(E.Rpg.coutActif(S.J(1), 'relever'), 1); assert.ok(!S.J(1).pa);
+    S = scene(E, [{ x: 1, y: 1, liens: L('a2', 'rival') }, { x: 1, y: 2, liens: L('a1', 'rival') }], [{ x: 12, y: 5 }, { x: 12, y: 7 }, { x: 12, y: 9 }]); E.s.turn = 'J';
+    const m = E.Rpg.mobilite(S.J(2)); E.kill(S.B(1), S.J(1)); assert.equal(E.Rpg.mobilite(S.J(2)), m + 1); E.kill(S.B(2), S.J(1)); assert.equal(E.Rpg.mobilite(S.J(2)), m + 1, 'une fois par tour');
+    S.J(1).rpg.stress = 0; E.Rpg.stresser(S.J(1), 20); assert.equal(S.J(1).rpg.stress, 22);
+  });
 }
 
 if (!partie || partie === 'campagne') {
@@ -341,7 +352,7 @@ if (!partie || partie === 'campagne') {
     const c = libre(); c.agents.forEach(neutre); C.agent(c, 'a1').stats.missions = 9;
     const r = jouer(c, () => { E.unit('J1').rpg.stress = 70; }); assert.ok(C.agent(c, 'a1').stress >= 40); assert.ok(C.agent(c, 'a1').acquis.includes('endurci')); assert.ok(r.agents[0].acquis.length);
     C.basculerEscouade(c, 'a1'); const s0 = C.agent(c, 'a1').stress; C.choisirActivite(c, 'a1', 'consultation'); C.attendre(c); assert.ok(C.agent(c, 'a1').stress < s0 - 30 || C.agent(c, 'a1').stress === 0);
-    assert.equal(C.lien(c, 'a1', 'a2'), 1); C.rapprocher(c, 'a1', 'a2', 4); assert.deepEqual(C.amis(c, 'a1'), ['a2']);
+    assert.equal(C.lien(c, 'a1', 'a2'), 2, 'une victoire ensemble'); C.rapprocher(c, 'a1', 'a2', 3); assert.deepEqual(C.amis(c, 'a1'), ['a2']);
   });
   test('atelier : réparation, modification, objet unique protégé', () => {
     const c = libre(), a = neutre(c.agents[0]); c.agents.forEach(neutre);
@@ -403,6 +414,49 @@ if (!partie || partie === 'campagne') {
     c.combat = etat; // ce que ferait une sauvegarde prise au mauvais moment
     assert.equal(E.Campagne.conclure(c, etat), null);
     assert.equal(JSON.stringify([c.budget, c.agents.map(a => a.xp)]), apres);
+  });
+  const duoNeutre = (E, n = {}) => { const c = E.Campagne.creer({ sansTutoriel: true, graine: 11 }, 1); c.agents.forEach((a, i) => { neutre(a); a.niveau = n[a.id] || 1; }); return c; };
+  // une mission gagnée d'avance, avec ce que chacun est censé y avoir fait
+  const mission = (E, c, f, victoire = true, dure = 0) => {
+    E.Campagne.partir(c, c.tableau[0].id); E.s.mission.difficulte = dure; E.nextDeploy(); f?.(id => E.s.units.find(u => u.agent === id));
+    if (!E.s.mission.resultat) { E.s.turn = victoire ? E.enemy('J') : 'J'; E.abandon(E.s.turn); }
+    const r = E.Campagne.conclure(c, E.s); assert.ok(r); for (const a of c.agents) Object.assign(a, { indispo: 0, blessure: null, stress: 0 }); return r;
+  };
+  test('dette de vie, remboursement, frères d’armes, protecteur', () => {
+    const E = charger(), C = E.Campagne, c = duoNeutre(E);
+    let r = mission(E, c, u => (u('a1').rpg.stats.sauves = ['a2']));
+    assert.deepEqual([C.liens(c, 'a2', 'a1').includes('dette'), C.liens(c, 'a1', 'a2').includes('creancier')], [true, true]); assert.ok(r.liens.some(l => l.type === 'dette' && l.a === 'a2'));
+    r = mission(E, c, u => (u('a2').rpg.stats.sauves = ['a1']));
+    assert.ok(C.liens(c, 'a1', 'a2').includes('frere') && C.liens(c, 'a2', 'a1').includes('frere')); assert.ok(!C.liens(c, 'a2', 'a1').includes('dette')); assert.ok(C.amis(c, 'a1').includes('a2'));
+    for (let i = 0; i < 2; i++) mission(E, c, u => (u('a1').rpg.stats.sauves = ['a3']));
+    assert.ok(C.liens(c, 'a1', 'a3').includes('protege') && C.liens(c, 'a3', 'a1').includes('protecteur'));
+  });
+  test('rivalité au coude à coude, puis réconciliation', () => {
+    const E = charger(), C = E.Campagne, c = duoNeutre(E);
+    const duel = u => { u('a1').rpg.stats.elim = 2; u('a2').rpg.stats.elim = 3; };
+    mission(E, c, u => { duel(u); u('a3').rpg.stats.elim = 2; }); assert.ok(!C.liens(c, 'a1', 'a2').includes('rival'), 'pas de duel à trois'); mission(E, c, duel); assert.ok(C.liens(c, 'a1', 'a2').includes('rival'));
+    const n = C.lien(c, 'a1', 'a2'); mission(E, c); assert.equal(C.lien(c, 'a1', 'a2'), n, 'les missions ne rapprochent plus des rivaux');
+    const d = structuredClone(c); assert.ok(C.evenementsPossibles(c).some(e => e.id === 'scores'));
+    mission(E, c, u => (u('a2').rpg.stats.sauves = ['a1'])); assert.ok(!C.liens(c, 'a1', 'a2').includes('rival'));
+    d.evenement = 'scores'; C.repondreEvenement(d, 0); d.evenement = 'scores'; C.repondreEvenement(d, 0); assert.deepEqual(C.liens(d, 'a1', 'a2'), ['ami']);
+  });
+  test('mentorat : leçons, XP en plus, héritage, fin des leçons ; dette jamais payée', () => {
+    const E = charger(), C = E.Campagne, c = duoNeutre(E, { a1: 12 });
+    for (let i = 0; i < 2; i++) mission(E, c); assert.equal(C.mentorDe(c, 'a2')?.id, 'a1'); assert.equal(C.mentorDe(c, 'a3'), null, 'un seul élève');
+    c.agents[1].niveau = 1; const fin = structuredClone(c), mort = structuredClone(c);
+    C.partir(c, c.tableau[0].id); E.nextDeploy(); E.s.turn = 'B'; E.abandon('B'); const x = C.bilanMission(c, E.s).agents.find(a => a.id === 'a2'); const base = x.lignes.filter(l => /^(Mission|Élim|Sauv|Object)/.test(l.nom)).reduce((n, l) => n + l.v, 0); assert.ok(base >= 100); assert.equal(x.lignes.find(l => l.nom.startsWith('Leçons')).v, Math.round(base * 0.2));
+    fin.agents[1].niveau = 11; mission(E, fin); assert.equal(C.mentorDe(fin, 'a2'), null);
+    C.duo(mort, 'a1', 'a2').dette = 'a2';
+    const r = mission(E, mort, u => { const v = u('a1'); v.rpg.rea = 9; E.kill(v, E.live('B')[0]); }); assert.deepEqual(r.liens.filter(l => l.b === null).map(l => l.type).sort(), ['dette', 'mentor']);
+    assert.ok(!Object.keys(mort.attaches).some(k => k.includes('a1'))); assert.ok(C.liens(mort, 'a2', 'a3') && mort.memorial[0].proches);
+  });
+  test('liens : épreuves, interrupteur, anciennes parties, démonstration', () => {
+    const E = charger(), C = E.Campagne, c = duoNeutre(E); C.rapprocher(c, 'a1', 'a2', 5);
+    mission(E, c, null, true, 3); mission(E, c, null, true, 3); assert.ok(C.liens(c, 'a1', 'a2').includes('frere'));
+    c.options.relations = false; assert.deepEqual([C.liens(c, 'a1', 'a2'), C.amis(c, 'a1'), mission(E, c).liens], [[], [], []]);
+    delete c.attaches; assert.deepEqual(C.migrer(c).attaches, {});
+    const d = E.Demonstration.creer(5), vus = new Set(d.agents.flatMap(a => Object.values(C.tousLiens(d, a.id)).flat())); for (const t of ['ami', 'frere', 'rival', 'mentor', 'eleve', 'dette', 'creancier', 'protege', 'protecteur']) assert.ok(vus.has(t), t);
+    for (const t of Object.values(E.RELATIONS)) for (const o of [TOUT(), {}]) assert.ok(t.nom && !/undefined|NaN/.test(t.ne(E.Equilibrage.DEFAUTS) + t.effet(E.Equilibrage.DEFAUTS, o)), t.nom);
   });
 }
 

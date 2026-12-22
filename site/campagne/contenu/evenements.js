@@ -10,7 +10,8 @@ const ACTIVITES = {
   soiree: { nom: 'Soirée belote', cout: 30, stress: -15, lien: 2, detail: 'Finit toujours en dispute, puis en chanson.' },
   entrainement: { nom: 'Entraînement', cout: 60, stress: 5, xp: 45, repos: false, detail: 'Parcours d’obstacles dans le parking. Ne repose pas.' }
 };
-// choix : { nom, texte, cout, faire } ; faire : { argent, stress, xp, lien, objet, prochaineRemise }
+// choix : { nom, faire } ; faire : { argent, stress, xp, lien, objet, rivaux (points de lien entre rivaux), xpEleves }
+// si : l'événement n'arrive que dans cette situation ('rivaux', 'mentor', 'deuil')
 const EVENEMENTS_QG = [
   { id: 'chaudiere', titre: 'La chaudière tousse', texte: 'Elle fait le bruit d’un chien contrarié.', choix: [
     { nom: 'Faire réparer', faire: { argent: -80, stress: -5 } }, { nom: 'Mettre un pull', faire: { stress: 5 } }] },
@@ -31,5 +32,11 @@ const EVENEMENTS_QG = [
   { id: 'chanson', titre: 'Quelqu’un chante la nuit', texte: 'Juste. C’est encore plus inquiétant.', choix: [
     { nom: 'Chanter avec', faire: { lien: 1, stress: -6 } }, { nom: 'Acheter des bouchons', faire: { argent: -25, stress: -10 } }] },
   { id: 'journaliste', titre: 'Une journaliste au portail', texte: 'Elle enquête sur « un garage très bruyant ».', choix: [
-    { nom: 'Payer son silence', faire: { argent: -100, stress: -5 } }, { nom: 'Jouer les garagistes', faire: { argent: 40, stress: 6 } }] }
+    { nom: 'Payer son silence', faire: { argent: -100, stress: -5 } }, { nom: 'Jouer les garagistes', faire: { argent: 40, stress: 6 } }] },
+  { id: 'scores', si: 'rivaux', titre: 'Le tableau des scores', texte: 'Deux agents comptent leurs éliminations à la craie. L’un efface celles de l’autre.', choix: [
+    { nom: 'Leur offrir un verre', faire: { argent: -40, rivaux: 2 } }, { nom: 'Fournir plus de craie', faire: { xp: 10, stress: 4 } }] },
+  { id: 'cahier', si: 'mentor', titre: 'Le cahier de l’élève', texte: 'Trente pages. La moitié dit : « ne pas mourir ».', choix: [
+    { nom: 'Acheter un deuxième cahier', faire: { argent: -30, xpEleves: 40 } }, { nom: 'Le lire à voix haute', faire: { stress: -5 } }] },
+  { id: 'chaise', si: 'deuil', titre: 'La chaise vide', texte: 'Personne ne s’assied à cette place depuis la mission.', choix: [
+    { nom: 'Se taire ensemble', faire: { lien: 1, stress: -6 } }, { nom: 'Reprendre l’entraînement', faire: { xp: 15, stress: 6 } }] }
 ];

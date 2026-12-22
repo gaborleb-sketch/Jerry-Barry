@@ -66,6 +66,17 @@ const Demonstration = {
     tit.armor = 1;
     Campagne.rapprocher(c, med.id, tit.id, 7);
     Campagne.rapprocher(c, com.id, pred.id, 5);
+    // un exemple de chaque lien, avec son origine dans l'histoire des agents
+    const attache = (a, b, plus, n, dits) => {
+      Campagne.rapprocher(c, a.id, b.id, n);
+      Object.assign(Campagne.duo(c, a.id, b.id), plus);
+      a.historique.push({ s: 12, t: `${dits[0]} ${Agents.nomCourt(b)}` });
+      b.historique.push({ s: 12, t: `${dits[1]} ${Agents.nomCourt(a)}` });
+    };
+    attache(tit, med, { sauve: { [med.id]: 2 }, dette: tit.id, ensemble: 8 }, 0, ['Doit la vie à', 'Protège']);
+    attache(cyb, pred, { rivaux: true, coude: 2, ensemble: 4 }, 0, ['Rivalité avec', 'Rivalité avec']);
+    attache(com, tit, { freres: true, epreuves: 2, ensemble: 7 }, 6, ['Frère d’armes :', 'Frère d’armes :']);
+    attache(com, libre, { mentor: com.id, ensemble: 3 }, 3, ['Prend un élève :', 'Trouve un mentor :']);
     const mort = Archetypes.construire(c, 'duelliste', { niveau: 8, plus: [], aptitudes: ['concentre'], implants: {} }).agent;
     Object.assign(mort, { id: 'a0', matricule: 'J-000', historique: [{ s: 1, t: 'Recruté' }, { s: 9, t: 'Mort en mission : Quai numéro 9' }] });
     mort.stats.missions = 6;

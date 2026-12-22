@@ -56,7 +56,8 @@ const Campagne = (() => {
       tableau: [],
       stock: [],
       memorial: [],
-      relations: {},
+      relations: {}, // points d'affinité par paire
+      attaches: {}, // liens particuliers par paire (dette, mentor, rivalité…)
       evenement: null,
       bilan: { victoires: 0, defaites: 0, morts: 0, gagne: 0 },
       dernierResultat: null,
@@ -261,7 +262,7 @@ const Campagne = (() => {
   function retirer(c, id) {
     c.agents = c.agents.filter(a => a.id !== id);
     c.escouade = c.escouade.filter(x => x !== id);
-    for (const k of Object.keys(c.relations)) if (k.split('|').includes(id)) delete c.relations[k];
+    for (const l of [c.relations, c.attaches]) for (const k of Object.keys(l)) if (k.split('|').includes(id)) delete l[k];
   }
   function basculerEscouade(c, id) {
     const a = agent(c, id);
@@ -341,15 +342,142 @@ const Campagne = (() => {
   // ----- relations -----
   const cleLien = (a, b) => [a, b].sort().join('|');
   const lien = (c, a, b) => c.relations[cleLien(a, b)] || 0;
+  const duo = (c, a, b) => (c.attaches[cleLien(a, b)] ||= {});
+  const noter = (c, id, t) => agent(c, id).historique.push({ s: c.semaine, t });
+  const noterDuo = (c, a, b, t) => { noter(c, a, `${t} : ${Agents.nomCourt(agent(c, b))}`); noter(c, b, `${t} : ${Agents.nomCourt(agent(c, a))}`); };
+  function reconcilier(c, a, b) {
+    const d = duo(c, a, b);
+    if (!d.rivaux) return false;
+    d.rivaux = false;
+    d.coude = 0;
+    noterDuo(c, a, b, 'Réconcilié avec');
+    return true;
+  }
   function rapprocher(c, a, b, n) {
     if (!opt(c).relations || a === b || !agent(c, a) || !agent(c, b)) return;
     const k = cleLien(a, b),
       avant = c.relations[k] || 0;
     c.relations[k] = Math.min(cfg(c).relations.max, avant + n);
     if (avant < cfg(c).relations.amitie && c.relations[k] >= cfg(c).relations.amitie)
-      for (const [x, y] of [[a, b], [b, a]]) agent(c, x).historique.push({ s: c.semaine, t: 'Ami avec ' + Agents.nomCourt(agent(c, y)) });
+      if (!reconcilier(c, a, b)) for (const [x, y] of [[a, b], [b, a]]) noter(c, x, 'Ami avec ' + Agents.nomCourt(agent(c, y)));
   }
-  const amis = (c, id) => (opt(c).relations ? c.agents.filter(a => a.id !== id && lien(c, id, a.id) >= cfg(c).relations.amitie).map(a => a.id) : []);
+  // ce que b est pour a : clés de RELATIONS, du plus fort au plus simple
+  function liens(c, a, b) {
+    if (!opt(c).relations || a === b) return [];
+    const d = c.attaches[cleLien(a, b)] || {},
+      n = lien(c, a, b),
+      r = cfg(c).relations;
+    return [
+      d.freres ? 'frere' : !d.rivaux && n >= r.amitie && 'ami',
+      d.rivaux && 'rival',
+      d.mentor && (d.mentor === b ? 'mentor' : 'eleve'),
+      opt(c).aTerre && d.dette && (d.dette === a ? 'dette' : 'creancier'),
+      opt(c).aTerre && d.sauve?.[a] >= r.protection && 'protege',
+      opt(c).aTerre && d.sauve?.[b] >= r.protection && 'protecteur',
+      !d.freres && !d.rivaux && n >= r.camarade && n < r.amitie && 'camarade'
+    ].filter(Boolean);
+  }
+  const tousLiens = (c, id) => Object.fromEntries(c.agents.map(b => [b.id, liens(c, id, b.id)]).filter(x => x[1].length));
+  const amis = (c, id) => c.agents.filter(b => liens(c, id, b.id).some(t => t === 'ami' || t === 'frere')).map(b => b.id);
+  const mentorDe = (c, id) => c.agents.find(b => liens(c, id, b.id).includes('mentor')) || null;
+  const eleveDe = (c, id) => c.agents.find(b => liens(c, id, b.id).includes('eleve')) || null;
+  // ce que la mission change entre ceux qui en reviennent ; rend les nouvelles à raconter
+  function nouerLiens(c, b, vivants, morts, m) {
+    if (!opt(c).relations) return [];
+    const r = cfg(c).relations,
+      dit = [],
+      nomDe = id => Agents.nomCourt(agent(c, id)),
+      ici = id => vivants.some(x => x.id === id);
+    const paires = vivants.flatMap((x, i) => vivants.slice(i + 1).map(y => [x, y]));
+    const freres = (x, y, pourquoi) => {
+      const d = duo(c, x, y);
+      if (d.freres) return;
+      reconcilier(c, x, y);
+      d.freres = true;
+      noterDuo(c, x, y, 'Frère d’armes');
+      dit.push({ type: 'frere', a: x, b: y, texte: `${nomDe(x)} et ${nomDe(y)} sont frères d’armes : ${pourquoi}.` });
+    };
+    const avant = new Map(paires.map(([x, y]) => [cleLien(x.id, y.id), liens(c, x.id, y.id).includes('ami')]));
+    for (const [x, y] of paires) {
+      const d = duo(c, x.id, y.id);
+      d.ensemble = (d.ensemble || 0) + 1;
+      if (!d.rivaux) rapprocher(c, x.id, y.id, r.mission + (b.victoire ? r.victoire : 0));
+    }
+    for (const x of vivants) for (const id of x.stats.sauves || []) {
+      if (!ici(id) || id === x.id) continue;
+      const d = duo(c, x.id, id);
+      if (reconcilier(c, x.id, id)) dit.push({ type: 'ami', a: x.id, b: id, texte: `${nomDe(x.id)} a relevé ${nomDe(id)} : fin de la rivalité.` });
+      rapprocher(c, x.id, id, r.sauvetage);
+      d.sauve = { ...d.sauve, [x.id]: (d.sauve?.[x.id] || 0) + 1 };
+      if (d.sauve[x.id] === r.protection) {
+        noter(c, x.id, 'Protège ' + nomDe(id));
+        dit.push({ type: 'protege', a: x.id, b: id, texte: `${nomDe(x.id)} veille désormais sur ${nomDe(id)}.` });
+      }
+      if (d.dette === x.id) {
+        d.dette = null;
+        freres(x.id, id, 'la dette est payée');
+      } else if (!d.dette && !d.freres) {
+        d.dette = id;
+        noter(c, id, 'Doit la vie à ' + nomDe(x.id));
+        dit.push({ type: 'dette', a: id, b: x.id, texte: `${nomDe(id)} doit la vie à ${nomDe(x.id)}.` });
+      }
+    }
+    // les deux meilleurs tireurs du jour, quand l'écart est serré et qu'aucun autre ne les égale
+    const podium = [...vivants].sort((x, y) => (y.stats.elim || 0) - (x.stats.elim || 0)),
+      tirs = podium.map(x => x.stats.elim || 0),
+      duel = tirs.length > 1 && tirs[1] >= 1 && tirs[0] - tirs[1] <= 1 && tirs[1] > (tirs[2] || 0) ? [podium[0].id, podium[1].id] : [];
+    const aRival = id => c.agents.some(z => liens(c, id, z.id).includes('rival'));
+    const dure = morts.length > 0 || (b.victoire && (m.difficulte || 0) >= 3);
+    for (const [x, y] of paires) {
+      const d = duo(c, x.id, y.id),
+        ax = agent(c, x.id),
+        ay = agent(c, y.id),
+        ecart = Math.abs(ax.niveau - ay.niveau);
+      if (!avant.get(cleLien(x.id, y.id)) && liens(c, x.id, y.id).includes('ami')) dit.push({ type: 'ami', a: x.id, b: y.id, texte: `${nomDe(x.id)} et ${nomDe(y.id)} sont amis.` });
+      if (dure && !d.rivaux && lien(c, x.id, y.id) >= r.amitie && (d.epreuves = (d.epreuves || 0) + 1) >= r.epreuves) freres(x.id, y.id, 'ils en ont trop vu ensemble');
+      // au coude à coude : la rivalité naît entre agents de même force qui ne sont pas encore amis
+      if (!d.rivaux && !d.freres && !d.dette && !d.mentor && ecart <= 3 && lien(c, x.id, y.id) < r.amitie && duel.includes(x.id) && duel.includes(y.id) && !aRival(x.id) && !aRival(y.id) && (d.coude = (d.coude || 0) + 1) >= r.rivalite) {
+        d.rivaux = true;
+        noterDuo(c, x.id, y.id, 'Rivalité avec');
+        dit.push({ type: 'rival', a: x.id, b: y.id, texte: `${nomDe(x.id)} et ${nomDe(y.id)} se disputent la première place.` });
+      }
+      const [vieux, jeune] = ax.niveau >= ay.niveau ? [ax, ay] : [ay, ax];
+      if (d.mentor && ecart <= r.diplome) {
+        d.mentor = null;
+        d.diplome = true;
+        rapprocher(c, vieux.id, jeune.id, 2);
+        noterDuo(c, vieux.id, jeune.id, 'Fin du mentorat avec');
+        dit.push({ type: 'ami', a: vieux.id, b: jeune.id, texte: 'Fin des leçons : ' + `${Agents.nomCourt(jeune)} a rattrapé ${Agents.nomCourt(vieux)}.` });
+      } else if (!d.mentor && !d.diplome && !d.rivaux && d.ensemble >= r.lecons && ecart >= r.ecart && !eleveDe(c, vieux.id) && !mentorDe(c, jeune.id)) {
+        d.mentor = vieux.id;
+        noter(c, vieux.id, 'Prend un élève : ' + Agents.nomCourt(jeune));
+        noter(c, jeune.id, 'Trouve un mentor : ' + Agents.nomCourt(vieux));
+        dit.push({ type: 'mentor', a: jeune.id, b: vieux.id, texte: `${Agents.nomCourt(vieux)} prend ${Agents.nomCourt(jeune)} sous son aile.` });
+      }
+    }
+    return dit;
+  }
+  // un agent meurt : ce qu'il laisse à ceux qui restent (à la base ou en mission)
+  function rompreLiens(c, mort) {
+    const r = cfg(c).relations,
+      dit = [];
+    for (const v of c.agents) {
+      if (v === mort) continue;
+      const l = liens(c, v.id, mort.id);
+      if (l.some(t => ['ami', 'frere', 'mentor', 'eleve'].includes(t))) v.perte = Agents.nomCourt(mort);
+      if (l.includes('mentor')) {
+        Agents.gagnerXp(v, r.heritage, cfg(c));
+        noter(c, v.id, `Hérite des carnets de ${Agents.nomCourt(mort)}`);
+        dit.push({ type: 'mentor', a: v.id, b: null, texte: `${Agents.nomCourt(v)} hérite des carnets de ${Agents.nomCourt(mort)} : +${r.heritage} XP.` });
+      }
+      if (l.includes('dette')) {
+        if (opt(c).stress) v.stress = Math.min(99, v.stress + r.regret);
+        noter(c, v.id, `N’a pas pu rendre la pareille à ${Agents.nomCourt(mort)}`);
+        dit.push({ type: 'dette', a: v.id, b: null, texte: `${Agents.nomCourt(v)} ne paiera jamais sa dette envers ${Agents.nomCourt(mort)}${opt(c).stress ? ` : +${r.regret} de stress` : ''}.` });
+      }
+    }
+    return dit;
+  }
 
   // ----- calendrier -----
   // Une mission, ou une semaine d'attente, fait avancer tout le monde d'un pas.
@@ -413,16 +541,26 @@ const Campagne = (() => {
       if (f.stress && opt(c).stress) a.stress = Math.max(0, Math.min(99, a.stress + f.stress));
       if (f.xp) Agents.gagnerXp(a, f.xp, cfg(c));
     }
-    if (f.lien) for (const a of c.agents) for (const b of c.agents) if (a.id < b.id) rapprocher(c, a.id, b.id, f.lien);
+    for (const a of c.agents) for (const b of c.agents) if (a.id < b.id) {
+      if (f.lien) rapprocher(c, a.id, b.id, f.lien);
+      if (f.rivaux && liens(c, a.id, b.id).includes('rival')) rapprocher(c, a.id, b.id, f.rivaux);
+    }
+    if (f.xpEleves) for (const a of c.agents) if (mentorDe(c, a.id)) Agents.gagnerXp(a, f.xpEleves, cfg(c));
     return true;
   }
+  const SITUATIONS = {
+    rivaux: c => c.agents.some(a => c.agents.some(b => liens(c, a.id, b.id).includes('rival'))),
+    mentor: c => c.agents.some(a => mentorDe(c, a.id)),
+    deuil: c => c.memorial.some(m => m.semaine >= c.semaine - 2)
+  };
+  const evenementsPossibles = c => EVENEMENTS_QG.filter(e => !e.si || SITUATIONS[e.si](c));
 
   // ----- missions -----
   const missionsOuvertes = c => (c.etape === 'libre' ? c.tableau.map(m => m.id) : [MISSION_ETAPE[c.etape]]);
   const mission = (c, id) => c.tableau.find(m => m.id === id) || (missionsOuvertes(c).includes(id) ? Missions.construire(id) : null);
   const renseigne = c => c.escouade.some(id => agent(c, id) && Rpg.regle(Agents.pseudo(agent(c, id), opt(c)), 'renseignement'));
   // règles RPG envoyées au moteur (s.mission.rpg)
-  const reglesRpg = (k, o) => ({ o: { ...o }, stress: { ...k.stress }, secours: { ...k.secours }, plafonds: { ...k.plafonds } });
+  const reglesRpg = (k, o) => ({ o: { ...o }, stress: { ...k.stress }, secours: { ...k.secours }, relations: { ...k.relations }, plafonds: { ...k.plafonds } });
   // un agent, tel que le moteur le reçoit
   const uniteAgent = (a, o, plus = {}) => ({
     agent: a.id, nom: Agents.nomCourt(a), look: a.look, w: a.w, wm: a.wm, armor: a.armor, am: a.am, inv: a.inv,
@@ -437,7 +575,7 @@ const Campagne = (() => {
     lancerMission({ ...m, rpg: reglesRpg(cfg(c), o) }, {
       camp: c.faction,
       niveau: c.difficulte,
-      escouade: c.escouade.map(id => ({ ...uniteAgent(agent(c, id), o, { amis: amis(c, id) }), mods: { ...f.mods } }))
+      escouade: c.escouade.map(id => ({ ...uniteAgent(agent(c, id), o, { amis: amis(c, id), liens: tousLiens(c, id) }), mods: { ...f.mods } }))
     });
     c.combat = s;
     return true;
@@ -473,6 +611,9 @@ const Campagne = (() => {
       // formateurs : seuls comptent les coéquipiers vivants, au plus +50 %
       const aide = Math.min(50, participants.filter(v => v !== u && sort(v) !== 'perdu' && agent(c, v.agent).niveau > a.niveau).reduce((n, v) => n + Agents.valeur(agent(c, v.agent), 'xpRecrues', o), 0));
       ligne('Formation par un ancien', (base * aide) / 100);
+      const maitre = mentorDe(c, a.id),
+        lecon = maitre && participants.some(v => v.agent === maitre.id && sort(v) !== 'perdu') ? k.relations.mentorat : 0;
+      ligne('Leçons de son mentor', (base * lecon) / 100);
       const perduPv = st.subis > 0 ? pvMax(u) - u.hp : 0;
       const releve = !!u.rpg?.releve || etatFinal === 'recupere';
       return { id: a.id, nom: Agents.nomCourt(a), etat: etatFinal, blessure: etatFinal === 'perdu' ? null : releve ? 'grave' : perduPv > 0 ? 'blesse' : null, xp: etatFinal === 'perdu' ? 0 : lignes.reduce((n, l) => n + l.v, 0), lignes, stats: st, stress: u.rpg?.stress ?? a.stress, mort: u.mort };
@@ -528,8 +669,7 @@ const Campagne = (() => {
     }
     // relations : avoir survécu ensemble, s'être sauvé
     const vivants = b.agents.filter(x => x.etat !== 'perdu');
-    for (let i = 0; i < vivants.length; i++) for (let j = i + 1; j < vivants.length; j++) rapprocher(c, vivants[i].id, vivants[j].id, k.relations.mission);
-    for (const x of vivants) for (const id of x.stats.sauves || []) rapprocher(c, x.id, id, k.relations.sauvetage);
+    const nouvelles = nouerLiens(c, b, vivants, morts, m);
     for (const x of morts) {
       const a = agent(c, x.id);
       if (!o.mortPermanente) {
@@ -541,11 +681,12 @@ const Campagne = (() => {
       for (const y of vivants) {
         const v = agent(c, y.id);
         v.stats.deuils++;
-        if (lien(c, v.id, a.id) >= k.relations.amitie) v.perte = Agents.nomCourt(a);
       }
+      const proches = amis(c, a.id).map(id => Agents.nomCourt(agent(c, id)));
+      nouvelles.push(...rompreLiens(c, a));
       const epitaphe = Agents.pris(Agents.alea(c), EPITAPHES);
       a.historique.push({ s: c.semaine, t: 'Mort en mission : ' + m.nom });
-      c.memorial.push({ agent: structuredClone(a), titres: Agents.titres(a), semaine: c.semaine, mission: m.nom, cause: x.mort?.par ? `${/^[JB]\d+$/.test(x.mort.par) ? 'un ennemi' : x.mort.par}${x.mort.arme ? ' (' + x.mort.arme + ')' : ''}` : 'laissé sur place', epitaphe });
+      c.memorial.push({ agent: structuredClone(a), titres: Agents.titres(a), semaine: c.semaine, mission: m.nom, cause: x.mort?.par ? `${/^[JB]\d+$/.test(x.mort.par) ? 'un ennemi' : x.mort.par}${x.mort.arme ? ' (' + x.mort.arme + ')' : ''}` : 'laissé sur place', epitaphe, proches });
       c.bilan.morts++;
       retirer(c, a.id);
     }
@@ -567,9 +708,9 @@ const Campagne = (() => {
       const n = c.bilan.victoires + c.bilan.defaites;
       if (n % k.recrutement.renouvellement === 0 || !c.candidats.length) renouvelerCandidats(c);
       renouvelerTableau(c);
-      if (o.evenements && n % 2 === 0) c.evenement = Agents.pris(Agents.alea(c), EVENEMENTS_QG).id;
+      if (o.evenements && n % 2 === 0) c.evenement = Agents.pris(Agents.alea(c), evenementsPossibles(c)).id;
     }
-    c.dernierResultat = { mission: m.nom, victoire: b.victoire, raison: b.raison, gain: b.gain, tours: m.tour, pertes: morts.map(x => x.id), agents: b.agents.map(({ stats, lignes, ...x }) => x), notes };
+    c.dernierResultat = { mission: m.nom, victoire: b.victoire, raison: b.raison, gain: b.gain, tours: m.tour, pertes: morts.map(x => x.id), agents: b.agents.map(({ stats, lignes, ...x }) => x), notes, liens: nouvelles };
     return c.dernierResultat;
   }
 
@@ -600,6 +741,7 @@ const Campagne = (() => {
       return null;
     }
     if (!FACTIONS[c.faction] || !DIFFICULTES[c.difficulte] || !Array.isArray(c.agents) || new Set(c.agents.map(a => a.id)).size !== c.agents.length) return null;
+    c.attaches ||= {}; // parties d'avant les liens particuliers
     // options apparues depuis la création : éteintes, pour ne pas changer une partie en cours
     c.options = { ...Object.fromEntries(Object.keys(Equilibrage.OPTIONS).map(k => [k, false])), ...c.options };
     return c;
@@ -657,7 +799,7 @@ const Campagne = (() => {
     VERSION, CLE, CLE_SECOURS, FACTIONS, DIFFICULTES, cfg, creer, inscrire, agent, catalogue, genre, NIVEAU_ARMURE, nomPiece, prixVente, prixAchat, refus, acheter, equiper, ranger, vendre,
     usureAgent, prixReparation, reparer, refusModif, modifier, renouvelerCandidats, renouvelerTableau, prixRecrue, recruter, reveler, tirerAveugle, secoursOuvert, secours,
     renvoyer, surnommer, recrutementOuvert, armurerieOuverte, disponible, etat, basculerEscouade, apprendre, basculerActive, ameliorer, refusRecyclage, recycler, refusImplant,
-    coutImplant, repriseImplant, implanter, prixSoin, soigner, choisirActivite, lien, rapprocher, amis, attendre, repondreEvenement, missionsOuvertes, mission, renseigne,
+    coutImplant, repriseImplant, implanter, prixSoin, soigner, choisirActivite, lien, rapprocher, amis, liens, tousLiens, mentorDe, duo, evenementsPossibles, attendre, repondreEvenement, missionsOuvertes, mission, renseigne,
     reglesRpg, uniteAgent, partir, bilanMission, conclure, migrer, magasin
   };
 })();

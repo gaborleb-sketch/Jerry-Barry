@@ -135,7 +135,7 @@ const Laboratoire = (() => {
 
   // ---------- combat ----------
   const DECLENCHEURS = {
-    '': 'Aucun', stress: 'Toute l’escouade à 95 de stress', aterre: 'Un agent déjà à terre', fragile: 'Tout le monde à 1 PV', coeur: 'Escouade au corps à corps', renforts: 'Renforts dès le tour 2'
+    '': 'Aucun', stress: 'Toute l’escouade à 95 de stress', aterre: 'Un agent déjà à terre', fragile: 'Tout le monde à 1 PV', coeur: 'Escouade au corps à corps', renforts: 'Renforts dès le tour 2', liens: 'Liens forts dans l’escouade, un agent à terre'
   };
   function missionEssai() {
     const m = Missions.generer(Agents.alea({ graine: essai.graine }), { difficulte: Number(essai.difficulte), type: essai.type, carte: essai.carte || null });
@@ -148,7 +148,15 @@ const Laboratoire = (() => {
     const amis = humans(L.faction);
     if (essai.declencheur === 'stress') for (const u of amis) if (u.rpg) u.rpg.stress = 95;
     if (essai.declencheur === 'fragile') for (const u of s.units) u.hp = 1;
-    if (essai.declencheur === 'aterre' && amis.length > 1) {
+    if (essai.declencheur === 'liens' && amis.length > 1) {
+      // le premier est frère d'armes du dernier et lui doit la vie ; les deux premiers sont rivaux
+      const [a, b] = amis, z = amis.at(-1), poser = (u, v, l) => ((u.rpg.liens ||= {})[v.agent] = l);
+      if (b !== z) poser(a, b, ['rival']), poser(b, a, ['rival']);
+      poser(a, z, ['frere', 'dette']), poser(z, a, ['frere', 'creancier']);
+      (a.rpg.amis ||= []).push(z.agent), (z.rpg.amis ||= []).push(a.agent);
+      a.pa = (a.pa || 0) + 1;
+    }
+    if (['aterre', 'liens'].includes(essai.declencheur) && amis.length > 1) {
       const u = amis.at(-1);
       u.hp = 0;
       u.aTerre = { reste: 2 + Rpg.stat(u, 'delai') };
@@ -290,6 +298,7 @@ const Laboratoire = (() => {
     max: 'Maximum', mission: 'Lien par mission', sauvetage: 'Sauvetage', amitie: 'Seuil d’amitié', victoire: 'Victoire', elimination: 'Élimination', secondaire: 'Objectif secondaire', objectif: 'Objectif', repli: 'Part en cas de repli', defaite: 'Défaite', reserve: 'XP des agents restés à la base', premierNiveau: 'XP du premier niveau', pas: 'XP en plus par niveau', points: 'Points d’aptitude par niveau', tousLes: 'Niveaux entre deux améliorations', ameliorations: 'Points d’amélioration gagnés',
     basique: 'Palier basique', avancee: 'Palier avancé', experte: 'Palier expert', elite: 'Palier élite', ultime: 'Palier ultime', pv: 'PV', mobilite: 'Mobilité', action: 'Action personnelle', capacite: 'Capacité cybernétique', lancer: 'Lancer', stress: 'Résistance au stress', delai: 'Survie à terre', reprise: 'Part rendue au remplacement', duree: 'Durée d’opération', activesMax: 'Aptitudes actives équipées',
     blessure: 'Être blessé', allieBlesse: 'Allié blessé', allieATerre: 'Allié à terre', allieMort: 'Allié mort', aTerre: 'Tomber à terre', renforts: 'Arrivée de renforts', isolement: 'Tour isolé', longueur: 'Tour de mission longue', extraction: 'Évacuation', repos: 'Repos', tendu: 'Seuil « Tendu »', pression: 'Seuil « Sous pression »', critique: 'Seuil « Près de craquer »', craquage: 'Seuil de craquage', apresCraquage: 'Stress après un craquage', repit: 'Tours de répit', proche: 'Distance d’un allié proche', partenaire: 'Effet d’un ami (en %)',
+    camarade: 'Seuil de camaraderie', epreuves: 'Missions dures avant frères d’armes', rivalite: 'Duels serrés avant rivalité', tension: 'Stress près d’un rival (en %)', lecons: 'Missions avant mentorat', ecart: 'Écart de niveau du mentor', diplome: 'Écart de fin des leçons', mentorat: 'XP avec son mentor (en %)', heritage: 'XP héritée du mentor', fierte: 'Fierté du mentor (stress en moins)', protection: 'Sauvetages avant protection', regret: 'Dette impayée (stress)',
     tours: 'Tours pour relever', reanimations: 'Secours par mission', blesse: 'Blessure', grave: 'Blessure grave', portee: 'Portée en plus', degats: 'Dégâts en plus', actions: 'Actions personnelles', gagnees: 'Actions gagnées par tour', choix: 'Missions proposées', recompense: 'Multiplicateur de prime', ennemis: 'Multiplicateur d’ennemis', commun: 'Commun', rare: 'Rare', epique: 'Épique', legendaire: 'Légendaire'
   };
   // panneau commun à une vraie campagne et au laboratoire

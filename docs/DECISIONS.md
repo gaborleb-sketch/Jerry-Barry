@@ -144,3 +144,4 @@ La rubrique Équipements regroupe visuellement les armures, les accessoires et l
 - **Limite d'agents :** 10 au lieu de 12 en phase 1. Un agent mort l'est pour de bon (interrupteur « Mort permanente »).
 - **Une partie de la phase 1 est convertie** à l'ouverture ; l'original est copié à part au premier enregistrement.
 - **Laboratoire :** travaille sur une campagne à part, jamais enregistrée.
+- **Relations (demande de Gabin, 22 décembre) :** six liens nés d'événements réels, un petit effet chacun, jamais d'obligation. Les seuils ont été abaissés après mesure : aux premières valeurs, l'amitié apparaissait 1 fois en 336 missions et la rivalité jamais.

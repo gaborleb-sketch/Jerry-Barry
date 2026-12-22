@@ -452,6 +452,7 @@ const QG = (() => {
         b.secondaires.length > 0 && h('ul.secondaires', ...b.secondaires.map(x => h('li' + (x.fait ? '.fait' : ''), `${x.nom} · ${x.fait ? '+' + euros(x.prime) : 'manqué'}`))),
         b.traits !== 0 && h('p.note', `Traits de tes agents : ${b.traits > 0 ? '+' : '−'}${euros(Math.abs(b.traits))}.`),
         b.butin && h('p.butin', 'Butin rapporté : ' + Campagne.nomPiece(b.butin) + (b.butin.mod ? '. ' + Effets.texte(MODIFS[b.butin.mod]).join(' ') : '') + ' Il t’attend au stock.'),
+        r.liens.length > 0 && h('ul.nouveauxLiens', ...r.liens.map(l => h('li' + (RELATIONS[l.type].bon ? '.bon' : ''), h('b', RELATIONS[l.type].titre || RELATIONS[l.type].nom), l.texte))),
         r.notes.length > 0 && h('p.note', 'Pendant ce temps à la base : ' + r.notes.join(' ')),
         bouton(essai ? 'Retour au laboratoire' : 'Retour à la base', () => (essai ? Laboratoire.ouvrir() : Salles.base()), 'principal grand')
       )

@@ -13,7 +13,10 @@ const Equilibrage = (() => {
     nombreTraits: { commun: [0, 2], rare: [1, 3], epique: [2, 4], legendaire: [1, 4] },
     polarites: { commun: [50, 38, 12], rare: [58, 25, 17], epique: [62, 18, 20], legendaire: [60, 20, 20] },
     acquis: { max: 3 },
-    relations: { mission: 1, sauvetage: 3, amitie: 5, max: 10 },
+    relations: {
+      mission: 1, victoire: 1, sauvetage: 3, camarade: 2, amitie: 5, max: 10, epreuves: 2, rivalite: 1, tension: 10,
+      lecons: 2, ecart: 4, diplome: 2, mentorat: 20, heritage: 50, fierte: 5, protection: 2, regret: 15
+    },
     xp: { victoire: 100, elimination: 10, secondaire: 25, sauvetage: 15, objectif: 15, repli: 0.4, defaite: 0.25, reserve: 0, premierNiveau: 80, pas: 15 },
     niveaux: { max: 30, points: 1, tousLes: 5, ameliorations: 1, basique: 2, avancee: 5, experte: 10, elite: 15, ultime: 20 },
     // coût en points d'amélioration, nombre d'achats possibles
