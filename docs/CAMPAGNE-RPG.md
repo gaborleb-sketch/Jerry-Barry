@@ -56,7 +56,7 @@ Marge d'erreur : 5 à 12 points. Agents équipés sans limite de budget. Une esc
 - **Facile, Normal, Difficile** : même intelligence, force de la troupe ×0,75, ×1, ×1,3 (`Campagne.EFFECTIF`).
 - **Défense** : l'escouade part sur la zone et l'ennemi du fond. Avant, l'ennemi partait plus près et la mission se perdait au 3e tour. Elle reste la mission la plus sûre, mais coûte des agents.
 - **Introduction** : des stagiaires à 1 PV. Avec de simples recrues, l'ordinateur perdait la première mission plus d'une fois sur deux.
-- **3 PV et 3 tours au sol** : à 2 et 2, l'ordinateur perdait 1,3 agent par mission et n'arrivait pas à faire monter une équipe (meilleur agent au niveau 5 après 24 missions). Avec les réglages finaux : 0,96 mort par mission, niveau 7,5 en moyenne, 16 au mieux.
+- **3 PV et 3 tours au sol** : à 2 PV, même avec 3 tours au sol, l'ordinateur perdait 1,3 agent par mission et n'arrivait pas à faire monter une équipe (meilleur agent au niveau 5 après 24 missions). À 3 PV et 2 tours : 0,96 mort, niveau 7,2. À 3 PV et 3 tours : 0,91 mort, niveau 9,5. C'est donc surtout le PV qui compte (11 à 25 campagnes par essai, avec des ennemis un peu plus faibles qu'aujourd'hui). Avec les réglages finaux : 0,96 mort par mission, niveau 7,5 en moyenne, 16 au mieux.
 
 Limites : l'ordinateur ne bat jamais en retraite, gère mal son argent et relève peu ses blessés. Ses pertes sont donc sûrement plus lourdes que celles d'un bon joueur. À confirmer en jouant.
 
