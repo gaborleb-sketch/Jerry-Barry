@@ -455,3 +455,4 @@ main.recrutement{--r:var(--or)}
 .guideLiens{margin-top:14px}.guideLiens summary,.liensEscouade summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}.guideLiens p{font-size:14px;margin:5px 0}
 .liensEscouade ul,.nouveauxLiens{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:7px}.liensEscouade li{font-size:14px;line-height:1.35}.liensEscouade .lien{margin:0 8px 0 0}
 .lienCombat{border-left:3px solid var(--bien,#a4e08b);padding-left:8px}.nouveauxLiens li{background:var(--carte);border-left:5px solid var(--mal);padding:10px 14px;border-radius:3px}.nouveauxLiens li.bon{border-color:var(--bien)}.nouveauxLiens b{display:block}.tombe .regrette{font-size:14px;margin:8px 0 0}
+.turnPanel .hud{flex-wrap:wrap}.turnPanel .ap{flex-wrap:wrap}

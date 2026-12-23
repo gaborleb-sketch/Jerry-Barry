@@ -138,7 +138,7 @@ const Laboratoire = (() => {
     '': 'Aucun', stress: 'Toute l’escouade à 95 de stress', aterre: 'Un agent déjà à terre', fragile: 'Tout le monde à 1 PV', coeur: 'Escouade au corps à corps', renforts: 'Renforts dès le tour 2', liens: 'Liens forts dans l’escouade, un agent à terre'
   };
   function missionEssai() {
-    const m = Missions.generer(Agents.alea({ graine: essai.graine }), { difficulte: Number(essai.difficulte), type: essai.type, carte: essai.carte || null });
+    const m = Missions.generer(Agents.alea({ graine: essai.graine }), { difficulte: Number(essai.difficulte), type: essai.type, carte: essai.carte || null, reglages: Campagne.reglagesMission(L, essai.ia) });
     if (essai.composition) m.ennemis = m.ennemis.map(() => ennemi(essai.composition));
     if (essai.declencheur === 'renforts') m.renforts = [{ ...(m.renforts[0] || { zones: Missions.ZONES[m.carteId].renforts, unites: ['recrue', 'recrue'].map(ennemi) }), tour: 2 }];
     return { ...m, id: 'essai' };
@@ -186,42 +186,60 @@ const Laboratoire = (() => {
       schedule();
     }
   }
-  // l'ordinateur joue les deux camps ; un combat à la fois pour laisser l'écran répondre
+  // l'ordinateur joue les deux camps, par petites tranches : entre deux, l'écran répond et l'état du jeu est rendu
   async function simuler(n) {
     const zone = Ecran.racine.querySelector('.resultatSim'),
-      dedans = () => zone.isConnected;
+      dedans = () => zone.isConnected && !s;
     const r = { n: 0, v: 0, tours: 0, morts: 0 };
-    L.difficulte = essai.ia;
-    for (let i = 0; i < n && dedans(); i++) {
-      zone.textContent = `Combat ${i + 1} sur ${n}…`;
-      await new Promise(f => setTimeout(f, 20));
-      if (!dedans()) return;
-      const sauve = [render, schedule, garder(), essai.graine];
+    let etat = null;
+    const tranche = f => {
+      const sauve = [render, schedule];
       try {
         render = () => {};
         schedule = () => {};
-        essai.graine = sauve[3] + i;
-        L.tableau = [missionEssai()];
-        Campagne.partir(L, 'essai');
-        nextDeploy();
-        let tours = 0;
-        const fin = Date.now() + 8000;
-        while (s.stage === 'play' && s.mission.tour < 40 && tours++ < 900 && Date.now() < fin) IaCampagne.jouer(IaCampagne.choisir(s.turn === L.faction ? 'normal' : essai.ia, null), IaCampagne.pas);
-        r.n++;
-        r.v += !!s.mission.resultat?.victoire;
-        r.tours += s.mission.tour;
-        r.morts += s.units.filter(u => u.agent && (u.mort || u.aTerre)).length;
-        dernier = [...s.logs];
+        s = etat;
+        f();
+        etat = s;
       } finally {
         [render, schedule] = sauve;
-        Object.assign(L, sauve[2], { combat: null });
-        essai.graine = sauve[3];
         s = null;
         fx = [];
         moving = aiBusy = false;
       }
+    };
+    s = null;
+    for (let i = 0; i < n; i++) {
+      const garde = garder(),
+        graine = essai.graine;
+      try {
+        L.difficulte = essai.ia;
+        essai.graine = graine + i;
+        L.tableau = [missionEssai()];
+        tranche(() => {
+          Campagne.partir(L, 'essai');
+          nextDeploy();
+        });
+      } finally {
+        essai.graine = graine;
+        Object.assign(L, garde, { combat: null });
+      }
+      let coups = 0;
+      while (etat.stage === 'play' && etat.mission.tour < 40 && coups < 900) {
+        zone.textContent = `Combat ${i + 1} sur ${n}, tour ${etat.mission.tour}…`;
+        await new Promise(f => setTimeout(f, 10));
+        if (!dedans()) return;
+        tranche(() => {
+          const fin = Date.now() + 60;
+          while (s.stage === 'play' && s.mission.tour < 40 && coups++ < 900 && Date.now() < fin) IaCampagne.jouer(IaCampagne.choisir('normal', aiWith), IaCampagne.pas);
+        });
+      }
+      r.n++;
+      r.v += !!etat.mission.resultat?.victoire;
+      r.tours += etat.mission.tour;
+      r.morts += etat.units.filter(u => u.agent && (u.mort || u.aTerre)).length;
+      dernier = [...etat.logs];
     }
-    if (dedans() && r.n) zone.textContent = `${r.v} victoire(s) sur ${r.n}, ${(r.tours / r.n).toFixed(1)} tours en moyenne, ${(r.morts / r.n).toFixed(1)} agent(s) tombé(s) par combat. L’ordinateur joue ton camp au niveau normal : un bon joueur fait mieux.`;
+    zone.textContent = `${r.v} victoire(s) sur ${r.n}, ${(r.tours / r.n).toFixed(1)} tours en moyenne, ${(r.morts / r.n).toFixed(1)} agent(s) tombé(s) par combat. L’ordinateur joue les deux camps avec la même intelligence.`;
   }
   function combat() {
     const regler = cle => v => { essai[cle] = v; ouvrir(); };
@@ -230,8 +248,8 @@ const Laboratoire = (() => {
       h('section', h('h2', 'Le combat'), h('div.grille',
         champ('Mission', liste(Object.entries(Missions.TYPES).map(([k, t]) => [k, t.nom]), essai.type, regler('type'))),
         champ('Terrain', liste([['', 'Au hasard'], ...Object.entries(Missions.CARTES).map(([k, t]) => [k, t.nom])], essai.carte, regler('carte'))),
-        champ('Difficulté', liste(Missions.DIFF.map((d, i) => [i, d.nom]), essai.difficulte, regler('difficulte'))),
-        champ('Ennemi', liste(Object.entries(Campagne.DIFFICULTES), essai.ia, regler('ia'))),
+        champ('Difficulté de la mission', liste(Missions.DIFF.map((d, i) => [i, d.nom]), essai.difficulte, regler('difficulte'))),
+        champ('Difficulté de la partie', liste(Object.entries(Campagne.DIFFICULTES), essai.ia, regler('ia'))),
         champ('Troupe', liste([['', 'Composition normale'], ...Object.entries(ENNEMIS).map(([k, e]) => [k, 'Seulement : ' + e.nom])], essai.composition, regler('composition'))),
         champ('Déclencheur', liste(Object.entries(DECLENCHEURS), essai.declencheur, regler('declencheur'))),
         champ('Numéro du tirage', saisie('number', essai.graine, v => regler('graine')(Math.round(v) || 1)))),
@@ -290,7 +308,7 @@ const Laboratoire = (() => {
 
   // ---------- réglages ----------
   const GROUPES = {
-    effectif: 'Effectif', economie: 'Économie', recrutement: 'Recrutement', prixRecrues: 'Prix des recrues', raretes: 'Chances de rareté', nombreTraits: 'Nombre de traits (min, max)', polarites: 'Traits positifs, négatifs, mixtes', acquis: 'Traits acquis', relations: 'Relations', xp: 'Expérience',
+    effectif: 'Effectif', agents: 'Agents au départ', economie: 'Économie', recrutement: 'Recrutement', prixRecrues: 'Prix des recrues', raretes: 'Chances de rareté', nombreTraits: 'Nombre de traits (min, max)', polarites: 'Traits positifs, négatifs, mixtes', acquis: 'Traits acquis', relations: 'Relations', xp: 'Expérience',
     niveaux: 'Niveaux et paliers', ameliorations: 'Améliorations (coût, achats)', implants: 'Implants', aptitudes: 'Aptitudes', stress: 'Stress', secours: 'Mise à terre', soins: 'Soins (en missions)', plafonds: 'Plafonds', missions: 'Missions'
   };
   const LIBELLES = {

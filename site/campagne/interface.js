@@ -166,7 +166,7 @@ const QG = (() => {
   }
   function creation() {
     const choix = { faction: 'J', difficulte: 'normal', preset: 'rpg', ironman: false, sansTutoriel: false };
-    const details = { facile: 'Les ennemis avancent et tirent sans réfléchir.', normal: 'Les ennemis évitent le danger et surveillent.', difficile: 'Les ennemis anticipent ta riposte.' };
+    const details = { facile: 'Moins d’ennemis. Ils anticipent tes coups, comme partout.', normal: 'Les ennemis anticipent tes coups et se protègent.', difficile: 'Les mêmes ennemis, mais plus nombreux ou mieux armés.' };
     const dessiner = () => {
       const faction = t => {
         const b = bouton('', () => { choix.faction = t; dessiner(); }, 'faction camp' + t);

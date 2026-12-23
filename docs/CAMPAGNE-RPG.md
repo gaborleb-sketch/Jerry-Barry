@@ -32,10 +32,33 @@ Une ligne dans `contenu/traits.js`, avec des effets déjà connus de `effets.js`
 ## Règles à connaître
 
 - **Actions personnelles** : utilisées avant les deux actions de l'équipe, par leur porteur seulement. Au plus 2 gagnées par tour et par agent.
-- **Mise à terre** : 2 tours alliés complets pour relever, depuis une case voisine non diagonale. Relevé à 1 PV. Un secours par mission ; la deuxième chute est mortelle.
+- **PV** : 3 pour un agent du joueur, 2 pour un ennemi ordinaire (cahier des charges : 2 partout ; ajusté, voir « Difficulté »).
+- **Mise à terre** : 3 tours alliés complets (cahier des charges : 2) pour relever, depuis une case voisine non diagonale. Relevé à 1 PV. Un secours par mission ; la deuxième chute est mortelle.
 - **Fin de mission** : victoire sur une zone tenue, les agents à terre sont récupérés. Évacuation ou défaite, un agent resté au sol est perdu.
 - **Stress** : le craquage est annoncé un tour avant et la réaction dépend des traits, sans hasard.
 - **Bilan** : appliqué une seule fois (`mission.comptee`), même après rechargement.
+
+## Difficulté
+
+Réglée le 23 décembre. Référence : l'IA qui anticipe (`campagne/ia.js`), des deux côtés. L'ancien niveau « normal », qui jouait au coup par coup, perd 47 combats symétriques sur 48 contre elle : il ne sert plus qu'à imaginer la suite d'un coup.
+
+| Mission | Ordres ennemis par tour | Ennemis en moyenne | Agents du test | Victoires de l'ordinateur (64 missions) | Agents morts |
+| --- | --- | --- | --- | --- | --- |
+| Tranquille | 2 | 3 | 3, niveau 1 | 95 % | 13 % |
+| Sérieuse | 2 | 4 | 4, niveau 3 | 95 % | 25 % |
+| Tendue | 3 | 5 | 5, niveau 6 | 84 % | 36 % |
+| Dangereuse | 4 | 8 | 5, niveau 10 | 53 % | 55 % |
+| Suicidaire | 5 | 14 | 5, niveau 16 | 36 % | 55 % |
+
+Marge d'erreur : 5 à 12 points. Agents équipés sans limite de budget. Une escouade de niveau 25 gagnait environ 3 missions suicidaires sur 4 (32 missions, avant le dernier allègement du calcul de l'IA).
+
+- **Ordres ennemis** : avant, toute la troupe se partageait 2 actions par tour, à 3 comme à 15. C'était la cause d'une fin de campagne trop facile. Valeurs : `Missions.DIFF`.
+- **Facile, Normal, Difficile** : même intelligence, force de la troupe ×0,75, ×1, ×1,3 (`Campagne.EFFECTIF`).
+- **Défense** : l'escouade part sur la zone et l'ennemi du fond. Avant, l'ennemi partait plus près et la mission se perdait au 3e tour. Elle reste la mission la plus sûre, mais coûte des agents.
+- **Introduction** : des stagiaires à 1 PV. Avec de simples recrues, l'ordinateur perdait la première mission plus d'une fois sur deux.
+- **3 PV et 3 tours au sol** : à 2 et 2, l'ordinateur perdait 1,3 agent par mission et n'arrivait pas à faire monter une équipe (meilleur agent au niveau 5 après 24 missions). Avec les réglages finaux : 0,96 mort par mission, niveau 7,5 en moyenne, 16 au mieux.
+
+Limites : l'ordinateur ne bat jamais en retraite, gère mal son argent et relève peu ses blessés. Ses pertes sont donc sûrement plus lourdes que celles d'un bon joueur. À confirmer en jouant.
 
 ## Relations
 

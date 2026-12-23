@@ -174,7 +174,7 @@ const Salles = (() => {
       'section.ordre',
       h('div.ordreTete', h('small', m.carte.nom + `, ${m.carte.w} × ${m.carte.h}`), h('h2', m.nom), h('p', m.objectif || 'Éliminer tous les ennemis.')),
       apercuCarte(m),
-      h('dl', h('div', h('dt', 'Prime'), h('dd', euros(m.recompense))), h('div', h('dt', 'Ennemis'), h('dd', String(m.ennemis.length))), h('div', h('dt', 'Renforts'), h('dd', m.renforts.length ? m.renforts.map(v => `${v.unites.length} au tour ${v.tour}`).join(', ') : 'Aucun'))),
+      h('dl', h('div', h('dt', 'Prime'), h('dd', euros(m.recompense))), h('div', h('dt', 'Ennemis'), h('dd', String(m.ennemis.length))), h('div', h('dt', 'Ordres ennemis'), h('dd', `${m.ordres || 2} par tour`)), h('div', h('dt', 'Renforts'), h('dd', m.renforts.length ? m.renforts.map(v => `${v.unites.length} au tour ${v.tour}`).join(', ') : 'Aucun'))),
       m.secondaires?.length > 0 && h('div', h('h3', 'Objectifs secondaires'), h('ul', ...m.secondaires.map(q => h('li', `${Missions.SECONDAIRES[q].nom(m)} (+${euros(Missions.PRIMES_SEC[q])}, +${k().xp.secondaire} XP)`)))),
       m.butin && h('p.butin', 'Butin : ' + C.nomPiece(m.butin) + (m.butin.mod ? '. ' + Effets.texte(MODIFS[m.butin.mod]).join(' ') : '')),
       h('div', h('h3', 'Forces adverses'), sait

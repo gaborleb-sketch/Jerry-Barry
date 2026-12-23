@@ -85,12 +85,14 @@ const Missions = (() => {
     }
   };
   const pistolets = n => Array.from({ length: n }, () => ({ w: 'Pistolet' }));
+  // introduction : ils réfléchissent comme les autres, mais n'ont qu'un PV
+  const stagiaires = n => Array.from({ length: n }, () => ({ w: 'Pistolet', type: 'stagiaire', nom: 'Stagiaire', mods: { pv: -1 } }));
   const PERTE = { type: 'escouade éliminée' };
   const FIN = { victoire: [{ type: 'ennemis éliminés' }], defaite: [PERTE] };
   // Mission de démonstration, en plusieurs formats (introduction, laboratoire et tests).
   const FORMATS = {
-    demo3: { nom: 'Premier contact', titre: '3 ennemis', detail: 'Petit entrepôt, ennemis au pistolet.', carte: 'entrepot', recompense: 300, ennemis: pistolets(3) },
-    demo5: { nom: 'Ils sont revenus', titre: '5 ennemis', detail: 'Petit entrepôt, ennemis au pistolet.', carte: 'entrepot', recompense: 500, ennemis: pistolets(5) },
+    demo3: { nom: 'Premier contact', titre: '3 ennemis', detail: 'Petit entrepôt, stagiaires au pistolet.', carte: 'entrepot', recompense: 300, ennemis: stagiaires(3) },
+    demo5: { nom: 'Ils sont revenus', titre: '5 ennemis', detail: 'Petit entrepôt, stagiaires au pistolet.', carte: 'entrepot', recompense: 500, ennemis: stagiaires(5) },
     renforts: {
       titre: '4 ennemis + renforts',
       detail: '3 ennemis de plus arrivent au tour 4.',
@@ -150,12 +152,15 @@ const Missions = (() => {
     sauvetage: ['Opération Beau-frère', 'Opération Colis fragile', 'Opération Objet trouvé'],
     sabotage: ['Opération Tournevis', 'Opération Court-circuit', 'Opération Mise à jour']
   };
+  // `min` : ennemis au moins ; ordres : actions communes des ennemis par tour (2 partout jusqu'au 22 décembre : à quinze,
+  // ils n'agissaient pas plus qu'à deux) ; xp : prime d'expérience. Réglés sur des missions jouées des deux côtés par l'IA de campagne
+  // (voir docs/CAMPAGNE-RPG.md, « Difficulté »).
   const DIFF = [
-    { nom: 'Tranquille', budget: 2.8, max: 4, elites: 0, prime: 260, xp: 0 },
-    { nom: 'Sérieuse', budget: 6.5, max: 6, elites: 0, prime: 420, xp: 0 },
-    { nom: 'Tendue', budget: 11, max: 8, elites: 1, prime: 620, xp: 20 },
-    { nom: 'Dangereuse', budget: 17, max: 11, elites: 2, prime: 880, xp: 40 },
-    { nom: 'Suicidaire', budget: 26, max: 15, elites: 3, prime: 1300, xp: 70 }
+    { nom: 'Tranquille', budget: 1.8, min: 3, max: 4, ordres: 2, elites: 0, prime: 260, xp: 0 },
+    { nom: 'Sérieuse', budget: 6, min: 3, max: 6, ordres: 2, elites: 0, prime: 420, xp: 0 },
+    { nom: 'Tendue', budget: 12, min: 3, max: 9, ordres: 3, elites: 1, prime: 620, xp: 20 },
+    { nom: 'Dangereuse', budget: 20, min: 3, max: 11, ordres: 4, elites: 2, prime: 880, xp: 40 },
+    { nom: 'Suicidaire', budget: 34, min: 3, max: 15, ordres: 5, elites: 3, prime: 1300, xp: 70 }
   ];
   // objectifs secondaires : jugés sur l'état final de la mission
   const agents = m => m.units.filter(u => u.agent);
@@ -176,7 +181,7 @@ const Missions = (() => {
     carte ||= difficulte >= 3 ? pris(['quais', 'labo', 'gare', 'quais']) : pris(['entrepot', 'bureaux', 'labo', 'gare']);
     const Z = ZONES[carte];
     // composition : on dépense le budget de danger
-    let budget = D.budget * reglages.ennemis * ({ extraction: 0.85, recuperation: 0.9, sauvetage: 0.9, survie: 1.1 }[type] || 1),
+    let budget = D.budget * reglages.ennemis * ({ extraction: 0.85, recuperation: 0.9, sauvetage: 0.9, survie: 1.1, defense: 1.5 }[type] || 1),
       elites = D.elites;
     const troupe = [];
     const normaux = Object.keys(ENNEMIS).filter(k => !ENNEMIS[k].elite && (difficulte > 0 ? ENNEMIS[k].d >= 1 : ENNEMIS[k].d <= 1.6)),
@@ -200,13 +205,13 @@ const Missions = (() => {
       troupe.push(k);
       budget -= ENNEMIS[k].d;
     }
-    while (troupe.length < 3) troupe.push(difficulte ? 'recrue' : 'stagiaire');
+    while (troupe.length < D.min) troupe.push(difficulte ? 'recrue' : 'stagiaire');
     // répartition : présents au départ, puis renforts
     const n = troupe.length,
       vagues = [];
     let depart = n;
     if (type === 'survie') depart = Math.max(2, Math.ceil(n * 0.45));
-    else if (type === 'defense') depart = Math.max(2, Math.ceil(n * 0.5));
+    else if (type === 'defense') depart = Math.max(2, Math.ceil(n * 0.6));
     else if (difficulte >= 2 && r() < 0.4) depart = Math.max(3, n - 2);
     const suite = troupe.splice(depart);
     const pas = type === 'defense' ? 3 : 4;
@@ -215,14 +220,20 @@ const Missions = (() => {
     const point = (genre, [x, y], plus = {}) => ({ genre, nom: POINTS[genre], x, y, fait: false, cout: 1, ...plus });
     const places = Z.points.filter(([x, y]) => !(x < 5));
     const m = {
-      type, difficulte, nom: pris(NOMS[type]), objectif: TYPES[type].objectif, carteId: carte, recompense: Math.round((D.prime * reglages.recompense) / 10) * 10, xp: D.xp,
+      type, difficulte, nom: pris(NOMS[type]), objectif: TYPES[type].objectif, carteId: carte, recompense: Math.round((D.prime * reglages.recompense) / 10) * 10, xp: D.xp, ordres: D.ordres,
       carte: CARTES[carte], zones: { joueur: Z.joueur, ennemi: Z.ennemi }, ennemis: troupe.map(ennemi), renforts: vagues,
       victoire: [], defaite: [PERTE], points: [], secondaires: [], limite: 6 + difficulte * 2 + (type === 'survie' ? 4 : 0)
     };
     if (type === 'elimination' || type === 'survie') m.victoire = [{ type: 'ennemis éliminés' }];
     if (type === 'assaut') Object.assign(m, { zone: Z.coeur, victoire: [{ type: 'zone tenue', tours: 2 }] });
     if (type === 'defense') {
-      const tours = 6 + Math.min(2, difficulte);
+      // l'escouade tient déjà la position, l'assaut vient du fond de la carte (avant : l'ennemi partait plus près de la
+      // zone que toi, et la mission se perdait au 3e tour sans combat)
+      const z = Z.coeur;
+      m.zones = { joueur: [{ x: z.x - 1, y: z.y, w: z.w, h: z.h }], ennemi: Z.renforts };
+      const tours = 8 + Math.min(2, difficulte);
+      // tout le monde attaque : personne ne monte la garde au fond
+      for (const u of [...m.ennemis, ...m.renforts.flatMap(v => v.unites)]) if (['defenseur', 'prudent'].includes(u.conduite)) u.conduite = 'soldat';
       Object.assign(m, { zone: Z.coeur, objectif: `Tenir ${tours} tours sans perdre la zone 2 tours de suite.`, victoire: [{ type: 'tenir', tours }, { type: 'ennemis éliminés' }], defaite: [PERTE, { type: 'zone perdue' }] });
     }
     if (type === 'extraction') Object.assign(m, { extraction: true, sortie: Z.sortie });

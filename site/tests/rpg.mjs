@@ -174,9 +174,9 @@ if (!partie || partie === 'combat') {
     E.attack(S.J(1), S.B(1), 'shoot');
     assert.ok(S.J(1).hp <= 3 && S.B(1).hp >= 2);
   });
-  test('à terre : 2 tours alliés complets, secours à 1 PV, agit au tour suivant, une seule fois', () => {
+  test('à terre : 3 tours alliés complets, secours à 1 PV, agit au tour suivant, une seule fois', () => {
     const S = scene(E, [{ x: 4, y: 5 }, { x: 6, y: 5 }], [{ x: 12, y: 5 }]), u = S.J(1);
-    E.endTurn(); E.kill(u, S.B(1)); assert.equal(u.hp, 0); assert.equal(u.aTerre.reste, 2); E.endTurn();
+    E.endTurn(); E.kill(u, S.B(1)); assert.equal(u.hp, 0); assert.equal(u.aTerre.reste, 3); E.endTurn();
     assert.ok(!E.Rpg.cible(S.J(2), 'relever', u), 'pas voisin');
     Object.assign(S.J(2), { x: 5 }); assert.ok(E.Rpg.activer(S.J(2), 'relever', { x: 4, y: 5 }));
     assert.deepEqual([u.hp, u.aTerre, u.epuise, E.s.ap], [1, null, true, 1]); assert.ok(!E.canStartWalk(u));
@@ -189,11 +189,11 @@ if (!partie || partie === 'combat') {
     assert.ok(!E.Rpg.cible(S.J(2), 'relever', u));
     Object.assign(S.J(2), { x: 5, y: 5 }); E.s.walls = E.s.walls.concat(['4,5|5,5']);
     assert.ok(!E.Rpg.cible(S.J(2), 'relever', u));
-    E.endTurn(); assert.equal(u.aTerre.reste, 1); E.endTurn(); assert.ok(u.aTerre); E.endTurn(); assert.ok(!u.aTerre && u.mort);
+    E.endTurn(); assert.equal(u.aTerre.reste, 2); tour(E); assert.equal(u.aTerre.reste, 1); E.endTurn(); assert.ok(u.aTerre); E.endTurn(); assert.ok(!u.aTerre && u.mort);
   });
-  test('tomber pendant son propre tour laisse quand même 2 tours alliés', () => {
+  test('tomber pendant son propre tour laisse quand même 3 tours alliés', () => {
     const S = scene(E, [{ x: 4, y: 5 }, { x: 5, y: 5 }], [{ x: 12, y: 5 }]), u = S.J(1);
-    E.kill(u, S.B(1)); tour(E); assert.equal(u.aTerre.reste, 2); tour(E); assert.equal(u.aTerre.reste, 1); E.endTurn(); assert.ok(u.mort);
+    E.kill(u, S.B(1)); tour(E); assert.equal(u.aTerre.reste, 3); tour(E); assert.equal(u.aTerre.reste, 2); tour(E); assert.equal(u.aTerre.reste, 1); E.endTurn(); assert.ok(u.mort);
   });
   test('ennemis ordinaires : mort immédiate ; option coupée : pas de mise à terre', () => {
     let S = scene(E, [{ x: 4, y: 5 }, { x: 4, y: 7 }], [{ x: 6, y: 5 }, { x: 9, y: 9 }]);
@@ -288,6 +288,35 @@ if (!partie || partie === 'campagne') {
     if (E.s.stage === 'play') { if (gagne) { for (const u of E.humans(E.enemy(c.faction))) E.kill(u, null); E.check(); } else E.abandon(c.faction); }
     return C.conclure(c, E.s);
   };
+  test('difficulté : ordres ennemis, PV des agents, effectif selon le réglage', () => {
+    const actions = [];
+    for (let d = 0; d < 5; d++) {
+      const c = libre(); c.tableau[0] = { ...E.Missions.generer(Agents.alea({ graine: 3 }), { difficulte: d, type: 'elimination' }), id: 'mx' };
+      c.agents.forEach(neutre); assert.ok(C.partir(c, 'mx')); E.nextDeploy();
+      assert.equal(E.s.ap, 2, 'le joueur garde 2 actions'); assert.ok(E.live('J').every(u => u.hp === 3 && E.pvMax(u) === 3));
+      assert.equal(Agents.detail(c.agents[0], 'pv', C.cfg(c), c.options).total, 3, 'la fiche dit la même chose que le combat');
+      E.endTurn(); actions.push(E.s.ap); assert.equal(E.s.turn, 'B');
+    }
+    assert.deepEqual(actions, [2, 2, 3, 4, 5]);
+    const force = d => { let n = 0; for (let g = 0; g < 60; g++) { const c = C.creer({ sansTutoriel: true, graine: g, difficulte: d }); for (const m of c.tableau) for (const u of [...m.ennemis, ...m.renforts.flatMap(v => v.unites)]) n += E.ENNEMIS[u.type].d; } return n; };
+    const [f, n, x] = ['facile', 'normal', 'difficile'].map(force); assert.ok(f < n * 0.92 && x > n * 1.1, [f, n, x].join(' '));
+  });
+  test('défense : l’escouade part sur la zone, l’ennemi du fond, sur toutes les cartes', () => {
+    for (const carte of Object.keys(E.Missions.ZONES)) for (let d = 0; d < 5; d++) {
+      const m = E.Missions.generer(Agents.alea({ graine: d }), { difficulte: d, type: 'defense', carte });
+      E.lancerMission({ ...m, id: 'x' }, { escouade: Array.from({ length: 5 }, () => ({ w: 'Pistolet' })) });
+      const z = m.zone, dans = E.live('J').filter(u => u.x >= z.x && u.x < z.x + z.w && u.y >= z.y && u.y < z.y + z.h).length;
+      assert.ok(dans >= 3, `${carte} : ${dans} dans la zone`);
+      for (const u of E.live('J')) { const r = E.routeDistances([u]); for (const e of E.live('B')) assert.ok((r.get(E.key(e.x, e.y)) ?? 99) >= 6, carte + ' : ennemi trop près'); }
+    }
+  });
+  test('l’IA anticipe quelle que soit la difficulté choisie, et sort quand le combat est gagné', () => {
+    const N = E.IaCampagne.NIVEAUX; for (const d of Object.keys(C.DIFFICULTES)) assert.ok(N[d].plans >= 6, d);
+    const c = libre(); c.agents.forEach(neutre); c.tableau[0] = { ...E.Missions.generer(Agents.alea({ graine: 4 }), { difficulte: 0, type: 'recuperation' }), id: 'mx' };
+    assert.ok(C.partir(c, 'mx')); E.nextDeploy(); E.s.mission.points.forEach(p => (p.fait = true)); E.s.mission.renforts = []; for (const u of E.live('B')) E.kill(u, null);
+    for (let i = 0; i < 40 && E.s.stage === 'play'; i++) E.IaCampagne.jouer(E.IaCampagne.choisir('normal', E.avec), E.IaCampagne.pas);
+    assert.deepEqual([E.s.stage === 'play', E.s.mission.resultat?.victoire], [false, true]);
+  });
   test('création : 3 agents uniques, 5 missions, 4 candidats ; même graine = même partie', () => {
     const c = C.creer({ graine: 9, sansTutoriel: true }, 1000), d = C.creer({ graine: 9, sansTutoriel: true }, 1000);
     assert.deepEqual(c, d); assert.deepEqual([c.agents.length, c.tableau.length, c.candidats.length], [3, 5, 4]);
@@ -337,7 +366,7 @@ if (!partie || partie === 'campagne') {
     const st = stockage(), M = C.magasin(st), c = libre({ ironman: true }); c.agents.forEach(neutre);
     const a = C.agent(c, 'a2'); a.niveau = 12; C.implanter(c, 'a2', 'maintien', 'coeur'); a.chirurgie = 0; if (!c.escouade.includes('a2')) C.basculerEscouade(c, 'a2'); C.acheter(c, 'AWP', 'a2');
     const r = jouer(c, () => { const u = E.unit(E.humans('J').find(u => u.agent === 'a2').id); u.rpg.rea = 9; E.kill(u, E.unit('B1')); });
-    assert.deepEqual(r.pertes, ['a2']); assert.equal(c.stock.length, 0); assert.ok(!C.agent(c, 'a2'));
+    assert.deepEqual(r.pertes, ['a2']); assert.ok(!c.stock.some(p => p.k === 'AWP')); assert.ok(!C.agent(c, 'a2'));
     assert.deepEqual([c.memorial[0].agent.niveau, c.memorial[0].agent.w, c.memorial[0].agent.implants.coeur], [12, 'AWP', 'maintien']); assert.ok(c.memorial[0].epitaphe && c.memorial[0].cause);
     M.enregistrer(c); const d = M.charger(c.id); assert.ok(!d.agents.some(x => x.id === 'a2')); assert.equal(d.memorial.length, 1);
   });
@@ -498,7 +527,7 @@ if (!partie || partie === 'longues') {
           assert.ok(u.hp <= E.pvMax(u) + 1 && (u.pa || 0) <= 4 && E.paUnite(u) <= 6, `${u.id} pv ${u.hp} pa ${u.pa}`);
           if (u.rpg?.stress !== undefined) assert.ok(u.rpg.stress >= 0 && u.rpg.stress <= 150);
         }
-        assert.ok(E.s.ap >= 0 && E.s.ap <= 2);
+        assert.ok(E.s.ap >= 0 && E.s.ap <= (E.s.turn === c.faction ? 2 : m.ordres));
         if (n === 12) { c.combat = E.s; M.enregistrer(c); c = M.charger(c.id); E.s = c.combat; } // reprise en plein combat
       }
       const r = C.conclure(c, E.s); assert.ok(r); res[r.victoire ? 'v' : 'd']++; res.morts += r.pertes.length; res.tours += r.tours;

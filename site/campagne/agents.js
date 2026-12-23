@@ -98,7 +98,7 @@ const Agents = (() => {
   function detail(a, stat, cfg = Equilibrage.DEFAUTS, o = TOUT) {
     const u = pseudo(a, o),
       arme = statsArmeBase(u),
-      base = { pv: 2, action: 2, mobilite: arme.m, portee: arme.r, lancer: 4, degats: arme.d, capacite: cfg.implants.capacite, delai: cfg.secours.tours }[stat] ?? 0,
+      base = { pv: cfg.agents.pv, action: 2, mobilite: arme.m, portee: arme.r, lancer: 4, degats: arme.d, capacite: cfg.implants.capacite, delai: cfg.secours.tours }[stat] ?? 0,
       l = lignes(a, stat, o);
     const out = [{ nom: ['mobilite', 'portee', 'degats'].includes(stat) ? a.w : 'Base', v: base }];
     if (stat === 'mobilite' && a.inv.includes(SHOES)) out.push({ nom: SHOES, v: 1 });

@@ -21,8 +21,18 @@ Rpg = (() => {
   const memo = new Map();
   const VIDE = { stats: {}, evts: {}, regles: {} };
   // effets rangés par usage ; gardés en mémoire par combinaison de contenus
+  const derniers = new WeakMap(); // dernier profil calculé pour cette unité, tant que ses contenus n'ont pas bougé
   function profil(u) {
     if (!u?.rpg) return VIDE;
+    const r = u.rpg,
+      d = derniers.get(r),
+      protege = u.armor > 0;
+    if (d && d.t === r.t && d.a === r.a && d.i === r.i && d.plus === r.plus && d.w === u.w && d.wm === u.wm && d.am === u.am && d.protege === protege && d.n === (r.t?.length || 0) + (r.a?.length || 0) * 100 + (r.i?.length || 0) * 10000) return d.p;
+    const p = calculerProfil(u);
+    derniers.set(r, { t: r.t, a: r.a, i: r.i, plus: r.plus, w: u.w, wm: u.wm, am: u.am, protege, n: (r.t?.length || 0) + (r.a?.length || 0) * 100 + (r.i?.length || 0) * 10000, p });
+    return p;
+  }
+  function calculerProfil(u) {
     const r = u.rpg,
       cle = `${r.t}|${r.a}|${r.i}|${u.wm && MODIFS[u.wm]?.pour.includes(u.w) ? u.wm : ''}|${u.am && u.armor > 0 ? u.am : ''}|${r.plus ? Object.entries(r.plus) : ''}`;
     let p = memo.get(cle);
@@ -69,7 +79,7 @@ Rpg = (() => {
   const pvBase = o => {
     const u = { ...o, armor: o.armor || 0, dog: false };
     const v = effetsStat(u, 'pv').reduce((n, e) => n + e.v, 0);
-    return Math.max(-1, Math.min(cfg().plafonds.pv - 2, v));
+    return Math.max(-1, Math.min(cfg().plafonds.pv - 2 - (o.mods?.pv || 0), v));
   };
   function lire(u, k) {
     if (!u?.rpg) return 0;

@@ -56,7 +56,11 @@ const largeurCarte = () => s?.mission?.carte.w ?? N,
   hauteurCarte = () => s?.mission?.carte.h ?? N;
 const inside = (x, y) => x >= 0 && y >= 0 && x < largeurCarte() && y < hauteurCarte(),
   key = (x, y) => `${x},${y}`,
-  edge = (x, y, a, b) => [key(x, y), key(a, b)].sort().join('|'),
+  edge = (x, y, a, b) => {
+    const p = key(x, y),
+      q = key(a, b);
+    return p < q ? p + '|' + q : q + '|' + p;
+  },
   dist = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)),
   man = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y),
   aligned = (a, b) => a.x === b.x || a.y === b.y || Math.abs(a.x - b.x) === Math.abs(a.y - b.y),
@@ -414,7 +418,13 @@ const humans = t => s.units.filter(u => u.t === t && !u.dog);
 const live = t => s.units.filter(u => u.t === t && alive(u));
 const at = (x, y, except) => s.units.find(u => alive(u) && u.id !== except && u.x === x && u.y === y);
 const solid = (x, y) => !inside(x, y) || s.crates.includes(key(x, y));
-const blocked = (x, y, a, b) => s.walls.includes(edge(x, y, a, b));
+// murs rangés dans un Set, un par tableau `s.walls` : même réponse que includes, bien plus vite pour les IA
+const mursRanges = new WeakMap();
+const blocked = (x, y, a, b) => {
+  let m = mursRanges.get(s.walls);
+  if (!m || m.n !== s.walls.length) mursRanges.set(s.walls, (m = { n: s.walls.length, set: new Set(s.walls) }));
+  return m.set.has(edge(x, y, a, b));
+};
 const effect = (x, y, type) => s.effects.some(e => e.type === type && e.cells.includes(key(x, y)));
 const current = () => unit(selected);
 // Caractéristiques de l'arme d'une unité. `u.mods` (campagne : futures aptitudes, équipements, implants) s'ajoute aux
@@ -1864,6 +1874,7 @@ function impact(u, v, d, knife = false, ballistic = false) {
   );
 }
 function attackValue(u, p, k = 'shoot') {
+  if (k === 'knife' && dist(u, p) !== 1) return 0; // même réponse que canAttack, sans tout recalculer
   if (!canAttack(u, p, k)) return 0;
   let v = at(p.x, p.y, u.id),
     targets = [],

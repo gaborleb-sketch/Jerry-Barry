@@ -10,6 +10,9 @@ const Campagne = (() => {
   // Les factions jouent pareil pour l'instant ; `mods` et `budget` permettront de les différencier.
   const FACTIONS = { J: { nom: 'Jerry', mods: {}, budget: 0 }, B: { nom: 'Barry', mods: {}, budget: 0 } };
   const DIFFICULTES = { facile: 'Facile', normal: 'Normal', difficile: 'Difficile' };
+  // La difficulté change la force de la troupe ennemie. Les ennemis réfléchissent autant partout.
+  const EFFECTIF = { facile: 0.75, normal: 1, difficile: 1.3 };
+  const reglagesMission = (c, d = c.difficulte) => ({ ...cfg(c).missions, ennemis: cfg(c).missions.ennemis * EFFECTIF[d] });
   // Parcours d'introduction : chaque étape donne sa mission ; `libre` est la campagne ouverte.
   const ETAPES = ['mission1', 'mission2', 'libre'];
   const MISSION_ETAPE = { mission1: 'demo3', mission2: 'demo5' };
@@ -526,7 +529,7 @@ const Campagne = (() => {
     const niveaux = [0, 1, ...Array.from({ length: Math.max(0, n - 2) }, (_, i) => Math.min(4, Math.max(0, i + (v >= 3 ? 1 : 0) + (v >= 8 ? 1 : 0) + (r() < 0.3 ? 1 : 0))))].slice(0, n);
     const types = Object.keys(Missions.TYPES).map(k => [r(), k]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
     c.tableau = niveaux.map((d, i) => ({
-      ...Missions.generer(r, { difficulte: d, type: types[i % types.length], reglages: cfg(c).missions, unique: opt(c).atelier && d >= 2 && r() < 0.4 }),
+      ...Missions.generer(r, { difficulte: d, type: types[i % types.length], reglages: reglagesMission(c), unique: opt(c).atelier && d >= 2 && r() < 0.4 }),
       id: `m${c.semaine}-${i}`
     }));
   }
@@ -572,10 +575,10 @@ const Campagne = (() => {
     if (!libre(c) || !c.escouade.length || !m || !c.escouade.every(id => disponible(agent(c, id)))) return false;
     const f = FACTIONS[c.faction],
       o = opt(c);
-    lancerMission({ ...m, rpg: reglesRpg(cfg(c), o) }, {
+    lancerMission({ ...m, ...(m.ordres ? { actions: { [enemy(c.faction)]: m.ordres } } : {}), rpg: reglesRpg(cfg(c), o) }, {
       camp: c.faction,
       niveau: c.difficulte,
-      escouade: c.escouade.map(id => ({ ...uniteAgent(agent(c, id), o, { amis: amis(c, id), liens: tousLiens(c, id) }), mods: { ...f.mods } }))
+      escouade: c.escouade.map(id => ({ ...uniteAgent(agent(c, id), o, { amis: amis(c, id), liens: tousLiens(c, id) }), mods: { ...f.mods, pv: cfg(c).agents.pv - 2 + (f.mods.pv || 0) } }))
     });
     c.combat = s;
     return true;
@@ -796,7 +799,7 @@ const Campagne = (() => {
     };
   }
   return {
-    VERSION, CLE, CLE_SECOURS, FACTIONS, DIFFICULTES, cfg, creer, inscrire, agent, catalogue, genre, NIVEAU_ARMURE, nomPiece, prixVente, prixAchat, refus, acheter, equiper, ranger, vendre,
+    VERSION, CLE, CLE_SECOURS, FACTIONS, DIFFICULTES, EFFECTIF, reglagesMission, cfg, creer, inscrire, agent, catalogue, genre, NIVEAU_ARMURE, nomPiece, prixVente, prixAchat, refus, acheter, equiper, ranger, vendre,
     usureAgent, prixReparation, reparer, refusModif, modifier, renouvelerCandidats, renouvelerTableau, prixRecrue, recruter, reveler, tirerAveugle, secoursOuvert, secours,
     renvoyer, surnommer, recrutementOuvert, armurerieOuverte, disponible, etat, basculerEscouade, apprendre, basculerActive, ameliorer, refusRecyclage, recycler, refusImplant,
     coutImplant, repriseImplant, implanter, prixSoin, soigner, choisirActivite, lien, rapprocher, amis, liens, tousLiens, mentorDe, duo, evenementsPossibles, attendre, repondreEvenement, missionsOuvertes, mission, renseigne,

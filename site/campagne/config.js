@@ -3,6 +3,8 @@
 const Equilibrage = (() => {
   const DEFAUTS = {
     effectif: { agentsMax: 10, escouadeMax: 5, depart: 3 },
+    // PV d'un agent du joueur sans trait ni amélioration. Le moteur (et tous les ennemis) partent de 2.
+    agents: { pv: 3 },
     economie: {
       budget: 1000, vente: 0.5, soinAccelere: 80, reparation: 40, recyclage: 100, secoursBudget: 150
     },
@@ -31,9 +33,9 @@ const Equilibrage = (() => {
       elimination: -5, sauvetage: -10, objectif: -15, victoire: -10, extraction: -5, repos: -20,
       tendu: 25, pression: 50, critique: 75, craquage: 100, apresCraquage: 60, repit: 3, proche: 3, partenaire: -25
     },
-    secours: { tours: 2, reanimations: 1, pv: 1 },
+    secours: { tours: 3, reanimations: 1, pv: 1 },
     soins: { blesse: 1, grave: 2 },
-    plafonds: { pv: 6, mobilite: 7, portee: 2, lancer: 3, degats: 2, actions: 2, gagnees: 2, capacite: 24 },
+    plafonds: { pv: 7, mobilite: 7, portee: 2, lancer: 3, degats: 2, actions: 2, gagnees: 2, capacite: 24 },
     missions: { choix: 5, recompense: 1, ennemis: 1 }
   };
   // Interrupteurs indépendants.
@@ -112,6 +114,7 @@ const Equilibrage = (() => {
     if (f.xp.premierNiveau < 1 || f.xp.pas < 0) e.push('La courbe d’XP doit être positive.');
     if (f.recrutement.candidats < 1 || f.recrutement.candidats > 8 || f.recrutement.renouvellement < 1) e.push('Candidats : de 1 à 8, renouvelés au moins toutes les missions.');
     if (f.economie.vente > 0.9 || f.implants.reprise > 0.9) e.push('Revente : 90 % au maximum, sinon l’argent devient infini.');
+    if (f.agents.pv < 1 || f.agents.pv > f.plafonds.pv) e.push('PV de départ : au moins 1, sans dépasser le plafond.');
     if (f.secours.tours < 1) e.push('Secours : au moins 1 tour.');
     if (f.plafonds.gagnees > 4 || f.plafonds.actions > 4) e.push('Actions : plafond de 4.');
     for (const g of Object.keys(f)) for (const [k, x] of Object.entries(f[g])) if (typeof x === 'number' && x < 0 && g !== 'stress') e.push(`${g}.${k} : valeur négative refusée.`);

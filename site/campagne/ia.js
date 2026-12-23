@@ -2,12 +2,17 @@
 // 17 × 17, cinq unités et la bombe : cette IA-ci joue n'importe quelle carte et n'importe quel effectif.
 // Elle réutilise les évaluations du moteur (tactical, attackValue, impact, routeDistances) et ne tire jamais au hasard.
 const IaCampagne = (() => {
-  // plans : nombre de coups étudiés jusqu'au bout (fin de son tour, riposte adverse, puis bilan)
+  // Le même cerveau pour les trois difficultés : chaque coup retenu est joué jusqu'au bout sur une copie (fin du tour,
+  // riposte adverse, bilan). Facile, normal et difficile changent le nombre d'ennemis (Campagne.EFFECTIF), pas leur bon
+  // sens. Mesuré : 6, 14 ou 20 coups étudiés se valent ; 8 garde le jeu fluide sur téléphone.
+  // `reflexe` joue au coup par coup : il sert seulement à imaginer la suite.
   // directe : poids du danger immédiat ; large : danger après un déplacement ennemi ; garde : sait surveiller
+  const ANTICIPE = { directe: 0.15, large: 0.12, garde: true, grenades: true, finesse: true, plans: 8 };
   const NIVEAUX = {
-    facile: { directe: 0, large: 0, garde: false, grenades: false, finesse: false },
-    normal: { directe: 0.1, large: 0, garde: true, grenades: true, finesse: true },
-    difficile: { directe: 0.15, large: 0.12, garde: true, grenades: true, finesse: true, plans: 14 }
+    facile: ANTICIPE,
+    normal: ANTICIPE,
+    difficile: ANTICIPE,
+    reflexe: { directe: 0.1, large: 0, garde: true, grenades: true, finesse: true }
   };
   // comportement d'une unité (u.conduite) : approche = envie d'avancer, risque = peur du danger, garde = goût de la surveillance
   const CONDUITES = {
@@ -19,6 +24,8 @@ const IaCampagne = (() => {
     agressif: { approche: 1.5, risque: 0, garde: 0.3 },
     veteran: { approche: 1, risque: 1.3, garde: 1.4 }
   };
+  const PRIX_AGENT = 2;
+  const PROCHES = 5;
   const FATIGUE = 14; // à partir de ce tour l'IA arrête d'être prudente : une mission ne s'éternise pas
 
   // cases que chaque ennemi peut toucher après un déplacement, avec les dégâts
@@ -76,6 +83,43 @@ const IaCampagne = (() => {
     if (m.extraction) return { cases: (m.sortie || []).flatMap(casesZone), poids: 0.6 };
     return m.zone ? { cases: casesZone(m.zone), poids: 0.5 } : null;
   }
+  // distances jusqu'à des cases qui ne bougent pas : gardées en mémoire, l'IA les redemande des centaines de fois par coup
+  const fixes = new Map();
+  function routesFixes(cases) {
+    const k = `${s.mission.carteId || s.mission.id}|${s.walls.length}|${s.crates.join(';')}|${cases.map(p => key(p.x, p.y)).join(';')}`;
+    let r = fixes.get(k);
+    if (!r) {
+      if (fixes.size > 60) fixes.clear();
+      fixes.set(k, (r = routeDistances(cases)));
+    }
+    return r;
+  }
+  // Chemin restant jusqu'aux objectifs, vu du camp du joueur. Sans lui, l'ordinateur qui joue ce camp (laboratoire,
+  // mesures) gagne le combat puis oublie de sortir.
+  function avancement() {
+    const m = s.mission;
+    if (!m) return 0;
+    const own = live(m.camp),
+      reste = (m.points || []).filter(p => !p.fait && !p.bonus),
+      loin = (r, u) => Math.min(40, r.get(key(u.x, u.y)) ?? 40);
+    let v = (m.points || []).filter(p => p.fait && !p.bonus).length * 9;
+    // défense : l'assaillant doit vouloir la zone, sinon il attend dehors que le temps passe
+    if (m.zone && m.victoire.some(c => c.type === 'tenir')) {
+      const r = routesFixes(casesZone(m.zone)),
+        foes = live(m.ia),
+        dans = l => l.filter(u => r.get(key(u.x, u.y)) === 0).length;
+      v += (dans(own) ? 4 : 0) - Math.min(3, dans(foes)) * 2 - (m.perdue || 0) * 10 + foes.reduce((n, u) => n + Math.min(20, loin(r, u)), 0) * 0.25;
+    }
+    if (!own.length) return v;
+    if (reste.length) {
+      const r = routesFixes(reste);
+      v -= Math.min(...own.map(u => loin(r, u))) * 0.3;
+    } else if (m.extraction) {
+      const r = routesFixes((m.sortie || []).flatMap(casesZone));
+      v -= own.reduce((n, u) => n + loin(r, u), 0) * 0.3;
+    }
+    return v;
+  }
   const casesZone = z => {
     const out = [];
     for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) out.push({ x, y });
@@ -132,11 +176,12 @@ const IaCampagne = (() => {
       vus = {},
       choix = [];
     if (premier.op === 'end') return premier;
+    const plans = live('J').length + live('B').length > 12 ? 5 : n.plans; // grosse mêlée : moins de coups, pour rester fluide
     tous.sort((a, b) => b.v - a.v);
     for (const a of tous) {
       const c = a.id + a.op;
       if ((vus[c] = (vus[c] || 0) + 1) <= 3) choix.push(a);
-      if (choix.length === n.plans) break;
+      if (choix.length === plans) break;
     }
     if (!choix.length) return premier;
     const t = s.turn;
@@ -144,10 +189,10 @@ const IaCampagne = (() => {
     for (const a of choix) {
       const v =
         avec(s, () => {
-          const simple = NIVEAUX.normal;
+          const simple = NIVEAUX.reflexe;
           jouer(a, pas);
-          for (let i = 0; i < 4 && s.stage === 'play' && s.turn === t; i++) jouer(evaluer(simple), pas);
-          for (let i = 0; i < 4 && s.stage === 'play' && s.turn !== t; i++) jouer(evaluer(simple), pas);
+          for (let i = 0; i < 6 && s.stage === 'play' && s.turn === t; i++) jouer(evaluer(simple, null, PROCHES), pas);
+          for (let i = 0; i < 6 && s.stage === 'play' && s.turn !== t; i++) jouer(evaluer(simple, null, PROCHES), pas);
           return bilan(t);
         }) +
         a.v * 0.02;
@@ -162,11 +207,14 @@ const IaCampagne = (() => {
   // valeur d'une position pour le camp t : unités, vie, armure, tirs possibles et distance à l'ennemi
   function bilan(t) {
     if (s.stage !== 'play') return s.roundWinner === t ? 1000 : -1000;
-    const force = c => live(c).reduce((n, u) => n + 7 + u.hp * 3 + u.armor * 1.5, 0),
+    // un agent relevé vaut plus : sa mort aurait été définitive
+    // la mort d'un agent est définitive, celle d'un ennemi non : le camp du joueur n'échange pas un pour un
+    const vaut = u => (7 + u.hp * 3 + u.armor * 1.5) * (u.agent ? PRIX_AGENT : 1),
+      force = c => live(c).reduce((n, u) => n + vaut(u), 0),
       foes = live(enemy(t)),
       own = live(t);
-    const sol = c => s.units.filter(u => u.t === c && u.aTerre).length * 4 + s.units.filter(u => u.t === c && u.evacue).length * 14;
-    let v = force(t) - force(enemy(t)) + sol(t) - sol(enemy(t));
+    const sol = c => s.units.filter(u => u.t === c && u.aTerre).reduce((n, u) => n + (u.agent ? PRIX_AGENT : 1) * (2 + 3 / Math.max(1, Math.min(9, ...live(c).map(v => man(u, v))))), 0) + s.units.filter(u => u.t === c && u.evacue).reduce((n, u) => n + vaut(u) + 4, 0); // sortir vaut mieux que rester
+    let v = force(t) - force(enemy(t)) + sol(t) - sol(enemy(t)) + (t === s.mission?.camp ? 1 : -1) * avancement();
     if (foes.length && own.length) {
       const routes = routeDistances(foes);
       v -= Math.min(...own.map(u => routes.get(key(u.x, u.y)) ?? 99)) * ((s.mission?.tour ?? 1) > FATIGUE ? 0.6 : 0.12);
@@ -175,7 +223,8 @@ const IaCampagne = (() => {
     return v + own.filter(u => u.watch !== null).length * 0.3;
   }
   // meilleure action d'après la situation immédiate ; `tous` reçoit tous les coups évalués
-  function evaluer(n, tous = null) {
+  // `proches` : n'étudie que les unités les plus proches de l'ennemi (pour imaginer la suite sans ralentir un téléphone)
+  function evaluer(n, tous = null, proches = 0) {
     const t = s.turn,
       own = live(t),
       foes = live(enemy(t));
@@ -189,8 +238,13 @@ const IaCampagne = (() => {
     const prudence = (s.mission?.tour ?? 1) > FATIGUE ? 0 : 1,
       large = n.large && prudence ? dangerLarge(foes) : null,
       routes = routeDistances(foes),
-      versBut = but && routeDistances(but.cases);
-    for (const u of own) {
+      versBut = but && routesFixes(but.cases),
+      aTerre = s.units.filter(v => v.t === t && v.aTerre && v.aTerre.reste > 0),
+      secours = aTerre.length ? routeDistances(aTerre) : null; // aller vers un camarade à terre
+    const allures = n.garde ? foes.map(e => [e, mobility(e)]) : [];
+    const loinDe = u => routes.get(key(u.x, u.y)) ?? 99,
+      etudies = proches && foes.length && own.length > proches ? [...own].sort((a, b) => loinDe(a) - loinDe(b)).slice(0, proches) : own;
+    for (const u of etudies) {
       if (paUnite(u) < 1 || u.epuise) continue;
       const tir = tactical(u),
         C = CONDUITES[u.conduite] || CONDUITES.soldat;
@@ -223,6 +277,7 @@ const IaCampagne = (() => {
         garder(
           { op: 'move', id: u.id, path: chemin },
           (loin - apres) * 0.42 * approche +
+            (secours ? ((secours.get(key(u.x, u.y)) ?? 30) - (secours.get(key(p.x, p.y)) ?? 30)) * 1.2 : 0) +
             (versBut ? (butIci - (versBut.get(key(p.x, p.y)) ?? 60)) * but.poids : 0) -
             (prudence && C.distance && apres < C.distance && valeur < 6 ? (C.distance - apres) * 0.5 : 0) -
             (groupe ? groupe(p) - groupe(orig) : 0) +
@@ -237,7 +292,7 @@ const IaCampagne = (() => {
           // une surveillance vaut par les cases où un ennemi peut arriver
           const utiles = watchCells(u, d).filter(k => {
             const [x, y] = k.split(',').map(Number);
-            return foes.some(e => man(e, { x, y }) <= mobility(e));
+            return allures.some(([e, m]) => Math.abs(e.x - x) + Math.abs(e.y - y) <= m);
           }).length;
           garder({ op: 'watch', id: u.id, d }, utiles ? (0.5 + utiles * 0.3) * C.garde : 0);
         }
