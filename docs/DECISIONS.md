@@ -144,5 +144,6 @@ La rubrique Équipements regroupe visuellement les armures, les accessoires et l
 - **Limite d'agents :** 10 au lieu de 12 en phase 1. Un agent mort l'est pour de bon (interrupteur « Mort permanente »).
 - **Une partie de la phase 1 est convertie** à l'ouverture ; l'original est copié à part au premier enregistrement.
 - **Laboratoire :** travaille sur une campagne à part, jamais enregistrée.
+- **Personnages (demande de Gabin, 23 décembre) :** aucun bras ne doit barrer le corps. Seule exception : l'avant-bras levé devant les yeux quand le personnage est ébloui. Les mains se règlent par arme dans `poses` ; les coudes se placent seuls.
 - **Difficulté (demande de Gabin, 23 décembre) :** l'IA qui anticipe fait foi, pour l'ennemi à toutes les difficultés comme pour les mesures. Facile, Normal et Difficile changent la force de la troupe. Deux valeurs du cahier des charges sont ajustées, comme il le permet : 3 PV au lieu de 2 pour les agents du joueur, 3 tours pour relever au lieu de 2. Réglables dans le laboratoire. Chiffres : `CAMPAGNE-RPG.md`.
 - **Relations (demande de Gabin, 22 décembre) :** six liens nés d'événements réels, un petit effet chacun, jamais d'obligation. Les seuils ont été abaissés après mesure : aux premières valeurs, l'amitié apparaissait 1 fois en 336 missions et la rivalité jamais.

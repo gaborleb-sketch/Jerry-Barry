@@ -418,7 +418,7 @@ const Salles = (() => {
   }
 
   // ---------- clinique ----------
-  const POINTS_CORPS = { cerveau: [50, 11], yeux: [60, 20], coeur: [50, 41], torse: [50, 53], brasG: [33, 45], brasD: [67, 45], jambes: [50, 74], nerfs: [41, 33] };
+  const POINTS_CORPS = { cerveau: [50, 11], yeux: [60, 20], coeur: [50, 41], torse: [50, 53], brasG: [77, 61], brasD: [61, 55], jambes: [50, 74], nerfs: [45, 36] };
   function corpsImplants(a, ici) {
     const x = c(),
       cap = Agents.capacite(a, k(), o()),

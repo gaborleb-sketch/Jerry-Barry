@@ -115,7 +115,7 @@ const Visages = (() => {
       (p.has('torse') ? plein('M45.500 48h9v9h-9Z', acier, 1.500) + trait('M47.500 51h5m-5 3h5', noir, 1) : '') +
       (p.has('nerfs') ? trait('M44 34v24', lueur, 1.500) : '');
   };
-  const MEMBRES = { legL: 'jambes', legR: 'jambes', armL: 'brasG', armR: 'brasD' };
-  const membre = (v, cls) => (places(v).has(MEMBRES[cls]) ? acier : null);
+  const MEMBRES = { legL: 'jambes', legR: 'jambes', armL: 'brasD', armR: 'brasG' }; // de profil, le bras droit est devant
+  const membre = (v, cls) => (places(v).has(MEMBRES[cls]) ? (cls.endsWith('R') ? '#7d929f' : acier) : null);
   return { tete, torse, membre, places };
 })();

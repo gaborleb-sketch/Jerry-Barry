@@ -41,7 +41,7 @@ const Stick = (() => {
   const toy=(x,y)=>`<g transform="translate(${x} ${y})">${pistol}</g>`;
   const art={
     Pistolet:toy(57,36),
-    Double:toy(14,39)+toy(62,36),
+    Double:toy(62,36)+toy(14,39),
     Pompe:paint("M29 36H53L60 43L46 46L32 51Z","#b7683d")
       +paint("M50 35H95V42H83V46H53Z",navy)+trim("M54 38H92",ivory)
       +'<g data-slide="">'+paint("M60 41H78V50H60Z",gold,2)+trim("M65 44v3m5-3v3",dark)+'</g>',
@@ -67,18 +67,19 @@ const Stick = (() => {
     Nonos:paint("M38 48C25 49 24 37 32 35C33 25 47 28 45 38L71 39C69 28 83 27 84 36C96 37 92 50 84 49C81 59 69 55 71 48L45 47C45 56 32 56 38 48Z",ivory)
       +trim("M56 41v4m5-4v4","#df8055",3)
   };
-  // Mains, écart des pieds, inclinaison, amplitude, attitude au repos, coudes, point d'effet, cadre de l'icône.
+  // Main de devant (détente), main du fond (soutien), écart des pieds, inclinaison, amplitude, attitude au repos,
+  // prise en main (décalage x, y et taille du dessin), point d'effet, cadre de l'icône.
   const poses={
-    Pistolet:[[61,51],[69,46],15,1,7,9,[39,57,58,56],[88,39],[54,31,37,31]],
-    Double:[[20,53],[68,50],21,0,8,-3,[33,56,60,58],[93,39],[11,29,85,36]],
-    Pompe:[[46,46],[70,48],21,4,12,6,[34,55,61,58],[95,38],[26,29,72,28]],
-    Assaut:[[45,49],[69,45],18,3,6,11,[33,51,60,55],[93,39],[28,24,68,38]],
-    AWP:[[42,47],[73,44],23,8,9,4,[27,49,65,56],[98,39],[21,21,80,36]],
-    Roquettes:[[44,48],[69,47],23,-5,11,-4,[36,60,68,58],[98,40],[21,25,80,31]],
-    Flammes:[[42,55],[65,52],20,3,4,5,[29,57,55,63],[94,49],[23,33,78,32]],
-    Minigun:[[40,57],[63,37],25,-5,3,4,[27,58,52,30],[94,52],[29,30,69,36]],
-    Bouclier:[[62,55],[70,45],19,6,2,-5,[38,60,54,53],null,[55,23,37,55]],
-    Nonos:[[43,45],[72,45],16,-2,3,-15,[32,51,64,59],null,[22,23,75,38]]
+    Pistolet:[[62,51],[68,54],15,1,7,5,[7,0,1],[88,39],[54,31,37,31]],
+    Double:[[62,57],[71,46],21,0,8,3,[0,0,1],[93,39],[11,29,85,36]],
+    Pompe:[[46,46],[70,51],21,4,12,2,[10,1,.9],[95,38],[26,29,72,28]],
+    Assaut:[[46,51],[72,48],18,3,6,4,[10,0,.9],[93,39],[28,24,68,38]],
+    AWP:[[43,48],[72,47],23,6,9,1,[9,0,.88],[98,39],[21,21,80,36]],
+    Roquettes:[[46,48],[69,48],23,-5,11,-4,[7,0,.9],[98,40],[21,25,80,31]],
+    Flammes:[[43,56],[66,57],20,3,4,2,[10,0,.9],[94,49],[23,33,78,32]],
+    Minigun:[[42,57],[63,37],25,-5,3,3,[12,0,.9],[94,52],[29,30,69,36]],
+    Bouclier:[[69,51],[72,43],19,6,2,-5,[0,0,1],null,[55,23,37,55]],
+    Nonos:[[45,47],[72,49],16,-2,3,-15,[11,2,.9],null,[22,23,75,38]]
   };
   const oldIcon=svgIcon;
   svgIcon=function(w){
@@ -89,7 +90,10 @@ const Stick = (() => {
     }
     return svg;
   };
-  const colors = { J: "#55caff", B: "#ff786f" };
+  // Akimbo : les deux dessins (fond, devant) sont ramenés devant le corps. L'icône garde leur place d'origine.
+  const akimbo=[[3,-4],[42,4]];
+  const colors = { J: "#55caff", B: "#ff786f" },
+    ombres = { J: "#2b8fc6", B: "#c64a48" }; // bras et jambe du fond
   function dogToken(v, hud) {
     const svg = document.createElementNS(ns, "svg");
     svg.setAttribute("viewBox", "0 0 100 100");
@@ -276,27 +280,44 @@ const Stick = (() => {
       <path d="M42 28l3-4h12l3 4z" fill="#fff" stroke-width="1.6"/>
       <path d="M71 3l2 5 6-1m-6 10-1-5-5 1" stroke="#ff4731" fill="none"/>
     </g>`;
-    const limb = (cls, width) =>
-      `<g class="${cls}" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="${dark}" stroke-width="${width + 4 + (dope ? (cls.startsWith("arm") ? 10 : 4) : 0)}"/><path stroke="${(perso && Visages.membre(v, cls)) || color}" stroke-width="${width + (dope ? (cls.startsWith("arm") ? 10 : 4) : 0)}"/>${dope ? '<path class="vein" stroke="#ff4d3a" stroke-width="1.6"/>' : ""}</g>`;
+    // Le corps est vu de profil. Bras et jambe du fond passent derrière, dans une teinte plus sombre.
+    // Bras, jambe et torse de devant partagent un seul contour : les traits noirs d'abord, les couleurs ensuite.
+    // Aucun trait ne barre donc le torse.
+    const ombre = ombres[v.t],
+      gros = { arm: dope ? 17 : 7, leg: dope ? 12 : 8 },
+      os = (m, c, plus = 0) => `<path data-m="${m}" stroke="${c}" stroke-width="${gros[m.slice(0, 3)] + plus}"/>`,
+      noir = (m) => os(m, dark, 4.6),
+      ton = (m, c) => (perso && Visages.membre(v, m)) || c, // un membre cybernétique est en métal
+      teinte = (m, c) => os(m, ton(m, c)),
+      veine = (m) => dope ? `<path data-m="${m}" stroke="#ff4d3a" stroke-width="1.6"/>` : "",
+      lignes = (d) => `<g fill="none" stroke-linecap="round" stroke-linejoin="round">${d}</g>`,
+      pied = (i, c) => `<path data-pied="${i}" stroke="${fast ? "#ffdc62" : ton(i ? "legR" : "legL", c)}" stroke-width="5.4"/>`,
+      buste = "M42.8 39Q42.8 33 50 33Q57.6 33 57.6 39L55.600 60Q50 64 44.400 60Z",
+      main = (cls, c) => `<circle class="${cls}" r="4.3" fill="${c}" stroke="${dark}" stroke-width="2"/>`;
     svg.innerHTML = `
     <ellipse cx="50" cy="82" rx="37" ry="7" fill="#05101999" stroke="${color}" stroke-width="2" class="baseRing"/>
     ${dope ? '<ellipse class="dopeAura" cx="50" cy="46" rx="43" ry="41" fill="#ff5a3c22" stroke="#ff6a3c" stroke-width="3"/>' : ""}
     <g class="faceDir"><g class="bodyPose">
-     ${limb("legL", 8)}${limb("legR", 8)}
-     <g class="torso">
+     ${lignes(noir("legR") + teinte("legR", dope ? color : ombre) + veine("legR") + pied(1, dope ? color : ombre))}
+     <g class="torso fond">
+     ${dope ? "" : lignes(noir("armR") + teinte("armR", ombre)) + main("handR", ton("armR", ombre))}
      ${jet ? Equipment.pack : gear ? `<g class="pack" stroke="${dark}" stroke-width="2.4"><rect x="28" y="33" width="17" height="25" rx="5" fill="${bomb ? "#ffcd53" : kit ? "#f7b751" : "#d78359"}"/><path d="M29 43h14M35 42v5" fill="none"/></g>` : ""}
      ${Equipment.worn(v)}
-     <path d="M50 32V61" stroke="${dark}" stroke-width="15"/>
-     <path d="M50 31V61" stroke="${color}" stroke-width="${dope ? 14 : 10}"/>
+     </g>
+     ${lignes(noir("legL"))}
+     <g class="torso contour">${dope ? "" : lignes(noir("armL"))}<path d="${buste}" stroke="${dark}" stroke-width="4.6" stroke-linejoin="round"/></g>
+     ${lignes(teinte("legL", color) + veine("legL") + pied(0, color))}
+     <g class="torso">
+     ${dope ? "" : lignes(teinte("armL", color))}
+     <path d="${buste}" fill="${color}"/>
      ${v.armor ? `<g class="plate">${v.armor>1 ? Equipment.art("Lourde",29,25,42) : Equipment.art("Légère",33,28,34)}</g>` : ""}
-     ${perso ? Visages.torse(v) : ""}<g class="helmet">${perso ? Visages.tete(v, color) : `<circle cx="50" cy="21" r="13.5" fill="${color}" stroke="${dark}" stroke-width="2.5"/><path d="M46 21h16" stroke="${dark}" stroke-linecap="round" stroke-width="7"/><path d="M54 19.8h6" stroke="${dope ? "#ff3b30" : "#fff"}" stroke-width="${dope ? 3 : 2}" stroke-linecap="round"/>`}</g>
-     ${dope ? angry : ""}
+     ${perso ? Visages.torse(v) : ""}<g class="helmet">${perso ? Visages.tete(v, color) : `<circle cx="50" cy="21" r="13.5" fill="${color}" stroke="${dark}" stroke-width="2.5"/><path d="M41 17.500Q43 12 48.500 10.800" fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round" opacity=".5"/><path d="M46 21h16" stroke="${dark}" stroke-linecap="round" stroke-width="7"/><path d="M54 19.8h6" stroke="${dope ? "#ff3b30" : "#fff"}" stroke-width="${dope ? 3 : 2}" stroke-linecap="round"/>`}</g>
+     ${dope ? lignes(["armL", "armR"].map((m) => noir(m) + teinte(m, color) + veine(m)).join("")) + angry : ""}
      ${v.inv.includes("Ceinture explosive") ? Equipment.art("Ceinture explosive",32,43,36) : ""}
-     ${limb("armL", 7)}${limb("armR", 7)}
      <g class="heldProp">${art[w]||art.Pistolet}</g>
-     <g fill="${color}" stroke="${dark}" stroke-width="2"><circle class="handL" r="4.3"/><circle class="handR" r="4.3"/></g>
-
-     <g class="extra"></g></g><g class="feet" fill="none" stroke="${fast ? "#ffdc62" : color}" stroke-width="5" stroke-linecap="round"><path/><path/></g>
+     <g class="avantBras">${lignes(noir("armA") + (dope ? "" : os("armA", ton("armL", color))))}</g>
+     ${main("handL", ton("armL", color))}${dope ? main("handR", color) : ""}
+     <g class="extra"></g></g>
     </g></g>
     <g class="cue"></g>
     ${hud ? tag(0, v.id.length > 2 ? 43 : 32, v.id, dark, color) + (bomb || kit ? tag(77, 23, bomb ? "B" : "K", "#ffdc78", dark) : "") : ""}`;
@@ -337,27 +358,29 @@ const Stick = (() => {
       nodes = {};
       for (const e of svg.querySelectorAll("[class]"))
         nodes[e.getAttribute("class")] = e;
+      nodes.torses = svg.querySelectorAll(".torso");
+      nodes.pieds = [0, 1].map((i) => svg.querySelector(`[data-pied="${i}"]`));
+      nodes.membres = {};
+      for (const e of svg.querySelectorAll("[data-m]")) (nodes.membres[e.dataset.m] ||= []).push(e);
       parts.set(svg, nodes);
     }
     const {
       faceDir,
       bodyPose,
-      torso,
+      torses,
       helmet,
-      legL,
-      legR,
-      armL,
-      armR,
+      membres,
+      pieds,
+      avantBras,
       handL,
       handR,
       heldProp,
       extra,
-      feet,
       cue,
     } = nodes;
     svg.dataset.motion = act;
     const w = svg.dataset.equip,
-      [[lx,ly],[rx,ry],width,tilt,kick,rest,elbows,tip] = poses[w] || poses.Pistolet;
+      [[lx,ly],[rx,ry],width,tilt,kick,rest,[px,py,taille],tip] = poses[w] || poses.Pistolet;
     const swing = sin(t * pi * 4),
       pulse = sin(t * pi),
       run = act === "run",
@@ -375,7 +398,8 @@ const Stick = (() => {
       R = [rx, ry],
       visual = "",
       effect = "",
-      hide = false;
+      hide = false,
+      devant = false; // avant-bras de devant par-dessus le visage
     const fast = svg.dataset.fast === "1";
     faceDir.setAttribute(
       "transform",
@@ -422,25 +446,26 @@ const Stick = (() => {
       if(w==="Flammes")flash=`<g transform="translate(93 49) scale(${pulse})"><path d="M0 0Q15 -16 29 -6L24 0 34 8Q16 14 0 0" fill="#ff7c37"/><path d="M0 0L17 -4L13 2L22 6Z" fill="#fff49c"/></g>`;
       else if(tip && phase<beat){
         const light=Math.max(0,1-(phase%1)*2.5);
-        const [x,y]=w==="Double"?(firing?[93,R[1]-11]:[45,L[1]-11]):tip;
+        const [x,y]=w==="Double"?(firing?[97,R[1]-11]:[88,L[1]-11]):tip;
         flash=`<g transform="translate(${x} ${y}) scale(${light})"><path d="M0 0L8 -9L8 -3L21 0L9 3L11 9Z" fill="#ffae37"/><path d="M0 0L6 -3L14 0L6 3Z" fill="#fff8d8"/></g>`;
       }
     }
     if (act === "knife") {
       hide = true;
       lean += 14 * pulse;
-      R = [58 + 29 * pulse, 54 - 9 * pulse];
+      L = [60 + 24 * pulse, 54 - 9 * pulse];
+      R = [66 - 4 * pulse, 52];
       visual =
-        `<g transform="translate(${R[0]} ${R[1]}) rotate(${-30+20*pulse})">${paint("M3 -4H24L17 3H3Z",ivory,2)}${trim("M5 -5V5",gold,3)}</g>`;
+        `<g transform="translate(${L[0]} ${L[1]}) rotate(${-30+20*pulse})">${paint("M3 -4H24L17 3H3Z",ivory,2)}${trim("M5 -5V5",gold,3)}</g>`;
     }
     if (act === "throw") {
       hide = true;
       const u = ease(t * 1.6);
-      R = [38 + 48 * u, 39 - 35 * sin((0.13 + u * 0.85) * pi)];
-      L = [34, 58];
+      L = [27 + 57 * u, 34 - 26 * sin(u * pi) + 12 * u];
+      R = [70 - 8 * u, 46 + 8 * u];
       lean += -9 + 20 * u;
       if (t < 0.32)
-        visual = Equipment.art(svg.dataset.projectile || "Explosive",R[0]-12,R[1]-16,24);
+        visual = Equipment.art(svg.dataset.projectile || "Explosive",L[0]-12,L[1]-16,24);
     }
     if (act === "hit" || act === "break") {
       lean -= 19 * sin(pi * Math.min(t * 2, 1));
@@ -462,8 +487,9 @@ const Stick = (() => {
     }
     if (act === "flash") {
       hide = true;
-      L = [38, 21];
-      R = [60, 24];
+      L = [59, 21];
+      R = [70, 33];
+      devant = true;
       lean += 6 * swing;
       for (let i = 0; i < 3; i++)
         effect +=
@@ -479,7 +505,7 @@ const Stick = (() => {
       drop = 14 * q;
       lean += 26 * q;
       L = [46, 69];
-      R = [61, 70 + 3 * swing];
+      R = [63, 70 + 3 * swing];
       if (act !== "pick")
         visual = Equipment.art(act==="plant" ? "Bombe" : "Kit",40,57,26);
       if (act !== "pick")
@@ -530,7 +556,8 @@ const Stick = (() => {
     }else angle=0;
     const strong = svg.classList.contains("doped");
     if (w==="Pompe") heldProp.querySelector("[data-slide]").setAttribute("transform",`translate(${slide} 0)`);
-    if(flash)visual+=`<g transform="translate(${ax} ${ay}) rotate(${angle} 50 50)">${flash}</g>`;
+    const prise=`translate(${ax} ${ay}) rotate(${angle} 50 50) translate(${50+px} ${50+py}) scale(${taille}) translate(-50 -50)`;
+    if(flash)visual+=`<g transform="${prise}">${flash}</g>`;
     const covered=w==="Bouclier"&&!hide&&!strong;
     handL.style.visibility=handR.style.visibility=covered?"hidden":"visible";
     if (strong) {
@@ -555,28 +582,25 @@ const Stick = (() => {
         if (run && Math.abs(stride)<.36) effect += '<path d="M9 80l11-3m57 1 12 3M5 74l9 1" stroke="#ffe0a2" stroke-width="4"/>';
       }
     }
-    const path = (g, d) => {
-      for (const child of g.children) child.setAttribute("d", d);
+    const path = (m, d) => {
+      for (const e of membres[m] || []) e.setAttribute("d", d);
     };
     bodyPose.setAttribute(
       "transform",
       `translate(${dx} ${dy}) rotate(${rot} 50 61)`,
     );
-    torso.setAttribute(
-      "transform",
-      `translate(0 ${drop}) rotate(${lean} 50 60)`,
-    );
+    for (const e of torses) e.setAttribute("transform", `translate(0 ${drop}) rotate(${lean} 50 60)`);
     helmet.setAttribute("transform", `rotate(${-lean * 0.55} 50 21)`);
-    for (const [i, leg] of [legL, legR].entries()) {
+    for (const [i, leg] of ["legL", "legR"].entries()) {
       const sign = i ? 1 : -1,
         step = run ? swing * sign * stride : 0;
       const x = 50 + sign * (strong ? 18 : width) + step * (strong?13:Math.min(14,33-width)),
         y = 81 - (run ? Math.max(0,sign*Math.cos(t*pi*4))*12*stride : 0);
       path(
         leg,
-        `M50 ${59 + drop}L${50 + sign * (strong ? 19 : width * 0.64) + drop * 0.68 + step * 7} ${69 + drop * 0.4 - Math.max(0, step) * 10}L${x} ${y}h${sign * 6}`,
+        `M50 ${59 + drop}L${50 + sign * (strong ? 19 : width * 0.64) + drop * 0.68 + step * 7} ${69 + drop * 0.4 - Math.max(0, step) * 10}L${x} ${y}h${strong ? sign * 6 : 6}`,
       );
-      feet.children[i].setAttribute("d", `M${x - 2} ${y}h${sign * 9}`);
+      pieds[i].setAttribute("d", `M${x - (strong ? 2 : 1)} ${y}h${strong ? sign * 9 : 8}`);
       if (fast && run)
         visual +=
           '<path d="M' +
@@ -586,27 +610,38 @@ const Stick = (() => {
           'h15" stroke="#ffdd74" stroke-width="3"/>';
     }
     for (const [i, [x, y]] of [L, R].entries()) {
-      const a = (angle * pi) / 180;
-      const gx = 50 + ax + (x - 50) * Math.cos(a) - (y - 50) * sin(a),
-        gy = 50 + ay + (x - 50) * sin(a) + (y - 50) * Math.cos(a),
+      const a = (angle * pi) / 180,
+        tenu = !hide,
+        hx = tenu ? px + (x - 50) * taille : x - 50,
+        hy = tenu ? py + (y - 50) * taille : y - 50;
+      const gx = 50 + ax + hx * Math.cos(a) - hy * sin(a),
+        gy = 50 + ay + hx * sin(a) + hy * Math.cos(a),
         hand = i ? handR : handL;
-      if (!strong && w === "Double")
-        heldProp.children[i].style.translate = "0 " + (y - (i ? ry : ly)) + "px";
-      const elbowX=hide?(gx+50)/2+(i?8:-10):elbows[i*2]+.45*(gx-(i?rx:lx));
-      const elbowY=hide?(gy+37)/2+7:elbows[i*2+1]+.55*(gy-(i?ry:ly));
+      if (!strong && w === "Double") {
+        const [ex, ey] = akimbo[1 - i];
+        heldProp.children[1 - i].style.translate = `${ex}px ${ey + y - (i ? ry : ly)}px`;
+      }
+      // Bras de longueur constante : le coude se place tout seul entre l'épaule et la main.
+      const ex = i ? 54 : 50, ey = 39.5,
+        vx = gx - ex, vy = gy - ey,
+        dist = Math.hypot(vx, vy) || 1,
+        os = Math.max(13.5, dist / 2 + 0.3),
+        pli = Math.sqrt(os * os - (dist * dist) / 4) * (vx < -6 ? -1 : 1),
+        cx = ex + vx / 2 - (vy / dist) * pli,
+        cy = ey + vy / 2 + (vx / dist) * pli;
       path(
-        i ? armR : armL,
-        strong ? `M${i?71:29} 36Q${i?94:6} ${(gy+24)/2} ${gx} ${gy}` :
-        `M${i?53:47} 37L${elbowX} ${elbowY}L${gx} ${gy}L${gx} ${gy}`,
+        i ? "armR" : "armL",
+        strong ? `M${i?71:29} 36Q${i?94:6} ${(gy+24)/2} ${gx} ${gy}` : `M${ex} ${ey}L${cx} ${cy}L${gx} ${gy}`,
       );
+      if (!i) {
+        avantBras.style.display = devant && !strong ? "" : "none";
+        path("armA", `M${cx} ${cy}L${gx} ${gy}`);
+      }
       hand.setAttribute("cx", gx);
       hand.setAttribute("cy", gy);
     }
     heldProp.style.opacity = hide ? "0" : "1";
-    heldProp.setAttribute(
-      "transform",
-      `translate(${ax} ${ay}) rotate(${angle} 50 50)`,
-    );
+    heldProp.setAttribute("transform", prise);
     if (w === "Nonos" && act === "shoot")
       for (let i = 0; i < 2; i++)
         effect +=
