@@ -50,7 +50,7 @@ Réglée le 23 décembre. Référence : l'IA qui anticipe (`campagne/ia.js`), de
 | Dangereuse | 4 | 8 | 5, niveau 10 | 53 % | 55 % |
 | Suicidaire | 5 | 14 | 5, niveau 16 | 36 % | 55 % |
 
-Marge d'erreur : 5 à 12 points. Agents équipés sans limite de budget. Une escouade de niveau 25 gagnait environ 3 missions suicidaires sur 4 (32 missions, avant le dernier allègement du calcul de l'IA).
+Marge d'erreur : 5 à 12 points. Agents équipés sans limite de budget. Une escouade de niveau 25 gagne 28 missions suicidaires sur 32.
 
 - **Ordres ennemis** : avant, toute la troupe se partageait 2 actions par tour, à 3 comme à 15. C'était la cause d'une fin de campagne trop facile. Valeurs : `Missions.DIFF`.
 - **Facile, Normal, Difficile** : même intelligence, force de la troupe ×0,75, ×1, ×1,3 (`Campagne.EFFECTIF`).
