@@ -1,8 +1,13 @@
 # État partagé du projet
 
-Mis à jour le 22 décembre 2026.
+Mis à jour le 24 décembre 2026.
 
 ## Maintenant
+
+- **Nouvelle interface du 1 contre 1 (24 décembre, branche `claude/interface-duel`, page d'essai, pas publiée)** : menu de l'escarmouche, salon en ligne, boutique, passage d'écran, placement, combat, fin de manche et de match, règles, nouveautés, spectateur.
+  - `site/public/duel.js` construit les écrans, `site/public/duel.css` leur style, limité à `body.duel` (absent en mission). `duel.js` réorganise ce que dessine `render()` dans `site/gabarits/index.html` ; les actions et les règles restent où elles étaient.
+  - À garder en tête : `duel.js` retrouve certains éléments de l'ancien rendu par leur classe ou leur texte de bouton. Si on renomme un bouton du menu dans le gabarit, adapter `menuDuel`.
+  - Pas encore essayé par Gabin, ni sur un vrai téléphone ou une vraie tablette.
 
 - **Campagne « Guerre secrète », phase 2 RPG (22 décembre, branche `claude/guerre-secrete-rpg`, publié le 24 décembre avec l'accord de Gabin, encore à l'essai)** : agents à identité persistante, traits, niveaux, aptitudes, implants, stress, mise à terre, base à dix salles, Recrut-O-Matic, laboratoire, campagne de démonstration. Branche construite par-dessus la phase 1. Détails, contenu exact et liste de ce qui n'existe pas : `docs/CAMPAGNE-RPG.md`.
   - Escarmouche, multijoueur, spectateur : inchangés (80 parties de référence identiques). Le cerveau Rust n'a pas été modifié et ne joue pas la campagne.

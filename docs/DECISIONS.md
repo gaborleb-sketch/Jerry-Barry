@@ -1,5 +1,14 @@
 # Décisions du projet
 
+## 24 décembre 2026 — Nouvelle interface du 1 contre 1 (en test)
+
+- Demande de Gabin : refaire toute l'interface du 1 contre 1 hors campagne, en suivant les consignes « interface qui ne fait pas générée par une IA ». Pas de fusion dans `main` sans son accord.
+- **Idée retenue : l'écran prend la couleur du camp qui joue.** Bleu = Jerry, rouge = Barry, béton = personne (menu). Le noir marque ce qui est choisi, le blanc ce qu'on peut toucher, le jaune le geste attendu. Pas d'autre couleur en dehors du plateau. Écartées : l'affiche de match et la planche en carton.
+- Deux polices livrées avec le jeu (`site/public/polices/`, licence libre OFL) : Protest Strike pour les titres, Barlow pour le reste. Rien sous 13 px. Phrases courtes, pas d'infos collées avec « · ».
+- Téléphone : plateau, équipe et actions d'abord ; camp adverse, journal, comptes et légende plus bas.
+- Aucune règle changée. Une reddition s'affiche enfin comme telle à la fin de la manche (avant : « Équipe adverse éliminée »).
+- L'accueil, la campagne et ses combats gardent leur apparence : tout le style est limité à `body.duel`. Les fenêtres Règles et Nouveautés, communes aux deux, changent partout.
+
 ## 24 décembre 2026 — Mise en ligne de la Guerre secrète
 
 - Accord explicite de Gabin : publier tout ce qui était sur la page d'essai (campagne phases 1 et 2, difficulté, personnages redessinés, rythmes, tir réaliste, retour en arrière). La refonte de l'interface n'en fait pas partie.
