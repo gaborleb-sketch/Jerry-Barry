@@ -1,5 +1,10 @@
 # Décisions du projet
 
+## 24 décembre 2026 — Mise en ligne de la Guerre secrète
+
+- Accord explicite de Gabin : publier tout ce qui était sur la page d'essai (campagne phases 1 et 2, difficulté, personnages redessinés, rythmes, tir réaliste, retour en arrière). La refonte de l'interface n'en fait pas partie.
+- Vérifié avant : salon à deux navigateurs en temps réel, reprise d'un salon et d'une partie locale commencés sur l'ancienne version.
+
 ## 15 décembre 2026 — Deux joueurs sur la tablette : retour en arrière et triche (phase de test)
 
 - Demande de Gabin : un bouton pour annuler ses dernières actions et un panneau de triche en partie à deux.

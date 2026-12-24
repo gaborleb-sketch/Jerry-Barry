@@ -32,7 +32,7 @@ body.ecranOuvert{overflow:hidden}
 .eclair .b1{animation-delay:.9s}.eclair .b2{animation-delay:1.8s}.eclair .b3{animation-delay:2.5s}
 .accueil .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
 .accueil .etincelles i{position:absolute;width:7px;height:7px;background:#ffe58a;opacity:0;transform:rotate(45deg)}
-.accueil .titre{position:absolute;inset:5% 0 auto;margin:0;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:3vw;font-size:clamp(44px,min(13vw,21vh),190px);line-height:.9;font-weight:800;text-transform:uppercase;letter-spacing:-.01em;pointer-events:none;transition:font-size .5s,inset .5s}
+.accueil .titre{position:absolute;inset:5% 0 auto;margin:0;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:3vw;font-size:clamp(34px,min(11vw,21vh),190px);line-height:.9;font-weight:800;text-transform:uppercase;letter-spacing:-.01em;pointer-events:none;transition:font-size .5s,inset .5s}
 .accueil .titre span{color:#fff;text-shadow:.045em .045em 0 #07121b}
 .accueil .titre span:first-child{text-align:right}
 .accueil .titre small{font-size:max(.2em,13px);font-weight:700;letter-spacing:.04em;text-transform:none;background:#0b1319;color:var(--or);padding:.35em .8em;transform:rotate(-8deg)}
@@ -98,7 +98,7 @@ body.ecranOuvert{overflow:hidden}
 @media (orientation:portrait),(max-width:700px){
  .accueil .heros{width:min(56vw,50vh);bottom:13%}
  .accueil .champJ .heros{left:-5%}.accueil .champB .heros{right:-5%}
- .accueil .titre{inset:8% 0 auto;font-size:clamp(34px,12.2vw,120px);gap:2vw}
+ .accueil .titre{inset:8% 0 auto;font-size:clamp(30px,10.6vw,120px);gap:2vw}
  .accueil .soldat{width:19vw}
  .accueil .champJ .s0,.accueil .champB .s0{bottom:56%}.accueil .champJ .s1,.accueil .champB .s1{bottom:63%}.accueil .champJ .s2,.accueil .champB .s2{bottom:58%}
  .accueil .entrees{grid-template-columns:1fr;height:auto;width:min(620px,88vw);top:58%}

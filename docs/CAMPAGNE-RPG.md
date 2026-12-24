@@ -1,6 +1,6 @@
 # Campagne « Guerre secrète », phase 2 RPG
 
-22 décembre 2026. Branche `claude/guerre-secrete-rpg`, posée sur la phase 1 (`claude/guerre-secrete`). **En test : ne pas publier sans l'accord de Gabin.**
+Commencée le 22 décembre 2026, publiée le 24 décembre avec l'accord de Gabin. Encore à l'essai : l'équilibrage attend ses retours.
 
 L'escarmouche, le multijoueur et le mode spectateur n'utilisent rien de tout ça : le moteur RPG ne s'allume que si `s.mission.rpg` existe.
 
