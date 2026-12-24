@@ -138,6 +138,8 @@ pub struct State {
   pub units: Vec<Unit>, pub effects: Vec<Effect>, pub pending: Vec<Pending>, pub drops: Vec<Drop>,
   pub lost: Vec<Lost>, pub seq: u16, pub settled: bool,
   pub pieges: Vec<Piege>, pub posees: Cells,
+  /// mode réaliste (15 décembre) : les armes à feu tirent à 360°, portée en cercle (site/regles/regles.js, `realiste`)
+  pub realiste: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -174,21 +176,31 @@ impl State {
   pub fn humans_alive(&self, t: u8) -> usize { self.units.iter().filter(|u| u.team == t && !u.dog() && u.alive()).count() }
   fn src_team(&self, s: Src) -> u8 { match s { Src::U(i) => self.units[i].team, Src::T(t) => t } }
 
+  /// Ligne de tir (site/regles/regles.js, `ray`) ; `libre` : cible hors alignement permise (mode réaliste).
   pub fn ray(&self, ax: i32, ay: i32, aid: Option<usize>, bx: i32, by: i32, range: i32, through: bool, smoke: bool, empty: bool) -> bool {
-    if !inside(bx, by) || !aligned(ax, ay, bx, by) || dist(ax, ay, bx, by) == 0 || dist(ax, ay, bx, by) > range { return false }
-    let (dx, dy) = ((bx - ax).signum(), (by - ay).signum());
-    let (mut x, mut y) = (ax, ay);
+    self.ray_libre(ax, ay, aid, bx, by, range, through, smoke, empty, false)
+  }
+  pub fn ray_libre(&self, ax: i32, ay: i32, aid: Option<usize>, bx: i32, by: i32, range: i32, through: bool, smoke: bool, empty: bool, libre: bool) -> bool {
+    if !inside(bx, by) || (!libre && !aligned(ax, ay, bx, by)) || dist(ax, ay, bx, by) == 0 { return false }
+    // mode réaliste : portée en cercle (dx² + dy² ≤ portée²)
+    if if libre { (bx - ax).pow(2) + (by - ay).pow(2) > range * range } else { dist(ax, ay, bx, by) > range } { return false }
+    let (nx, ny, sx, sy) = ((bx - ax).abs(), (by - ay).abs(), (bx - ax).signum(), (by - ay).signum());
+    let (mut x, mut y, mut ix, mut iy) = (ax, ay, 0, 0);
     if !smoke && self.effect(x, y, false) { return false }
-    let d = dist(ax, ay, bx, by);
-    for i in 1..=d {
-      let (nx, ny) = (x + dx, y + dy);
-      if self.solid(nx, ny) && !(empty && i == d && inside(nx, ny) && self.crates.has(idx(nx, ny))) { return false }
+    while ix < nx || iy < ny {
+      let c = (1 + 2 * ix) * ny - (1 + 2 * iy) * nx;
+      let (dx, dy) = (if c <= 0 { sx } else { 0 }, if c >= 0 { sy } else { 0 });
+      if dx != 0 { ix += 1 }
+      if dy != 0 { iy += 1 }
+      let (nx2, ny2) = (x + dx, y + dy);
+      let fin = ix == nx && iy == ny;
+      if self.solid(nx2, ny2) && !(empty && fin && inside(nx2, ny2) && self.crates.has(idx(nx2, ny2))) { return false }
       if dx != 0 && dy != 0 {
-        if blocked(x, y, nx, y) || blocked(x, y, x, ny) || blocked(nx, y, nx, ny) || blocked(x, ny, nx, ny) || (self.solid(nx, y) && self.solid(x, ny)) { return false }
-      } else if blocked(x, y, nx, ny) { return false }
-      if !smoke && self.effect(nx, ny, false) { return false }
-      if !through && i < d { if let Some(w2) = self.at(nx, ny, aid) { if aid.map(|a| self.units[a].team) != Some(self.units[w2].team) { return false } } }
-      x = nx; y = ny;
+        if blocked(x, y, nx2, y) || blocked(x, y, x, ny2) || blocked(nx2, y, nx2, ny2) || blocked(x, ny2, nx2, ny2) || (self.solid(nx2, y) && self.solid(x, ny2)) { return false }
+      } else if blocked(x, y, nx2, ny2) { return false }
+      if !smoke && self.effect(nx2, ny2, false) { return false }
+      if !through && !fin { if let Some(w2) = self.at(nx2, ny2, aid) { if aid.map(|a| self.units[a].team) != Some(self.units[w2].team) { return false } } }
+      x = nx2; y = ny2;
     }
     true
   }
@@ -332,7 +344,7 @@ impl State {
     if u.w == ROQUETTES && kind != 1 {
       match self.at(px, py, Some(ui)) { Some(f) if self.units[f].team != u.team => {}, _ => return false }
     }
-    if !u.alive() || !inside(px, py) || !aligned(u.x, u.y, px, py) || dist(u.x, u.y, px, py) == 0 { return false }
+    if !u.alive() || !inside(px, py) || (!aligned(u.x, u.y, px, py) && !self.realiste) || dist(u.x, u.y, px, py) == 0 { return false }
     if kind == 3 { return !u.dog() && u.dope > 0 && !u.tase && self.at(px, py, Some(ui)).is_some() && dist(u.x, u.y, px, py) == 1 && self.ray(u.x, u.y, Some(ui), px, py, 1, false, true, false) }
     if u.gene() { return false }
     let v = self.at(px, py, Some(ui));
@@ -344,8 +356,11 @@ impl State {
     }
     if u.blind > 0 || !u.loaded { return false }
     if u.w == AWP && self.live(enemy(u.team)).any(|e| dist(u.x, u.y, self.units[e].x, self.units[e].y) <= 1) { return false }
-    if u.w == FLAMMES { return dist(u.x, u.y, px, py) <= 3 && self.ray(u.x, u.y, Some(ui), px, py, 3, true, true, false) }
-    (u.w == ROQUETTES || v.is_some()) && self.ray(u.x, u.y, Some(ui), px, py, w(u.w).r, false, false, u.w == ROQUETTES)
+    if u.w == FLAMMES {
+      if self.realiste { let k = idx(px, py) as u16; return self.ligne_flammes(u.x, u.y, px, py).contains(&k) }
+      return dist(u.x, u.y, px, py) <= 3 && self.ray(u.x, u.y, Some(ui), px, py, 3, true, true, false)
+    }
+    (u.w == ROQUETTES || v.is_some()) && self.ray_libre(u.x, u.y, Some(ui), px, py, w(u.w).r, false, false, u.w == ROQUETTES, self.realiste)
   }
   fn explosion(&mut self, px: i32, py: i32, src: Src, d: i32) {
     let cells = self.area(px, py);
@@ -357,8 +372,38 @@ impl State {
     for v in VEHICLES { if v.iter().any(|&(x, y)| destroyed.has(idx(x, y))) { for &(x, y) in v.iter() { destroyed.set(idx(x, y)) } } }
     for i in destroyed.iter().collect::<Vec<_>>() { self.crates.clear(i); self.posees.clear(i) }
   }
+  /// mode réaliste : cases brûlées par le lance-flammes (site/regles/regles.js, `ligneFlammes`)
+  pub fn ligne_flammes(&self, ax: i32, ay: i32, px: i32, py: i32) -> Vec<u16> {
+    let (nx, ny, sx, sy) = ((px - ax).abs(), (py - ay).abs(), (px - ax).signum(), (py - ay).signum());
+    let mut out = vec![];
+    if nx == 0 && ny == 0 { return out }
+    let (mut x, mut y, mut ix, mut iy) = (ax, ay, 0, 0);
+    loop {
+      let c = (1 + 2 * ix) * ny - (1 + 2 * iy) * nx;
+      let (dx, dy) = (if c <= 0 { sx } else { 0 }, if c >= 0 { sy } else { 0 });
+      let (x2, y2) = (x + dx, y + dy);
+      if (x2 - ax).pow(2) + (y2 - ay).pow(2) > 9 || self.solid(x2, y2) { break }
+      if dx != 0 && dy != 0 {
+        if blocked(x, y, x2, y) || blocked(x, y, x, y2) || blocked(x2, y, x2, y2) || blocked(x, y2, x2, y2) || (self.solid(x2, y) && self.solid(x, y2)) { break }
+      } else if blocked(x, y, x2, y2) { break }
+      if dx != 0 { ix += 1 }
+      if dy != 0 { iy += 1 }
+      x = x2; y = y2;
+      out.push(idx(x, y) as u16);
+    }
+    out
+  }
   fn fire_line(&mut self, ui: usize, px: i32, py: i32) {
     let u = self.units[ui];
+    if self.realiste {
+      let mut cells = Cells::default();
+      for k in self.ligne_flammes(u.x, u.y, px, py) {
+        cells.set(k as usize);
+        if let Some(v) = self.at((k % 17) as i32, (k / 17) as i32, None) { self.damage(v, 1, Src::U(ui), false, false, None, true) }
+      }
+      self.effects.push(Effect { fire: true, molotov: false, fd: direction(u.x, u.y, px, py), owner: u.team, left: 2, src: ui as i32, cells });
+      return;
+    }
     let (dx, dy) = ((px - u.x).signum(), (py - u.y).signum());
     let mut cells = Cells::default();
     for i in 1..=3 {
@@ -396,7 +441,7 @@ impl State {
     let mut best: Option<usize> = None;
     for v in self.live(enemy(u.team)) {
       let e = &self.units[v];
-      if direction(u.x, u.y, e.x, e.y) != direction_to_watch || !self.can_attack(ui, e.x, e.y, 0) { continue }
+      if direction(u.x, u.y, e.x, e.y) != direction_to_watch || !aligned(u.x, u.y, e.x, e.y) || !self.can_attack(ui, e.x, e.y, 0) { continue }
       best = match best { None => Some(v), Some(b) => {
         let (db, dv) = (dist(u.x, u.y, self.units[b].x, self.units[b].y), dist(u.x, u.y, e.x, e.y));
         if dv < db || dv == db && e.key() < self.units[b].key() { Some(v) } else { Some(b) } } };
@@ -696,6 +741,17 @@ impl State {
           }
         }
       }
+      // mode réaliste : tirs hors des 8 directions (toute case du carré de portée, can_attack décide)
+      if self.realiste {
+        let r = w(u.w).r.max(1);
+        for dy in -r..=r { for dx in -r..=r {
+          let (px, py) = (u.x + dx, u.y + dy);
+          if !inside(px, py) || aligned(u.x, u.y, px, py) || !self.can_attack(ui, px, py, 0) { continue }
+          let p = idx(px, py) as u16;
+          out.push(Act::Attack { u: a, p, kind: 0 });
+          if u.w == ASSAUT && self.ap >= 2 { out.push(Act::Attack { u: a, p, kind: 2 }) }
+        } }
+      }
     }
     if self.can_pass() { out.push(Act::End) }
     out
@@ -737,7 +793,7 @@ impl State {
       DOPANT | CEINTURE => ici,
       TROUSSE => v.map_or(false, |v| { let v = &self.units[v]; v.team == u.team && v.hp - v.dope_hp < if v.dog() { 1 } else { 2 } }) && self.voisin(u.x, u.y, px, py),
       TASER => v.map_or(false, |v| self.units[v].team != u.team) && dist(u.x, u.y, px, py) == 1 && self.ray(u.x, u.y, Some(ui), px, py, 1, false, true, false),
-      LASSO => v.is_some() && dist(u.x, u.y, px, py) <= 3 && self.ray(u.x, u.y, Some(ui), px, py, 3, false, false, false),
+      LASSO => v.is_some() && dist(u.x, u.y, px, py) <= 3 && self.ray_libre(u.x, u.y, Some(ui), px, py, 3, false, false, false, self.realiste),
       BARBELES | MINE | CAISSE => self.case_pose(ui, px, py, k),
       BRECHE => self.voisin(u.x, u.y, px, py) && ((self.crates.has(idx(px, py)) && !VEHICLES.iter().any(|v| v.iter().any(|&(a, b)| (a, b) == (px, py)))) || self.piege_en(px, py).is_some()),
       JETPACK => !ici && man(u.x, u.y, px, py) <= u.mobility() && !self.solid(px, py) && self.at(px, py, None).is_none(),
@@ -882,6 +938,7 @@ pub fn ser(s: &State) -> String {
   for q in &s.pieges { o.extend([q.mine as i32, q.x, q.y, q.owner as i32, q.arme as i32, q.src].map(|x| x.to_string())) }
   let po: Vec<usize> = s.posees.iter().collect(); o.push(po.len().to_string()); o.extend(po.iter().map(|x| x.to_string()));
   for u in &s.units { o.extend([u.dope, u.dope_hp, u.tase as i32, u.tase_move as i32].map(|x| x.to_string())) }
+  if s.realiste { o.push("1".into()) }
   o.join(" ")
 }
 pub fn parse_state(text: &str) -> Option<State> {
@@ -889,7 +946,7 @@ pub fn parse_state(text: &str) -> Option<State> {
   let mut g = || -> Option<i32> { it.next()? };
   let mut s = State { round: g()?, score: [g()?, g()?], money: [g()?, g()?], attack: g()? as u8, turn: g()? as u8, ap: g()?, stage: g()? as u8,
     rwinner: g()?, winner: g()?, clock: [g()?, g()?], brief: g()? == 1, bomb: None, crates: Cells::default(),
-    units: vec![], effects: vec![], pending: vec![], drops: vec![], lost: vec![], seq: 0, settled: false, pieges: vec![], posees: Cells::default() };
+    units: vec![], effects: vec![], pending: vec![], drops: vec![], lost: vec![], seq: 0, settled: false, pieges: vec![], posees: Cells::default(), realiste: false };
   let (bx, by) = (g()?, g()?); if bx >= 0 { s.bomb = Some((bx, by)) }
   for _ in 0..g()? { s.crates.set(g()? as usize) }
   for _ in 0..g()? {
@@ -913,5 +970,7 @@ pub fn parse_state(text: &str) -> Option<State> {
   for _ in 0..g().unwrap_or(0) { s.pieges.push(Piege { mine: g()? == 1, x: g()?, y: g()?, owner: g()? as u8, arme: g()? == 1, src: g()? }) }
   for _ in 0..g().unwrap_or(0) { s.posees.set(g()? as usize) }
   for u in s.units.iter_mut() { u.dope = g().unwrap_or(0); u.dope_hp = g().unwrap_or(0); u.tase = g().unwrap_or(0) == 1; u.tase_move = g().unwrap_or(0) == 1 }
+  // mode réaliste (15 décembre) : un « 1 » final, absent sinon
+  s.realiste = g().unwrap_or(0) == 1;
   Some(s)
 }

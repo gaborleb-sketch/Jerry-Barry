@@ -21,6 +21,7 @@ module.exports=E=>{
   const pg=s.pieges||[];o.push(pg.length);for(const q of pg)o.push(q.k==='Mine'?1:0,q.x,q.y,T(q.owner),+!!q.arme,uix(q.source));
   const po=(s.posees||[]).map(k=>{let [x,y]=k.split(',').map(Number);return y*17+x}).sort((a,b)=>a-b);o.push(po.length,...po);
   for(const u of s.units)o.push(u.dope||0,u.dopeHp||0,u.tase?1:0,+!!u.taseMove);
+  if(s.realiste===true)o.push(1); // mode réaliste (15 décembre)
   return o.join(' ')
  }
  function actText(s,a){

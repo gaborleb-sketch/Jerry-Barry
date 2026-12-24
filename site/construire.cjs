@@ -42,6 +42,10 @@ for (const [gabarit, sortie] of sorties) {
     resultat = resultat.replace('/*@@CERVEAU_WEB@@*/', () => cerveauWeb());
     if (resultat.split('/*@@COMPTEUR_TOURS@@*/').length !== 2) throw new Error('index.html : marqueur COMPTEUR_TOURS manquant');
     resultat = resultat.replace('/*@@COMPTEUR_TOURS@@*/', () => fs.readFileSync(path.join(ici, 'gabarits/compteur-tours.js'), 'utf8'));
+    // Mode campagne « Guerre secrète » et écran d'accueil (site/campagne/)
+    if (resultat.split('/*@@CAMPAGNE@@*/').length !== 2) throw new Error('index.html : marqueur CAMPAGNE manquant');
+    resultat = resultat.replace('/*@@CAMPAGNE@@*/', () =>
+      require('./campagne/ordre.json').page.map(f => fs.readFileSync(path.join(ici, 'campagne', f + '.js'), 'utf8')).join('\n'));
   }
   fs.mkdirSync(path.dirname(path.join(ici, sortie)), { recursive: true });
   fs.writeFileSync(path.join(ici, sortie), resultat);

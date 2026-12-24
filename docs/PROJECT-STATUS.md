@@ -1,8 +1,21 @@
 # État partagé du projet
 
-Mis à jour le 15 décembre 2026.
+Mis à jour le 22 décembre 2026.
 
 ## Maintenant
+
+- **Campagne « Guerre secrète », phase 2 RPG (22 décembre, branche `claude/guerre-secrete-rpg`, publié le 24 décembre avec l'accord de Gabin, encore à l'essai)** : agents à identité persistante, traits, niveaux, aptitudes, implants, stress, mise à terre, base à dix salles, Recrut-O-Matic, laboratoire, campagne de démonstration. Branche construite par-dessus la phase 1. Détails, contenu exact et liste de ce qui n'existe pas : `docs/CAMPAGNE-RPG.md`.
+  - Escarmouche, multijoueur, spectateur : inchangés (80 parties de référence identiques). Le cerveau Rust n'a pas été modifié et ne joue pas la campagne.
+  - Personnages redessinés le 23 décembre (`site/public/stick.js`, commun à tout le jeu) : corps de profil, un seul contour pour le torse, le bras et la jambe de devant, membres du fond derrière et plus sombres, coudes calculés à partir d'une longueur de bras fixe. Seul l'affichage change. À voir dans `/?studio=1`.
+  - Difficulté réglée le 23 décembre sur l'IA qui anticipe : tableau et limites dans `docs/CAMPAGNE-RPG.md`. À confirmer par Gabin en jouant.
+
+- **Campagne « Guerre secrète », phase 1 (20 décembre, branche `claude/guerre-secrete`, publié le 24 décembre avec l'accord de Gabin, encore à l'essai)** : écran d'accueil animé, menu principal (Guerre secrète, Escarmouche, Paramètres), création de campagne, quartier général, armurerie, recrutement, sauvegardes multiples dans le navigateur, missions de démonstration de 3 à 15 ennemis sur deux cartes (14 × 11 et 22 × 16), renforts. Branche construite par-dessus `claude/modes-rythme-realiste` (PR #26, pas encore fusionnée).
+  - Moteur : section « MISSIONS » à la fin de `site/regles/regles.js`. Tout passe par `s.mission` ; sans lui, rien ne change (80 parties de référence identiques).
+  - Campagne : `site/campagne/` (`missions.js` cartes et missions, `campagne.js` données et sauvegardes, `ia.js` adversaire, `interface.js` et `accueil.js` écrans), style dans `site/public/campagne.css`.
+  - Tests : `site/tests/campagne.mjs` (3v3, 3v5, 5v10, 5v15, sous-effectif, renforts, sauvegarde), lancés par `npm test` et GitHub.
+  - À décider : règles Ironman, mort des agents, limite d'agents possédés, actions des grandes équipes ennemies, chiens en campagne.
+
+- **Rythme et tir réaliste (15 décembre, branche `claude/modes-rythme-realiste`, publié le 24 décembre, encore à l'essai)** : rythme rapide / moyen / lent pour le chronomètre (3, 5, 10 min) et le compteur de tours (20, 30, 40) ; mode « tir réaliste » où les armes à feu tirent à 360° dans un cercle de rayon égal à la portée (AK : 48 cases). Règles dans `site/regles/regles.js`, recopiées dans `cerveau/src/engine.rs`. Tests : `cerveau/js/test-modes.cjs`. Détails dans `docs/DECISIONS.md`.
 
 - **Se rendre + Barry objets (15 décembre, branche `claude/abandon-ia-objets`, page d'essai avant fusion)** : bouton « Se rendre », Barry se rend seulement sans aucune chance, ne bloque plus devant mines et surveillances, chiens en trop (4 Nonos ou plus) corrigés. Détails dans `docs/DECISIONS.md`.
 

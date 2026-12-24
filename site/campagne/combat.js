@@ -1,0 +1,230 @@
+// CAMPAGNE — habillage RPG de l'écran de combat commun : objectifs, mise à terre, stress, actions personnelles,
+// aptitudes, prévision des dégâts. Lit l'état du moteur, ne le modifie jamais (sauf par Rpg.activer, sur un bouton).
+const CombatRpg = (() => {
+  const nom = id => {
+    const u = unit(id);
+    return u?.nom || id;
+  };
+  const caseDe = (app, x, y) => app.querySelector(`.board [data-pos="${x},${y}"]`);
+  const ICONES = {
+    terminal: '<rect x="4" y="5" width="24" height="17" rx="2"/><path d="M11 28h10M16 22v6M9 11l4 3-4 3M16 17h6"/>', dossier: '<path d="M3 8h10l3 4h13v15H3Z"/><path d="M9 19h14"/>',
+    otage: '<circle cx="16" cy="8" r="5"/><path d="M16 13v10M16 23l-6 7M16 23l6 7M7 17h18M9 14l-2 6M23 14l2 6"/>', coffre: '<rect x="4" y="7" width="24" height="20" rx="2"/><circle cx="16" cy="17" r="5"/><path d="M16 12v5l3 2"/>',
+    sortie: '<path d="M5 4h13v24H5ZM18 16h11M24 11l5 5-5 5"/>'
+  };
+  const icone = k => {
+    const e = el('span', '', 'marqueur m-' + k);
+    e.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true">${ICONES[k]}</svg>`;
+    return e;
+  };
+  // état de l'objectif, en une phrase courte
+  function objectif(m) {
+    const pts = (m.points || []).filter(p => !p.bonus),
+      bonus = (m.points || []).filter(p => p.bonus && !p.fait);
+    let t = m.objectif || 'Éliminer tous les ennemis.';
+    if (m.type === 'sabotage') t = `Saboter les terminaux : ${pts.filter(p => p.fait).length} sur ${pts.length}.`;
+    else if (m.extraction && pts.length) t = pts.every(p => p.fait) ? `Évacuer par la zone verte${pts[0].porteur ? ` (${nom(pts[0].porteur)} porte le dossier)` : ''}.` : m.type === 'sauvetage' ? 'Libérer l’otage.' : 'Prendre le dossier.';
+    else if (m.type === 'assaut') t = `Tenir la zone : ${m.tenue || 0} tour sur ${m.victoire[0].tours}.`;
+    else if (m.type === 'defense') t = `Tenir jusqu’à la fin du tour ${m.victoire[0].tours}.${m.perdue ? ' Zone perdue : reprends-la ce tour-ci !' : ''}`;
+    return t + (bonus.length ? ' Bonus : ouvrir le coffre.' : '');
+  }
+  function plateau(app, m) {
+    for (const z of m.sortie || []) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) caseDe(app, x, y)?.classList.add('caseSortie');
+    if (m.zone) for (let y = m.zone.y; y < m.zone.y + m.zone.h; y++) for (let x = m.zone.x; x < m.zone.x + m.zone.w; x++) caseDe(app, x, y)?.classList.add('caseZone');
+    for (const p of m.points || []) {
+      if (p.fait && p.genre !== 'terminal') continue;
+      const c = caseDe(app, p.x, p.y);
+      if (!c) continue;
+      const i = icone(p.genre);
+      if (p.fait) i.classList.add('fait');
+      i.title = p.nom + (p.fait ? ' (saboté)' : '');
+      c.append(i);
+      c.setAttribute('aria-label', c.getAttribute('aria-label') + ' · ' + i.title);
+    }
+    for (const v of s.units) {
+      if (!v.aTerre) continue;
+      const c = caseDe(app, v.x, v.y);
+      if (!c) continue;
+      const b = el('span', '', 'corps'),
+        f = Stick.create({ ...v, watch: null }, false);
+      b.append(f, el('b', String(v.aTerre.reste)));
+      b.title = `${nom(v.id)} à terre : ${v.aTerre.reste} tour(s) pour le relever`;
+      c.append(b);
+      c.setAttribute('aria-label', c.getAttribute('aria-label') + ' · ' + b.title);
+    }
+    // sur une petite case, le nom gênerait : le numéro du pion suffit, la liste donne le nom en face
+    const cote = app.querySelector('.board .cell')?.clientWidth || 40,
+      large = cote >= 46;
+    app.querySelector('.board')?.classList.toggle('petitPlateau', cote < 28);
+    for (const p of app.querySelectorAll('.board .pawn[data-unit]')) {
+      const v = unit(p.dataset.unit);
+      if (!v) continue;
+      p.title = nom(v.id) + ' · ' + v.w;
+      if (large && (v.agent || v.vip || v.rpg?.elite)) p.append(el('span', v.nom || '', 'nomPion'));
+      if (v.rpg?.craque) p.append(el('span', '!', 'alerteStress'));
+      if (v.epuise) p.classList.add('epuise');
+      if (v.rpg?.e?.marque) p.append(el('span', '⌖', 'marqueCible'));
+      if (v.pa > 0 && v.t === s.turn) p.append(el('span', '+' + v.pa, 'paPion'));
+      if (v.rpg?.stress !== undefined && s.mission.rpg.o.stress) {
+        const j = el('span', '', 'stressPion');
+        j.style.setProperty('--v', Math.min(100, v.rpg.stress) + '%');
+        j.dataset.palier = palier(v.rpg.stress);
+        p.append(j);
+      }
+    }
+  }
+  const palier = n => (n >= 75 ? 3 : n >= 50 ? 2 : n >= 25 ? 1 : 0);
+  const NOMS_STRESS = ['Calme', 'Tendu', 'Sous pression', 'Près de craquer'];
+  // dégâts annoncés sur chaque cible du tir choisi : exactement ce que fera le moteur
+  function previsions(app, u) {
+    if (!u || !['shoot', 'burst', 'knife'].includes(mode)) return;
+    for (const v of live(enemy(u.t))) {
+      if (!canAttack(u, v, mode)) continue;
+      const a = Rpg.apercu(u, v, mode),
+        c = caseDe(app, v.x, v.y);
+      if (!c) continue;
+      const b = el('span', a.bloque ? 'Bloqué' : a.pv <= 0 ? 'KO' : a.pv < v.hp ? `−${v.hp - a.pv} PV` : a.absorbe ? `−${a.absorbe} arm.` : '0', 'prevision' + (a.pv <= 0 ? ' mortel' : ''));
+      b.title = a.effets.join(', ');
+      c.append(b);
+    }
+  }
+  const barreStress = (n, max = 100) => {
+    const b = el('div', '', 'barreStress');
+    b.dataset.palier = palier(n);
+    b.style.setProperty('--v', Math.min(100, (n / max) * 100) + '%');
+    b.append(el('i'), el('span', `Stress ${n} · ${NOMS_STRESS[palier(n)]}`));
+    return b;
+  };
+  const effets = u => [...['t', 'a', 'i'].flatMap((k, i) => (u.rpg?.[k] || []).map(id => [TRAITS, APTITUDES, IMPLANTS][i][id])), MODIFS[u.wm], MODIFS[u.am]].filter(Boolean);
+  // liens de l'agent avec les alliés présents sur la carte
+  const liensPresents = u => s.units.filter(v => v !== u && v.t === u.t && v.agent && (v.hp > 0 || v.aTerre) && !v.evacue).flatMap(v => (u.rpg?.liens?.[v.agent] || []).filter(t => t !== 'camarade').map(t => [v, RELATIONS[t]]));
+  function resume(u, ouvert = false) {
+    const l = effets(u);
+    const liens = liensPresents(u);
+    if (!l.length && !liens.length) return null;
+    const d = el('details', '', 'effetsAgent');
+    d.open = ouvert;
+    d.append(el('summary', `${l.length} trait(s), aptitude(s) et implant(s)${liens.length ? ` · ${liens.length} lien(s)` : ''}`));
+    for (const [v, r] of liens) {
+      const p = el('p', '', 'lienCombat');
+      p.append(el('b', `${r.nom} : ${nom(v.id)}. `), document.createTextNode(r.effet(Equilibrage.fusion(Equilibrage.DEFAUTS, s.mission.rpg), s.mission.rpg.o)));
+      d.append(p);
+    }
+    for (const x of l) {
+      const p = el('p');
+      p.append(el('b', x.nom + ' '), document.createTextNode(Effets.texte(x).join(' ')));
+      d.append(p);
+    }
+    return d;
+  }
+  let ouvert = false;
+  function actions(app, u) {
+    const panneau = app.querySelector('.actionPanel'),
+      titre = panneau?.querySelector('strong');
+    if (!panneau || !u) return;
+    const consigne = [...panneau.querySelectorAll('.muted')].at(-1);
+    if (titre) titre.textContent = `${nom(u.id)} · ${u.w}`;
+    const aMoi = u.t === s.mission.camp && s.turn === u.t && !moving && !paused && s.stage === 'play';
+    const infos = el('div', '', 'infosAgent');
+    if (u.rpg?.stress !== undefined && s.mission.rpg.o.stress) infos.append(barreStress(u.rpg.stress, Rpg.seuilCraquage(u)));
+    if (u.rpg?.craque) infos.append(el('p', 'Va craquer au début de son prochain tour : ' + Effets.CRAQUAGES[u.rpg.craque] + '. Calme-le avant (moins de stress), ou prépare-toi.', 'alerte'));
+    if (u.epuise) infos.append(el('p', 'Vient d’être relevé : il agira au prochain tour.', 'alerte'));
+    if (u.pa > 0) infos.append(el('p', `${u.pa} action(s) à lui seul, utilisée(s) avant celles de l’équipe.`));
+    if (u.rpg?.e?.concentre) infos.append(el('p', 'Tir concentré : +1 dégât au prochain tir.'));
+    if (u.rpg?.e?.forteresse) infos.append(el('p', 'Forteresse : −1 dégât par coup reçu.'));
+    const r = resume(u, ouvert);
+    if (r) {
+      r.ontoggle = () => (ouvert = r.open);
+      infos.append(r);
+    }
+    const rangee = panneau.querySelector('.actions');
+    panneau.insertBefore(infos, rangee || null);
+    if (!aMoi || !rangee) return;
+    const ajouter = (id, texte, cout, titreBouton, classe) => {
+      const cibles = Rpg.cibles(u, id),
+        soi = cibles.length === 1 && cibles[0].x === u.x && cibles[0].y === u.y;
+      const b = btn(texte + (cout ? ` (${cout})` : ' (gratuit)'), () => {
+        if (soi) {
+          if (id === 'evacuer' && !confirmerEvacuation(u)) return;
+          mode = 'move';
+          return void Rpg.activer(u, id, cibles[0]);
+        }
+        setMode('aptitude', id);
+      }, !cibles.length, 'boutonRpg ' + classe + (mode === 'aptitude' && item === id ? ' on' : ''));
+      b.title = titreBouton;
+      rangee.append(b);
+      return b;
+    };
+    if (s.units.some(v => v.aTerre && v.t === u.t)) ajouter('relever', 'Relever', Rpg.coutActif(u, 'relever'), 'Un allié à terre sur une case voisine (pas en diagonale). Il revient à 1 PV et agira au tour suivant.', 'secours');
+    const pts = (s.mission.points || []).filter(p => !p.fait);
+    if (pts.length && !u.vip) {
+      const verbe = { terminal: 'Saboter', dossier: 'Prendre le dossier', otage: 'Libérer l’otage', coffre: 'Ouvrir le coffre' };
+      const pres = pts.find(p => Rpg.pointEn(u, p));
+      if (pres) ajouter('interagir', verbe[pres.genre], Rpg.coutActif(u, 'interagir', pres), 'Depuis la case de l’objectif ou une case voisine', 'objectif');
+    }
+    if (Rpg.dansSortie(u)) ajouter('evacuer', 'Évacuer', Rpg.cout(u, 'evacuer', 1), s.mission.tour > 1 ? 'Cet agent quitte la mission, à l’abri.' : 'Possible à partir du deuxième tour', 'objectif');
+    for (const id of u.rpg?.act || []) {
+      const d = APTITUDES[id];
+      if (!d) continue;
+      const b = ajouter(id, d.nom, d.actif.cout, Effets.decrireActif(d.actif), 'aptitude'),
+        n = Rpg.restantes(u, id);
+      b.append(el('small', n > 0 ? 'reste ' + n : 'épuisée'));
+    }
+    if (mode === 'aptitude') {
+      const d = APTITUDES[item];
+      if (consigne) consigne.textContent = d ? `${d.nom}. ${Effets.decrireActif(d.actif)} Touche une case rouge.` : 'Touche une case rouge.';
+    }
+  }
+  function confirmerEvacuation(u) {
+    const reste = live(u.t).filter(v => v !== u),
+      sol = s.units.filter(v => v.t === u.t && v.aTerre);
+    if (!reste.length && sol.length) return confirm(`${sol.map(v => nom(v.id)).join(', ')} à terre : si ${nom(u.id)} part, il n’y aura plus personne pour le relever. Partir quand même ?`);
+    if (!reste.length && !objectifsFaits(s.mission)) return confirm('L’objectif n’est pas rempli. Partir maintenant termine la mission par un repli, sans prime. Partir quand même ?');
+    return true;
+  }
+  function listes(app) {
+    // points d'action : ceux de l'équipe, puis ceux de l'agent choisi
+    const ap = app.querySelector('.turnPanel .ap'),
+      u = current();
+    if (ap && u?.pa > 0 && u.t === s.turn) for (let i = 0; i < u.pa; i++) ap.append(el('b', '', 'on perso'));
+    for (const b of app.querySelectorAll('.inventory section button')) {
+      const id = b.querySelector('b')?.textContent,
+        v = unit(id);
+      if (!v) continue;
+      if (v.nom) b.querySelector('div').prepend(el('strong', v.nom, 'nomListe'));
+      const etat = b.querySelector('div>span');
+      if (v.evacue && etat) etat.textContent = 'Évacué';
+      if (v.aTerre && etat) {
+        etat.textContent = `À terre · ${v.aTerre.reste} tour(s)`;
+        b.classList.add('aTerre');
+      }
+    }
+    const fichePin = app.querySelector('#unitLoadout .rpgTop strong');
+    if (fichePin && u?.nom) fichePin.textContent = u.nom;
+    const e = unit(inspected),
+      panneau = app.querySelector('.enemyPanel');
+    if (panneau && alive(e)) {
+      const t = ENNEMIS[e.type]?.role;
+      const bloc = el('div', '', 'infosAgent');
+      bloc.append(el('b', (e.nom || e.id) + (e.rpg?.elite ? ' · élite' : '')));
+      const r = resume(e, true);
+      if (t) bloc.append(el('p', t));
+      if (r) bloc.append(r);
+      panneau.append(bloc);
+    }
+    // journal : les noms à la place des numéros
+    const log = app.querySelector('.journalPanel .log');
+    if (log) log.textContent = log.textContent.replace(/\b[JB]\d{1,2}\b/g, x => (unit(x)?.nom ? unit(x).nom : x));
+  }
+  function decorer(app) {
+    if (!s.mission?.rpg || !Array.isArray(s.units)) return;
+    const m = s.mission,
+      u = current(),
+      haut = app.querySelector('.topmsg');
+    if (haut) haut.append(el('p', objectif(m), 'objectifMission'));
+    plateau(app, m);
+    previsions(app, alive(u) ? u : null);
+    actions(app, alive(u) ? u : null);
+    listes(app);
+  }
+  return { decorer, palier, NOMS_STRESS, barreStress, objectif, icone, nom };
+})();

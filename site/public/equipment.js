@@ -88,8 +88,10 @@ const Equipment = (() => {
   }
   function worn(v){
     const gear=v.inv.filter(k=>pictures[k]&&!['Jetpack','Kit','Bombe','Chaussures rapides'].includes(k));
+    // Le premier objet pend à la ceinture, dans le dos ; le dopé garde ses sangles, plus larges.
+    const sangle=i=>i?'M50 38L80 57':v.dope?'M50 38L20 57':'M48 52L30 55';
     return gear.map((k,i)=>k==='Ceinture explosive'?'':
-      (pipe(i?'M50 38L80 57':'M50 38L20 57',ink,8)+pipe(i?'M50 38L80 57':'M50 38L20 57','#846145',4)+art(k,i?66:4,v.dope?58:45,30))).join('');
+      (pipe(sangle(i),ink,8)+pipe(sangle(i),'#846145',4)+art(k,i?66:v.dope?4:13,v.dope?58:44,i||v.dope?30:27))).join('');
   }
   const pack = `<g class="pack" transform="translate(9 22) scale(.93)" stroke="${ink}" stroke-width="2.5">
     <path d="M25 14L45 22V37L24 36Z" fill="#435776"/>${nozzle}<g transform="translate(15 -4)">${nozzle}</g></g>`;

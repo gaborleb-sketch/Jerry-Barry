@@ -1,5 +1,28 @@
 # Décisions du projet
 
+## 24 décembre 2026 — Mise en ligne de la Guerre secrète
+
+- Accord explicite de Gabin : publier tout ce qui était sur la page d'essai (campagne phases 1 et 2, difficulté, personnages redessinés, rythmes, tir réaliste, retour en arrière). La refonte de l'interface n'en fait pas partie.
+- Vérifié avant : salon à deux navigateurs en temps réel, reprise d'un salon et d'une partie locale commencés sur l'ancienne version.
+
+## 15 décembre 2026 — Deux joueurs sur la tablette : retour en arrière et triche (phase de test)
+
+- Demande de Gabin : un bouton pour annuler ses dernières actions et un panneau de triche en partie à deux.
+- Seulement en partie locale à deux (`fresh(false)`) : jamais contre Barry, ni en ligne, ni en replay.
+- Retour en arrière : une photo de la partie après chaque action de la manche. Le tour passe tout seul après 2 actions, donc on peut revenir sur le tour qui vient de se terminer. Le chronomètre ne recule pas (le compteur de tours, lui, revient avec la partie).
+- Triche, pour l'équipe choisie : +500 € (comptés dans l'argent de départ du round, donc gardés si on annule les achats), +1 unité (10 au plus par équipe, placée dans la zone de départ en jeu), +1 action, soigner, armure lourde. Chaque triche est écrite dans le journal.
+- Affichage : les personnages passent au-dessus des murs, caisses et véhicules, pour que leurs points de vie et leur armure restent visibles.
+
+## 15 décembre 2026 — Rythme rapide / moyen / lent et mode « tir réaliste » (phase de test)
+
+- Demande de Gabin : trois rythmes pour les deux modes de jeu, et un mode réaliste où le tir n'est plus limité aux 8 directions « comme la dame aux échecs ». En phase de test : page d'essai, pas de fusion dans `main` sans demande.
+- **Rythme** : chronomètre 3 / 5 / 10 min pour poser et autant pour désamorcer ; compteur de tours 20 / 30 / 40 tours avant et après la pose. « Lent » = le réglage d'avant (10 min, 40 tours) et reste le choix par défaut ; il n'ajoute rien à l'état de la partie, donc les parties de référence et le niveau normal gelé ne changent pas. Les « paramètres avancés » du compteur restent possibles. Le choix vaut aussi pour les salons en ligne et est gardé au match suivant.
+- **Tir réaliste** : option séparée (« Tir classique / Tir réaliste »), combinable avec les deux modes et les trois rythmes. Tir à 360° : une arme à feu peut viser toute case dans un **cercle** de rayon égal à sa portée (écart en largeur² + écart en hauteur² ≤ portée²). Précisé et confirmé par Gabin : l'AK (portée 4) couvre 48 cases ; pistolet 28, pompe 12, AWP 196. Conséquence acceptée : en diagonale pure, la portée est plus courte qu'en mode classique (2 cases pour une portée 3 ou 4). Une première version (carré de 7 × 7 pour une portée 3) était une erreur de compréhension. La ligne de tir va du centre du tireur au centre de la cible ; quand elle passe pile par un coin, elle se comporte comme une diagonale ordinaire. Murs, caisses, fumée et ennemis sur la ligne bloquent ; les alliés non, comme en ligne droite. Pour un tir aligné, le résultat est exactement celui d'avant.
+- Demande de Gabin : en mode réaliste, **tout ce qui tire** passe à 360°. Lance-flammes : il vise toute case du cercle de 3 et brûle la ligne tireur → case visée, prolongée jusqu'au bord du cercle (arrêtée par un mur ou un obstacle, pas par les unités ni la fumée). Lasso : cercle de 3. Taser et couteau : les 8 cases voisines, déjà dans toutes les directions.
+- Restent comme avant (à confirmer par Gabin) : surveillance (une direction = une ligne, pas tout un quart du plateau) et grenades (losange de 4 cases, déjà dans toutes les directions).
+- Barry difficile comprend les tirs hors alignement (coups proposés et estimation des menaces). Le niveau normal est gelé : il joue ces tirs (le moteur les propose) mais estime encore les menaces en ligne droite. Oméga (facile) ne les cherche pas.
+- Bouclier : un tir hors alignement est bloqué selon sa direction approchée (signe de l'écart en largeur et en hauteur), comme pour les autres attaques.
+
 ## 15 décembre 2026 — Se rendre, Barry ne bloque plus devant les pièges, chiens en trop
 
 - **Règle (demande de Gabin) :** à son tour, une équipe peut se rendre (`abandon` dans `site/regles/regles.js`, bouton « Se rendre » avec confirmation, aussi en salon en ligne : action `surrender`). L'adversaire gagne la manche ; les unités en vie gardent leur équipement.
@@ -107,3 +130,25 @@ Le nom affiché devient « Stéroïde ». La clé Dopant reste stable pour les s
 ## 14 décembre 2026 — Boutique unifiée
 
 La rubrique Équipements regroupe visuellement les armures, les accessoires et les objets. Leurs tables restent distinctes dans le moteur pour conserver leurs identifiants. Le nombre d’emplacements et les prix sont inchangés. Le plastron représente les points d’armure restants.
+
+## 20 décembre 2026 — Campagne « Guerre secrète », phase 1 (en test)
+
+- **Décision (Gabin) :** ajouter une campagne solo à côté de l'escarmouche, sans toucher à l'équilibrage compétitif. La phase 1 pose seulement les fondations : accueil, menus, quartier général, sauvegarde, missions asymétriques de démonstration.
+- **Un seul moteur :** une mission est un combat ordinaire avec un bloc `s.mission` dans l'état (carte, zones, renforts, conditions de fin, camp du joueur). Sans ce bloc, tout se comporte comme avant.
+- **Cerveaux d'escarmouche non réutilisés en campagne :** le cerveau Rust et Oméga sont construits pour la carte 17 × 17, cinq unités et la bombe. La campagne a sa propre IA (`site/campagne/ia.js`), déterministe, avec les mêmes noms de niveaux (facile, normal, difficile). Elle réutilise les évaluations de tir et de déplacement du moteur.
+- **Extensions prévues :** `u.mods` (dégâts, portée, déplacement, PV par unité) pour les aptitudes, équipements et implants ; `mission.actions` pour un nombre d'actions différent par camp ; `CONDITIONS_MISSION` pour de nouveaux objectifs ; `MIGRATIONS` pour faire évoluer les sauvegardes.
+- **Réglages provisoires, dans `Campagne.CONFIG` :** recrue à 200 €, 12 agents au maximum, agent éliminé de retour au QG au pistolet, Nonos et Kit absents de l'armurerie, primes des missions.
+- **Deux actions par tour pour chaque camp,** même à 15 ennemis, comme dans les règles actuelles.
+
+## 22 décembre 2026 — Campagne « Guerre secrète », phase 2 RPG (en test)
+
+- **Décision (Gabin) :** ajouter une couche RPG complète à la campagne, sur une branche expérimentale, sans rien changer à l'escarmouche ni au multijoueur.
+- **Effets en données :** traits, aptitudes, implants et modifications partagent un seul vocabulaire (`site/campagne/effets.js`). Moteur, IA, prévisions de dégâts et descriptions lisent la même source.
+- **Actions en plus = actions personnelles :** l'équipe garde 2 actions par tour. Une action gagnée n'appartient qu'à celui qui l'a gagnée, avec un plafond, pour éviter les tours sans fin.
+- **Aucun hasard en combat.** Le tirage à graine sert seulement aux recrues, aux visages, aux missions et aux événements.
+- **Limite d'agents :** 10 au lieu de 12 en phase 1. Un agent mort l'est pour de bon (interrupteur « Mort permanente »).
+- **Une partie de la phase 1 est convertie** à l'ouverture ; l'original est copié à part au premier enregistrement.
+- **Laboratoire :** travaille sur une campagne à part, jamais enregistrée.
+- **Personnages (demande de Gabin, 23 décembre) :** aucun bras ne doit barrer le corps. Seule exception : l'avant-bras levé devant les yeux quand le personnage est ébloui. Les mains se règlent par arme dans `poses` ; les coudes se placent seuls.
+- **Difficulté (demande de Gabin, 23 décembre) :** l'IA qui anticipe fait foi, pour l'ennemi à toutes les difficultés comme pour les mesures. Facile, Normal et Difficile changent la force de la troupe. Deux valeurs du cahier des charges sont ajustées, comme il le permet : 3 PV au lieu de 2 pour les agents du joueur, 3 tours pour relever au lieu de 2. Réglables dans le laboratoire. Chiffres : `CAMPAGNE-RPG.md`.
+- **Relations (demande de Gabin, 22 décembre) :** six liens nés d'événements réels, un petit effet chacun, jamais d'obligation. Les seuils ont été abaissés après mesure : aux premières valeurs, l'amitié apparaissait 1 fois en 336 missions et la rivalité jamais.

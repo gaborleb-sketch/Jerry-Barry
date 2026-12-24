@@ -8,6 +8,10 @@ const call = async b => { const r = await roomCall(b); if (r.status !== 200) thr
 // Mode chrono par défaut (ancien client sans options)
 const c0 = await call({ op: 'create' });
 T('salon sans option : mode chrono (inchangé)', c0.state.mode === undefined && c0.state.clock.attack === 600);
+const c1 = await call({ op: 'create', options: { mode: 'chrono', rythme: 'rapide', realiste: true } });
+T('salon chrono rapide en tir réaliste : 3 min, mode réaliste', c1.state.clock.attack === 180 && c1.state.clock.defuse === 180 && c1.state.realiste === true);
+const c2 = await call({ op: 'create', options: { mode: 'tours', rythme: 'moyen' } });
+T('salon compteur moyen : 30 tours', c2.state.tours === 30 && c2.state.toursMax.apres === 30 && !c2.state.realiste);
 
 const j = await call({ op: 'create', options: { mode: 'tours', avant: 3, apres: 4 } });
 const b = await call({ op: 'join', code: j.code });

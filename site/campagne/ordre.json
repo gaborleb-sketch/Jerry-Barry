@@ -1,0 +1,4 @@
+{
+  "donnees": ["contenu/traits", "contenu/aptitudes", "contenu/implants", "contenu/identites", "contenu/ennemis", "contenu/evenements", "contenu/relations", "config", "effets", "rpg", "agents", "missions", "campagne", "archetypes", "ia"],
+  "page": ["contenu/traits", "contenu/aptitudes", "contenu/implants", "contenu/identites", "contenu/ennemis", "contenu/evenements", "contenu/relations", "config", "effets", "rpg", "agents", "missions", "campagne", "archetypes", "ia", "visages", "combat", "interface", "salles", "laboratoire", "accueil"]
+}
