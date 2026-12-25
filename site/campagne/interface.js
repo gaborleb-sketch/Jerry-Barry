@@ -140,20 +140,22 @@ const QG = (() => {
           entree('Nouvelle campagne', 'Choisir sa faction et sa difficulté', creation, false, derniere ? '' : 'principal'),
           entree('Charger une partie', parties.length ? pluriel(parties.length, 'sauvegarde') : 'Aucune sauvegarde', chargement, !parties.length),
           entree('Campagne de démonstration', 'Une base déjà bien remplie, pour tout essayer sans attendre', () => ouvrir(Demonstration.creer())),
-          entree('Très grande carte (essai)', 'Une mission sur 36 cases par 30, avec des groupes ennemis à éviter ou à surprendre', grandeCarte),
+          entree('Très grande carte (essai)', 'Une mission sur 36 cases par 30, avec des groupes ennemis à éviter ou à surprendre', () => essayer(Missions.grande())),
+          entree('Bâtiment en salles de 12 × 12 (essai)', 'Six salles entières à l’écran, reliées par des portes. Tu choisis ton chemin', () => essayer(Missions.batiment(12))),
+          entree('Bâtiment en salles de 10 × 10 (essai)', 'Le même bâtiment en plus serré, avec des cases plus grandes', () => essayer(Missions.batiment(10))),
           entree('Laboratoire', 'Créer des agents et tester des combats, sans toucher aux sauvegardes', () => Laboratoire.ouvrir()),
           bouton('Retour à l’accueil', () => accueil.choix(), 'discret')
         )
       )
     );
   }
-  // mission d'essai sur la très grande carte, avec l'escouade du laboratoire ; rien n'est enregistré
+  // missions d'essai (très grande carte, salles), avec l'escouade du laboratoire ; rien n'est enregistré
   const retourEssai = () => (c?.grande ? menuCampagne() : Laboratoire.ouvrir());
-  function grandeCarte() {
+  function essayer(m) {
     c = Laboratoire.campagneEssai();
     c.grande = true;
-    c.tableau = [Missions.grande()];
-    lancer('grande');
+    c.tableau = [m];
+    lancer(m.id);
   }
   function chargement() {
     const lignes = magasin.liste().map(p => {
@@ -297,6 +299,8 @@ const QG = (() => {
   function lancer(id) {
     nettoyerCombat();
     if (!Campagne.partir(c, id)) return Salles.operations();
+    avisMarche = '';
+    if (s.mission.salles) nextDeploy(); // la première salle est vide : rien à placer
     sauver();
     entrerCombat();
   }
@@ -464,13 +468,18 @@ function solMission({ w, h: haut }) {
 
 // Très grande carte, personne ne t'a vu : l'équipe marche vers la case touchée (règles : cheminEquipe, pasEquipe).
 // Une seule image du plateau pour tout le trajet, seuls les pions glissent : fluide même avec mille cases.
-let avisMarche = '';
+let avisMarche = '',
+  avisAlerte = ''; // au premier tour d'un combat
 async function marcheEquipe(u, p) {
   if (moving || !alive(u)) return;
   const vues = casesVues(),
     { chemin, arret } = cheminEquipe(u, p, vues),
     prudence = 'Plus loin, ils te verraient. Touche une case rouge pour y aller quand même.';
   avisMarche = arret ? prudence : '';
+  const porte = porteEn(p),
+    reste = porte && aRelever();
+  if (reste) avisMarche = `${CombatRpg.nom(reste.id)} est à terre : relève-le avant de partir.`;
+  else if (porte && !chemin.length) return changerSalle(porte);
   if (!chemin.length) return render();
   const serie = epoch;
   Camera.partir();
@@ -507,9 +516,60 @@ async function marcheEquipe(u, p) {
     if (!enCalme()) break;
   }
   moving = false;
-  if (!enCalme()) avisMarche = 'Repérés ! Tu joues en premier.';
+  if (!enCalme()) avisAlerte = 'Repérés ! Tu joues en premier.';
+  else if (porte && !reste) return changerSalle(porte);
   render();
   schedule();
+}
+
+// La salle d'à côté remplace celle-ci : le plateau glisse du côté de la porte.
+async function changerSalle(porte) {
+  const ancien = document.querySelector('.boardPane>.boardShell')?.cloneNode(true),
+    serie = epoch;
+  if (!passerPorte(porte)) return render();
+  const gardes = live(s.mission.ia).length;
+  avisMarche = '';
+  avisAlerte = `${gardes} garde${gardes > 1 ? 's' : ''} ! Tu joues en premier.`;
+  mode = 'move';
+  inspected = null;
+  moving = true;
+  render();
+  const neuf = document.querySelector('.boardPane>.boardShell');
+  if (ancien && neuf && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const duree = { duration: 380, easing: 'ease-in-out' },
+      ecart = n => `translate(${n * porte.dx * 100}%,${n * porte.dy * 100}%)`;
+    ancien.classList.add('salleQuittee');
+    Object.assign(ancien.style, { left: neuf.offsetLeft + 'px', top: neuf.offsetTop + 'px', width: neuf.offsetWidth + 'px' });
+    neuf.after(ancien);
+    ancien.animate([{ transform: 'none' }, { transform: ecart(-1) }], duree);
+    await neuf.animate([{ transform: ecart(1) }, { transform: 'none' }], duree).finished.catch(() => {});
+    ancien.remove();
+  }
+  if (serie !== epoch) return;
+  moving = false;
+  render();
+  schedule();
+}
+
+// Plan du bâtiment : une salle voisine se touche, comme sa porte sur le plateau.
+function planSalles() {
+  const m = s.mission,
+    plan = el('div', '', 'planSalles'),
+    portes = portesSalle();
+  plan.style.setProperty('--n', Math.max(...m.salles.map(q => q.x)) + 1);
+  m.salles.forEach((salle, i) => {
+    const porte = portes.find(d => d.vers === i),
+      ici = i === m.ici,
+      n = ici ? live(m.ia).length : salle.etat ? salle.etat.units.filter(alive).length : salle.ennemis.length,
+      b = btn('', () => marcheEquipe(alive(current()) ? current() : live(m.camp)[0], porte.cases[0]), !porte || !enCalme() || moving, ici ? 'ici' : ''),
+      but = m.points.find(p => p.salle === i && !p.fait);
+    b.style.gridArea = `${salle.y + 1}/${salle.x + 1}`;
+    b.append(el('b', salle.nom), el('small', ici ? 'tu es ici' : n ? `${n} garde${n > 1 ? 's' : ''}` : 'personne'));
+    if (but) b.append(CombatRpg.icone(but.genre));
+    b.setAttribute('aria-label', `${salle.nom}, ${b.querySelector('small').textContent}${but ? ', ' + but.nom : ''}`);
+    plan.append(b);
+  });
+  return plan;
 }
 
 // Branchements sur la page commune. Installés en dernier : hors mission, tout passe directement à la version d'origine.

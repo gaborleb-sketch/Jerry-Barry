@@ -25,7 +25,7 @@ const CombatRpg = (() => {
     else if (m.extraction && pts.length) t = pts.every(p => p.fait) ? `Évacuer par la zone verte${pts[0].porteur ? ` (${nom(pts[0].porteur)} porte le dossier)` : ''}.` : m.type === 'sauvetage' ? 'Libérer l’otage.' : 'Prendre le dossier.';
     else if (m.type === 'assaut') t = `Tenir la zone : ${m.tenue || 0} tour sur ${m.victoire[0].tours}.`;
     else if (m.type === 'defense') t = `Tenir jusqu’à la fin du tour ${m.victoire[0].tours}.${m.perdue ? ' Zone perdue : reprends-la ce tour-ci !' : ''}`;
-    return t + (bonus.length ? ' Bonus : ouvrir le coffre.' : '');
+    return t + (bonus.length && !m.salles ? ' Bonus : ouvrir le coffre.' : '');
   }
   function plateau(app, m) {
     for (const z of m.sortie || []) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) caseDe(app, x, y)?.classList.add('caseSortie');
@@ -44,6 +44,18 @@ const CombatRpg = (() => {
       const vues = casesVues();
       for (const c of app.querySelectorAll('.board>.cell')) if (vues.has(c.dataset.pos)) c.classList.add('caseVue');
       for (const v of guetteurs()) app.querySelector(`.board .pawn[data-unit="${v.id}"]`)?.classList.add('guet');
+    }
+    // portes de la salle : une bande au bord, sur deux cases, avec le nom de la salle d'en face
+    const libre = enCalme() && !moving;
+    for (const d of portesSalle()) {
+      const c = caseDe(app, d.cases[0].x, d.cases[0].y),
+        b = el('span', m.salles[d.vers].nom, 'porte' + (libre ? ' ouverte' : ''));
+      b.dataset.cote = d.dx ? (d.dx > 0 ? 'est' : 'ouest') : d.dy > 0 ? 'sud' : 'nord';
+      c?.append(b);
+      for (const q of d.cases) {
+        const k = caseDe(app, q.x, q.y);
+        k?.setAttribute('aria-label', `${k.getAttribute('aria-label')}, porte vers ${m.salles[d.vers].nom}`);
+      }
     }
     for (const v of s.units) {
       if (!v.aTerre) continue;
@@ -68,7 +80,7 @@ const CombatRpg = (() => {
       if (v.rpg?.craque) p.append(el('span', '!', 'alerteStress'));
       if (v.epuise) p.classList.add('epuise');
       if (v.rpg?.e?.marque) p.append(el('span', '⌖', 'marqueCible'));
-      if (v.pa > 0 && v.t === s.turn) p.append(el('span', '+' + v.pa, 'paPion'));
+      if (v.pa > 0 && v.t === s.turn && !enCalme()) p.append(el('span', '+' + v.pa, 'paPion'));
       if (v.rpg?.stress !== undefined && s.mission.rpg.o.stress) {
         const j = el('span', '', 'stressPion');
         j.style.setProperty('--v', Math.min(100, v.rpg.stress) + '%');
@@ -195,7 +207,7 @@ const CombatRpg = (() => {
     const ap = app.querySelector('.turnPanel .ap'),
       u = current();
     if (ap && u?.pa > 0 && u.t === s.turn) for (let i = 0; i < u.pa; i++) ap.append(el('b', '', 'on perso'));
-    for (const b of app.querySelectorAll('.inventory section button')) {
+    for (const b of app.querySelectorAll('.inventory section:not(.floorList) button')) {
       const id = b.querySelector('b')?.textContent,
         v = unit(id);
       if (!v) continue;

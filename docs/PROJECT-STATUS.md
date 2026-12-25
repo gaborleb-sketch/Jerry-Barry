@@ -4,6 +4,10 @@ Mis à jour le 25 décembre 2026.
 
 ## Maintenant
 
+- **Bâtiment en salles (25 décembre, branche `claude/camera`, page d'essai, pas publié)** : menu de campagne, « Bâtiment en salles de 12 × 12 (essai) » et « de 10 × 10 (essai) ». Le même bâtiment de 6 salles dans les deux tailles, 16 gardes, 2 terminaux à saboter, un coffre en bonus. Rien n'est enregistré.
+  - Règle `mission.salles` dans `site/regles/regles.js` (« SALLES »), données dans `Missions.batiment(cote)`. Une salle est une petite carte entière ; l'IA Rust n'est pas concernée.
+  - Sur téléphone, le plateau prend toute la largeur : portraits serrés, deux rangées de commandes, et le plan à leur place hors combat. Cases d'environ 31 px en 12 × 12 et 37 px en 10 × 10 sur un écran de 390 px.
+  - Reste à faire : essai sur un vrai téléphone, réglage de la difficulté, choix de la taille.
 - **Très grande carte de campagne (25 décembre, branche `claude/camera`, page d'essai, pas publié)** : menu de campagne, « Très grande carte (essai) ». 36 × 30 cases, 15 ennemis en 5 groupes, 3 terminaux à saboter, avec l'escouade du laboratoire. Rien n'est enregistré.
   - Règle `mission.groupes` dans `site/regles/regles.js` (« GRANDES CARTES ») : un groupe dort jusqu'à voir un agent (6 cases), entendre un tir (8 cases) ou être touché. Tant que tout dort, rien ne coûte d'action et l'équipe marche ensemble vers la case touchée. Au réveil, le joueur a un tour complet.
   - Carte et groupes : `Missions.grande()` dans `site/campagne/missions.js`. Elle n'est ni dans le tableau d'opérations ni dans les campagnes enregistrées.

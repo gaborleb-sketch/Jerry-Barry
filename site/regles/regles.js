@@ -2049,7 +2049,7 @@ function lancerMission(mission, { camp = 'J', escouade, niveau = 'normal' }) {
   const ennemis = mission.ennemis;
   if (!teams.includes(camp)) throw new Error('Camp inconnu.');
   if (!escouade?.length || escouade.length > MISSION_MAX_JOUEUR) throw new Error(`Une escouade compte de 1 à ${MISSION_MAX_JOUEUR} agents.`);
-  if (!ennemis.length || ennemis.length > MISSION_MAX_ENNEMIS) throw new Error(`Une mission compte de 1 à ${MISSION_MAX_ENNEMIS} ennemis au départ.`);
+  if ((!ennemis.length && !mission.salles) || ennemis.length > MISSION_MAX_ENNEMIS) throw new Error(`Une mission compte de 1 à ${MISSION_MAX_ENNEMIS} ennemis au départ.`);
   for (const c of [...mission.victoire, ...mission.defaite])
     if (!Object.hasOwn(CONDITIONS_MISSION, c.type)) throw new Error('Condition inconnue : ' + c.type);
   const m = JSON.parse(JSON.stringify(mission)),
@@ -2105,7 +2105,8 @@ function lancerMission(mission, { camp = 'J', escouade, niveau = 'normal' }) {
       s.units.push(u);
     });
   }
-  if (mission.groupes) s.mission.calme = true;
+  if (m.salles) installerSalle(m.ici);
+  if (m.groupes || m.salles) s.mission.calme = true;
   rpg()?.debutMission();
   selected = humans(camp)[0].id;
   mode = 'move';
@@ -2120,20 +2121,23 @@ function lancerMission(mission, { camp = 'J', escouade, niveau = 'normal' }) {
 const VUE_GUET = 6,
   BRUIT_TIR = 8;
 const guetteurs = () => (s.mission?.groupes ? live(s.mission.ia).filter(u => u.dort) : []);
-const enCalme = () => !!s?.mission?.groupes && s.stage === 'play' && !live(s.mission.ia).some(u => !u.dort);
+const enCalme = () => !!(s?.mission?.groupes || s?.mission?.salles) && s.stage === 'play' && !live(s.mission.ia).some(u => !u.dort);
 const repere = (u, p) => ray(u, p, { range: VUE_GUET, through: true, libre: true });
 function reveiller(...groupes) {
   const m = s.mission,
     debout = guetteurs().filter(u => groupes.includes(u.groupe));
   if (!debout.length) return;
-  const calme = m.calme;
   for (const u of debout) {
     delete u.dort;
     animate(u, u, 'rpg', 'ALERTE');
   }
-  m.calme = false;
   log(`Repérés : ${debout.length} ennemi(s) en alerte.`);
-  if (!calme) return;
+  if (m.calme) debutCombat();
+}
+// fin du calme : un tour complet pour le joueur
+function debutCombat() {
+  const m = s.mission;
+  m.calme = false;
   m.reveil = m.tour; // la fatigue et le stress des longs combats se comptent à partir d'ici
   walkClose();
   s.ap = actionsTour(m.camp);
@@ -2152,7 +2156,7 @@ function bruit(p) {
 // dernier ennemi en alerte tombé : l'équipe souffle, recharge et repart
 function retourAuCalme() {
   const m = s.mission;
-  if (!m?.groupes || m.calme || !enCalme()) return;
+  if (!m || m.calme || !enCalme()) return;
   m.calme = true;
   walkClose();
   s.effects = [];
@@ -2200,6 +2204,7 @@ function cheminEquipe(u, p, vues = casesVues()) {
     }
   const chemin = [];
   for (let q = but; q && (q.x !== u.x || q.y !== u.y); q = avant.get(key(q.x, q.y))) chemin.unshift(q);
+  if (s.units.some(v => v.aTerre && v.x === but.x && v.y === but.y)) chemin.pop(); // à côté d'un agent à terre, pour le relever
   const rouge = vues.has(key(p.x, p.y)) ? -1 : chemin.findIndex(q => vues.has(key(q.x, q.y)));
   return { chemin: rouge < 0 ? chemin : chemin.slice(0, rouge), arret: rouge >= 0 };
 }
@@ -2228,6 +2233,68 @@ function avancerEquipe(pas) {
   for (const [v, c] of pas) Object.assign(v, c);
   reperage();
   check();
+}
+// SALLES (25 décembre, à l'essai) : `mission.salles`, un bâtiment fait de petites cartes entières, reliées par des portes.
+//  salle : { nom, x, y (place sur le plan), carte, ennemis: [unités avec leur case], etat? }. `mission.ici` : la salle
+//  jouée ; `carte` et `s.units` sont toujours ceux de cette salle. Deux salles voisines sur le plan ont une porte de
+//  deux cases au milieu de leur mur commun.
+//  Une porte se passe au calme seulement, tous ensemble, sans laisser un agent à terre. Entrer dans une salle gardée
+//  lance le combat, et le joueur commence. Blessures, armures, objets et capacités suivent l'équipe ; une salle quittée
+//  reste comme on l'a laissée.
+function portesSalle() {
+  const m = s?.mission;
+  if (!m?.salles) return [];
+  const { w, h } = m.carte,
+    ici = m.salles[m.ici];
+  return m.salles.flatMap((salle, vers) => {
+    const dx = salle.x - ici.x,
+      dy = salle.y - ici.y;
+    if (Math.abs(dx) + Math.abs(dy) !== 1) return [];
+    const cases = [0, 1].map(i => (dx ? { x: dx > 0 ? w - 1 : 0, y: h / 2 - 1 + i } : { x: w / 2 - 1 + i, y: dy > 0 ? h - 1 : 0 }));
+    return [{ vers, dx, dy, cases }];
+  });
+}
+const porteEn = p => portesSalle().find(d => d.cases.some(c => c.x === p.x && c.y === p.y));
+const aRelever = () => s.units.find(u => u.t === s.mission.camp && u.aTerre);
+function installerSalle(i) {
+  const m = s.mission,
+    salle = m.salles[i],
+    e = salle.etat;
+  m.ici = i;
+  m.carte = salle.carte;
+  s.walls = e?.walls || mursDepuis(m.carte.segments);
+  s.crates = e?.crates || [...m.carte.caisses, ...m.carte.vehicules.flatMap(v => v.cells)];
+  s.drops = e?.drops || [];
+  s.pieges = e?.pieges || [];
+  s.posees = e?.posees || [];
+  s.effects = [];
+  s.pending = [];
+  for (const p of m.points || []) Object.assign(p, p.salle === i ? { x: p.la[0], y: p.la[1] } : { x: -9, y: -9 });
+  const gardes = e ? e.units : salle.ennemis.map(o => uniteMission(m.ia, ++m.numero, o));
+  if (!e) for (const u of gardes) rpg()?.preparer(u);
+  salle.vue = true;
+  delete salle.etat;
+  s.units.push(...gardes);
+}
+function passerPorte(porte) {
+  const m = s.mission;
+  if (!enCalme() || !porte || aRelever()) return false;
+  const equipe = s.units.filter(u => u.t === m.camp),
+    meneur = current(),
+    ordre = equipe.filter(alive).sort((a, b) => (b === meneur) - (a === meneur));
+  walkClose();
+  m.salles[m.ici].etat = { walls: s.walls, crates: s.crates, drops: s.drops, pieges: s.pieges, posees: s.posees, units: s.units.filter(u => u.t !== m.camp) };
+  for (const u of equipe) Object.assign(u, { x: -9, y: -9 });
+  s.units = equipe;
+  m.zones.joueur = []; // la zone de départ n'existe que dans la première salle
+  installerSalle(porte.vers);
+  const seuil = portesSalle().find(d => d.dx === -porte.dx && d.dy === -porte.dy).cases,
+    places = [...routeDistances(seuil).keys()].map(k => k.split(',').map(Number)).filter(([x, y]) => !at(x, y) && !evite(x, y));
+  ordre.forEach((u, i) => Object.assign(u, { x: places[i][0], y: places[i][1] }));
+  log('Salle : ' + m.salles[m.ici].nom + '.');
+  if (!enCalme()) debutCombat();
+  check();
+  return true;
 }
 function verifierMission() {
   const m = s.mission;

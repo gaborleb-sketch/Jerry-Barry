@@ -203,3 +203,13 @@ La rubrique Équipements regroupe visuellement les armures, les accessoires et l
 - **Les ennemis attendent en groupes.** Un seul groupe se bat à la fois, sauf si un tir en réveille un autre. Le combat garde donc sa taille habituelle.
 - **Pas de surprise :** les cases vues par l'ennemi sont rouges, l'équipe s'arrête avant d'y entrer, et tu joues en premier si tu es repéré.
 - **On ne conduit pas la caméra :** elle suit l'équipe, puis se cale sur le combat.
+
+## 25 décembre 2026 — Bâtiment en salles : une salle, un écran (en test)
+
+- **Demande de Gabin :** ne pas voir tout le terrain lui paraît étrange. Essayer des salles de 12 × 12 et de 10 × 10 reliées par des portes.
+- **Une salle tient toujours entière à l'écran**, donc pas de caméra. Un grand lieu est fait de plusieurs salles.
+- **On passe une porte tous ensemble, au calme seulement.** Portes fermées tant qu'il reste un garde, et on ne laisse pas un agent à terre.
+- **Le joueur commence** en entrant dans une salle gardée, et les gardes sont placés loin des portes.
+- **Le plan annonce les gardes et les objectifs :** choisir son chemin est une vraie décision. Par le hall, c'est court mais gardé ; par la réserve, plus long avec de petits combats.
+- **Blessures, armures et objets suivent l'équipe.** Une salle quittée reste comme on l'a laissée.
+- **À décider par Gabin après essai :** 12 × 12 ou 10 × 10, et salles ou très grande carte.

@@ -14,6 +14,7 @@ const Camera = (() => {
   const grande = () => Math.max(largeurCarte(), hauteurCarte()) > 24;
   const ample = () => grande() && !pres; // vue large qui se cale seule
   function estToute() {
+    if (s?.mission?.salles) return true; // une salle tient toujours entière à l'écran
     const t = `${largeurCarte()} ${hauteurCarte()}`;
     if (t !== taille0) { taille0 = t; toute = null; taille = 0; }
     return toute ?? (!pres && !grande());

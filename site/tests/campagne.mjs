@@ -10,7 +10,7 @@ const source = `'use strict';${lire('regles/regles.js')}
 function noteCause(){}function onKill(){}function onToss(){}function onObjet(){}function render(){}schedule=()=>{};
 ${JSON.parse(lire('campagne/ordre.json')).donnees.map(f => lire('campagne/' + f + '.js')).join('\n')}
 return {Missions,Campagne,IaCampagne,W,Agents,Rpg,Equilibrage,Effets,TRAITS,APTITUDES,IMPLANTS,MODIFS,ENNEMIS,ennemi,get s(){return s},set s(v){s=v},lancerMission,nextDeploy,endTurn,abandon,live,humans,unit,solid,move,spend,fresh,
- actionCell,enCalme,casesVues,cheminEquipe,pasEquipe,avancerEquipe,attack,spend,solid,routeDistances,key,mobility,statsArme,spawn,inside,enemy,kill,check,tourIA,select:id=>{selected=id},
+ actionCell,enCalme,casesVues,cheminEquipe,pasEquipe,avancerEquipe,attack,spend,solid,routeDistances,portesSalle,passerPorte,key,mobility,statsArme,spawn,inside,enemy,kill,check,tourIA,select:id=>{selected=id},
  avec(etat,f){const garde=[s,selected,mode,fx];s=structuredClone(etat);try{return f()}finally{[s,selected,mode,fx]=garde}}}`;
 const charger = () => new Function(source)();
 let ok = 0, ko = 0;
@@ -41,6 +41,78 @@ function simuler(E, niveaux, max = 1200) {
     assert.ok(E.humans(E.s.mission.ia).filter(u => u.hp > 0).length <= 15, 'plus de 15 ennemis');
   }
   return { trace: trace.join('\n'), actions, pire, tour: E.s.mission.tour, victoire: E.s.mission.resultat.victoire };
+}
+
+console.log('Bâtiment en salles');
+for (const cote of [12, 10]) {
+  const partir = () => {
+    const E = charger();
+    E.lancerMission(E.Missions.batiment(cote), { camp: 'J', escouade: escouade(5) });
+    E.nextDeploy();
+    return E;
+  };
+  const vider = E => {
+    for (const u of E.live('B')) u.hp = 0;
+    E.check();
+  };
+  const aller = (E, nom) => E.passerPorte(E.portesSalle().find(d => E.s.mission.salles[d.vers].nom === nom));
+  test(`${cote} × ${cote} : chaque salle, par chaque porte : tout le monde a sa case, rien n’est bloqué`, () => {
+    let portes = 0;
+    for (const [i, salle] of partir().s.mission.salles.entries())
+      for (const [v, voisine] of partir().s.mission.salles.entries()) {
+        if (Math.abs(salle.x - voisine.x) + Math.abs(salle.y - voisine.y) !== 1) continue;
+        const E = partir(), m = E.s.mission;
+        m.ici = v;
+        assert.ok(E.passerPorte(E.portesSalle().find(d => d.vers === i)));
+        portes++;
+        const J = E.live('J'), B = E.live('B'), r = E.routeDistances([J[0]]);
+        assert.equal(J.length, 5);
+        assert.equal(B.length, salle.ennemis.length);
+        assert.equal(new Set([...J, ...B].map(u => E.key(u.x, u.y))).size, J.length + B.length);
+        for (const u of [...J, ...B, ...m.points.filter(p => p.salle === i)]) assert.ok(!E.solid(u.x, u.y) && r.has(E.key(u.x, u.y)), salle.nom);
+        for (const d of E.portesSalle()) for (const c of d.cases) assert.ok(r.has(E.key(c.x, c.y)), 'porte bloquée : ' + salle.nom);
+        for (const b of B) assert.ok(J.every(a => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) >= 4), 'garde trop près : ' + salle.nom);
+        assert.equal(E.enCalme(), !B.length);
+        assert.ok(E.s.turn === 'J' && E.s.ap === 2);
+      }
+    assert.equal(portes, 14);
+  });
+  test(`${cote} × ${cote} : porte fermée pendant le combat, blessures gardées, salle laissée en l’état`, () => {
+    const E = partir();
+    assert.ok(E.enCalme());
+    assert.equal(aller(E, 'Bureaux'), false, 'pas de porte directe');
+    assert.ok(aller(E, 'Hall'));
+    assert.equal(aller(E, 'Cour'), false, 'porte fermée tant qu’il reste un garde');
+    const u = E.humans('J')[1];
+    u.hp = 1;
+    E.s.crates.pop();
+    const caisses = JSON.stringify(E.s.crates);
+    vider(E);
+    assert.ok(E.enCalme());
+    u.aTerre = { reste: 2 };
+    assert.equal(aller(E, 'Cour'), false, 'on ne laisse pas un agent à terre');
+    delete u.aTerre;
+    assert.ok(aller(E, 'Cour') && aller(E, 'Hall'));
+    assert.equal(E.humans('J')[1].hp, 1);
+    assert.equal(JSON.stringify(E.s.crates), caisses);
+    assert.ok(E.enCalme() && E.humans('B').length === 5, 'gardes toujours à terre');
+  });
+  test(`${cote} × ${cote} : les deux terminaux, dans deux salles, finissent la mission`, () => {
+    const E = partir();
+    for (const nom of ['Hall', 'Serveurs']) {
+      assert.ok(aller(E, nom));
+      vider(E);
+    }
+    const [a, b] = E.s.mission.points;
+    assert.ok(b.x >= 0 && a.x < 0, 'seul l’objectif de la salle est sur le plateau');
+    b.fait = true;
+    E.check();
+    assert.equal(E.s.stage, 'play');
+    assert.ok(aller(E, 'Archives'));
+    a.fait = true;
+    E.check();
+    assert.ok(E.s.mission.resultat.victoire);
+  });
 }
 
 console.log('Très grande carte');

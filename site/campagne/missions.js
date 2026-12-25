@@ -129,6 +129,52 @@ const Missions = (() => {
       victoire: [{ type: 'objectifs remplis' }], defaite: [PERTE]
     });
   }
+  // BÂTIMENT EN SALLES (à l'essai), règle `salles` de regles/regles.js : le même lieu en salles de 12 × 12 ou de 10 × 10.
+  // Portes au milieu des murs : cases 5 et 6 en 12, 4 et 5 en 10. Les gardes sont loin de toutes les portes de leur salle.
+  const voiture = (x, y) => ({ x, y, w: 1, h: 2, asset: 'car.svg', name: 'Voiture de service', cells: [`${x},${y}`, `${x},${y + 1}`] }),
+    camion = (x, y) => ({ x, y, w: 3, h: 1, asset: 'truck.svg', name: 'Camionnette de livraison', cells: [0, 1, 2].map(i => `${x + i},${y}`) });
+  const SALLES = [
+    ['Réserve', 0, 0, ['recrue', 'recrue']],
+    ['Bureaux', 1, 0, ['vigile', 'fantassin', 'recrue']],
+    ['Archives', 2, 0, ['veteran', 'recrue']],
+    ['Cour', 0, 1, []],
+    ['Hall', 1, 1, ['fantassin', 'cogneur', 'recrue', 'grenadier', 'recrue']],
+    ['Serveurs', 2, 1, ['lourdaud', 'medecin', 'fantassin', 'vigile']]
+  ];
+  // par salle : murs, caisses, véhicules, cases des gardes, case de l'objectif
+  const PLANS = {
+    12: [
+      [[[7, 0, 7, 3], [0, 8, 3, 8]], ['3,3', '4,3', '2,5', '8,5', '4,7', '7,8', '9,9', '9,2'], [], [[2, 2], [5, 4]], [1, 0]],
+      [[[4, 0, 4, 3], [8, 0, 8, 3], [2, 8, 4, 8], [8, 8, 10, 8]], ['2,3', '5,4', '9,4', '4,6', '7,7', '1,9', '10,9'], [], [[3, 0], [6, 1], [9, 0]]],
+      [[[3, 7, 5, 7]], ['3,2', '4,2', '7,3', '8,3', '3,4', '4,4', '8,6', '9,6', '3,9', '8,9'], [], [[10, 1], [9, 4]], [10, 0]],
+      [[], ['9,2', '4,7', '7,9', '8,4'], [camion(2, 3), voiture(9, 7)], []],
+      [[[4, 9, 8, 9]], ['3,3', '8,3', '5,5', '6,6', '3,8', '8,8', '1,10', '10,10'], [], [[5, 8], [2, 10], [9, 10], [5, 10], [7, 10]]],
+      [[[6, 6, 10, 6], [6, 8, 6, 11]], ['3,2', '3,3', '8,2', '8,3', '3,7', '3,8', '3,9', '8,8'], [], [[7, 7], [9, 9], [9, 7], [5, 10]], [11, 11]]
+    ],
+    10: [
+      [[[6, 0, 6, 2], [0, 7, 2, 7]], ['3,3', '2,4', '7,4', '3,6', '6,7', '8,8', '8,1'], [], [[1, 1], [4, 2]], [0, 0]],
+      [[[3, 0, 3, 2], [7, 0, 7, 2], [2, 7, 3, 7], [7, 7, 8, 7]], ['1,2', '4,3', '7,3', '3,5', '6,6', '1,8', '8,8'], [], [[2, 0], [5, 0], [7, 0]]],
+      [[[2, 6, 4, 6]], ['3,2', '6,2', '7,2', '3,3', '7,5', '2,8', '7,8'], [], [[8, 0], [8, 3]], [9, 0]],
+      [[], ['7,1', '3,6', '6,8', '7,3'], [camion(1, 2), voiture(8, 6)], []],
+      [[[3, 8, 7, 8]], ['2,2', '7,2', '4,4', '5,5', '2,7', '7,7'], [], [[4, 7], [2, 9], [7, 9], [4, 9], [6, 9]]],
+      [[[5, 5, 8, 5], [5, 7, 5, 9]], ['2,2', '6,1', '7,2', '3,6', '2,7', '7,7'], [], [[6, 6], [8, 8], [8, 6], [4, 8]], [9, 9]]
+    ]
+  };
+  function batiment(cote) {
+    const plans = PLANS[cote],
+      point = (genre, nom, i, plus) => ({ genre, nom, salle: i, la: plans[i][4], x: -9, y: -9, fait: false, cout: 1, ...plus });
+    return structuredClone({
+      id: 'salles' + cote, type: 'sabotage', difficulte: 2, nom: 'Le bâtiment 17', objectif: 'Saboter les 2 terminaux.', carteId: 'batiment', recompense: 620, xp: 20, ordres: 3,
+      salles: SALLES.map(([nom, x, y, gardes], i) => {
+        const [segments, caisses, vehicules, cases] = plans[i];
+        return { nom, x, y, carte: { nom, w: cote, h: cote, segments, caisses, vehicules }, ennemis: gardes.map((k, j) => ({ ...ennemi(k), x: cases[j][0], y: cases[j][1] })).map(u => (['defenseur', 'prudent'].includes(u.conduite) ? { ...u, conduite: 'soldat' } : u)) };
+      }),
+      ici: 3, carte: { nom: 'Cour', w: cote, h: cote, segments: [], caisses: plans[3][1], vehicules: plans[3][2] },
+      zones: { joueur: [{ x: 1, y: cote / 2 - 1, w: 2, h: 3 }], ennemi: [] }, ennemis: [], renforts: [],
+      points: [point('terminal', 'Terminal A', 2), point('terminal', 'Terminal B', 5), point('coffre', 'Coffre', 0, { bonus: true })], secondaires: ['coffre'], limite: 40,
+      victoire: [{ type: 'objectifs remplis' }], defaite: [PERTE]
+    });
+  }
   const pistolets = n => Array.from({ length: n }, () => ({ w: 'Pistolet' }));
   // introduction : ils réfléchissent comme les autres, mais n'ont qu'un PV
   const stagiaires = n => Array.from({ length: n }, () => ({ w: 'Pistolet', type: 'stagiaire', nom: 'Stagiaire', mods: { pv: -1 } }));
@@ -302,5 +348,5 @@ const Missions = (() => {
     }
     return structuredClone(m);
   }
-  return { CARTES, ZONES, FORMATS, TYPES, DIFF, SECONDAIRES, PRIMES_SEC, construire, generer, grande };
+  return { CARTES, ZONES, FORMATS, TYPES, DIFF, SECONDAIRES, PRIMES_SEC, construire, generer, grande, batiment };
 })();
