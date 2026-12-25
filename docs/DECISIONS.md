@@ -238,5 +238,6 @@ La rubrique Équipements regroupe visuellement les armures, les accessoires et l
 ## 25 décembre 2026 — La Place : une carte ouverte, un seul départ par camp (en test)
 
 - **Avis de Gabin sur le Carrefour et les Trois Voies :** le milieu libre lui plaît, mais c'est trop fermé. Il veut un seul départ par camp, face à face, pour que rien n'indique vers quel site on va.
-- **Miroir gauche-droite exact :** A et B sont à la même distance de chaque départ. D'où un nombre impair de cases (13 ou 11), avec la mallette pile au centre.
-- **Peu de murs :** deux murets devant les sites, deux véhicules au milieu, quelques caisses. Elles coupent aussi les colonnes entre les départs, pour qu'aucun tir à longue portée ne parte dès le début.
+- **Précision de Gabin :** les départs sont dans deux coins opposés, l'attaque en haut à gauche, la défense en bas à droite. Deux premières versions (haut et bas, puis gauche et droite) ont été remplacées.
+- **Miroir exact le long de la diagonale :** A et B, vers les deux autres coins, sont à la même distance de chaque départ. Un nombre impair de cases (13 ou 11) met la mallette pile au centre.
+- **Aucun mur :** des caisses seulement, un véhicule casserait le miroir. Elles coupent aussi les diagonales entre les départs, pour qu'aucun tir à longue portée ne parte dès le début.

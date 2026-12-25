@@ -201,18 +201,19 @@ const CARTES = {
     vehicules: [], A: [8, 3, 2, 2], B: [0, 3, 2, 2], mallette: [4, 4],
     attaque: [[0, 8, 3, 2, 'B'], [7, 8, 3, 2, 'A']], defense: [[2, 0, 3, 2, 'B'], [5, 0, 3, 2, 'A']]
   }),
-  // La Place : terrain dégagé, un seul départ par camp (les deux moitiés se touchent), miroir gauche-droite exact
+  // La Place : terrain dégagé, l'attaque part du coin en haut à gauche et la défense du coin en bas à droite (les deux
+  // moitiés de chaque départ se touchent), A et B vers les deux autres coins, miroir exact le long de la diagonale
   place13: carteEssai('La Place', 13, 2, {
-    murs: [[4, 5, 4, 7], [9, 5, 9, 7]],
-    caisses: ['2,2', '10,2', '4,3', '8,3', '0,8', '12,8', '3,8', '9,8', '5,10', '7,10'],
-    vehicules: [['fourgon', 5, 4], ['camion', 5, 8]], A: [9, 4, 3, 3], B: [1, 4, 3, 3], mallette: [6, 6],
-    attaque: [[3, 11, 4, 2, 'B'], [7, 11, 3, 2, 'A']], defense: [[3, 0, 4, 2, 'B'], [7, 0, 3, 2, 'A']]
+    murs: [],
+    caisses: ['5,1', '8,2', '5,4', '7,4', '1,5', '4,5', '8,6', '4,7', '7,7', '11,7', '2,8', '6,8', '7,11'],
+    vehicules: [], A: [9, 3, 3, 3], B: [3, 9, 3, 3], mallette: [6, 6],
+    attaque: [[0, 0, 4, 2, 'A'], [0, 2, 4, 2, 'B']], defense: [[9, 9, 4, 2, 'A'], [9, 11, 4, 2, 'B']]
   }),
   place11: carteEssai('La Place', 11, 3, {
-    murs: [[3, 4, 3, 6], [8, 4, 8, 6]],
-    caisses: ['3,2', '7,2', '0,3', '10,3', '0,6', '10,6', '2,7', '8,7'],
-    vehicules: [['fourgon', 4, 3], ['camion', 4, 7]], A: [8, 4, 2, 2], B: [1, 4, 2, 2], mallette: [5, 5],
-    attaque: [[2, 9, 4, 2, 'B'], [6, 9, 3, 2, 'A']], defense: [[2, 0, 4, 2, 'B'], [6, 0, 3, 2, 'A']]
+    murs: [],
+    caisses: ['6,1', '5,2', '4,4', '6,4', '2,5', '10,5', '1,6', '4,6', '7,6', '6,7', '5,10'],
+    vehicules: [], A: [8, 3, 2, 2], B: [3, 8, 2, 2], mallette: [5, 5],
+    attaque: [[0, 0, 4, 2, 'A'], [0, 2, 4, 2, 'B']], defense: [[7, 7, 4, 2, 'A'], [7, 9, 4, 2, 'B']]
   })
 };
 // TERRAINS DES JOUEURS (25 décembre) : l'éditeur (site/public/terrain.js) produit un plan écrit comme ceux de CARTES,
