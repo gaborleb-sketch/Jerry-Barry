@@ -570,8 +570,21 @@ body.mobile.gameScreen{height:100dvh;min-height:0;display:flex;flex-direction:co
  .mobile #app.gameScreen:has(.carteMission) .barre{left:min(60vw,calc(100dvh*1.42 - 4px))}
  .mobile #app .commande>.conseil{left:auto;width:calc(100vw - min(60vw,calc(100dvh*1.42 - 4px)))}
 }
-.mobile #app.gameScreen .boardPane.loupe{align-items:flex-start;justify-content:flex-start;overflow:hidden}
-.mobile #app.gameScreen .boardPane.loupe .boardShell{flex:none;max-width:none}
+/* caméra : le plateau dépasse de l'écran, camera.js le place */
+.mobile #app.gameScreen .boardPane.loupe{position:relative;align-items:flex-start;justify-content:flex-start;overflow:hidden;touch-action:none}
+.mobile #app.gameScreen .boardPane.loupe .boardShell{flex:none;max-width:none;padding:0;margin:0;transform-origin:0 0;will-change:transform}
+.mobile #app.gameScreen .boardPane.loupe :is(.boardCols,.boardRows){display:none}
+.mobile #app.gameScreen .loupe .board{box-shadow:none}
+.mobile #app .miniCarte{position:absolute;z-index:30;top:6px;right:6px;border:2px solid var(--encre);line-height:0;touch-action:none;cursor:pointer}
+.mobile #app .miniCarte[data-coin="1"]{right:auto;left:6px}
+.mobile #app .miniCarte[data-coin="2"]{top:auto;bottom:6px}
+.mobile #app .miniCarte[data-coin="3"]{top:auto;bottom:6px;right:auto;left:6px}
+.mobile #app .miniCarte i{position:absolute;box-shadow:0 0 0 2px var(--blanc),0 0 0 3px var(--encre);pointer-events:none}
+.mobile #app .horsVue{position:absolute;z-index:29;translate:-50% -50%;width:48px;height:48px;min-height:0;padding:0;display:grid;place-items:center;background:none;border:0;color:var(--blanc);clip-path:none}
+.mobile #app .horsVue>*{grid-area:1/1}
+.mobile #app .horsVue i{width:48px;height:36px;background:var(--rouge);clip-path:polygon(0 0,68% 0,100% 50%,68% 100%,0 100%);filter:none}
+.mobile #app .horsVue[data-t=J] i{background:var(--bleu)}
+.mobile #app .horsVue b{font:400 16px var(--titre);color:var(--blanc);position:relative}
 .duel #app .vie b{font:700 14px/1 var(--texte)}
 .mobile #app .tuile.aptitude b{line-height:1.05;overflow-wrap:normal;hyphens:auto}
 .duelMission.mobile #app .zone .geste b{font-size:16px}
@@ -597,3 +610,4 @@ body.mobile.gameScreen{height:100dvh;min-height:0;display:flex;flex-direction:co
 /* sur ordinateur, finir le tour reste visible même quand l'agent a beaucoup d'aptitudes */
 .duelMission:not(.mobile) #app .commande>.cloture{position:sticky;bottom:-8px;z-index:4;padding:8px 0;background:var(--rouge)}
 .duelMission[data-camp=J]:not(.mobile) #app .commande>.cloture{background:var(--bleu)}
+@media (orientation:portrait){.mobile #app.gameScreen .boardPane.loupe{margin-inline:-4px}}

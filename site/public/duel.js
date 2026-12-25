@@ -142,6 +142,7 @@ const Duel = (() => {
         'Tu ne peux pas passer tant qu’un agent peut se déplacer.',
         'On se déplace en ligne droite, pas en diagonale. On tire dans 8 directions.',
         'Au doigt : glisse pour avancer d’une case. Lève le doigt pour valider, reviens au départ pour annuler.',
+        'Sur téléphone, deux doigts déplacent la vue ou l’éloignent. Touche la mini-carte pour regarder ailleurs.',
         'Poser ou désamorcer coûte 2 actions, sur le site ou sur la bombe.',
         'Tes alliés ne gênent pas tes tirs. Un ennemi arrête la balle.'),
       ...partie('La bombe et le kit',
@@ -566,6 +567,8 @@ const Duel = (() => {
     Recharger: '<path d="M26 16a10 10 0 1 1-4-8M23 2v7h-7"/>',
     Annuler: '<path d="M11 6 4 13l7 7M5 13h14q9 0 9 7t-9 7h-6"/>',
     Plus: '<path d="M6 16h.1M16 16h.1M26 16h.1" stroke-width="6"/>',
+    carte: '<path d="M3 8l8-3 10 4 8-3v18l-8 3-10-4-8 3ZM11 5v18M21 9v18"/>',
+    zone: '<path d="M16 29q-9-10-9-16a9 9 0 0 1 18 0q0 6-9 16Z"/><circle cx="16" cy="13" r="3" fill="currentColor"/>',
     zoom: '<circle cx="14" cy="14" r="9"/><path d="m21 21 8 8M14 10v8M10 14h8"/>',
     Terminer: '<path d="M7 4v24M7 6h17l-4 6 4 6H7"/>',
     poing: '<path d="M6 13q0-4 4-4h12q5 0 5 6t-5 10H11q-5-4-5-12ZM12 9v7M17 9v7M22 9v7"/>'
@@ -653,7 +656,11 @@ const Duel = (() => {
       tuiles.append(annuler);
     }
     if (M && terminer && aMoi()) tuiles.append(tuile('Finir', 'le tour', trait('Terminer'), () => terminer.onclick(), moving));
-    if (!pense && (loupe || petitesCases(plateau))) tuiles.append(tuile('Zoom', loupe ? 'tout voir' : 'agrandir', trait('zoom'), () => { loupe = !loupe; render(); }, false, loupe ? 'on' : ''));
+    if (petitesCases(plateau)) {
+      const zones = M ? s.mission.zones.joueur : deployZones[t === s.attack ? 'attack' : 'defense'];
+      if (!jeu && !Camera.estToute() && zones.length > 1) tuiles.append(tuile('Zone', 'l’autre', trait('zone'), () => Camera.autreZone(zones)));
+      tuiles.append(Camera.estToute() ? tuile('Zoom', 'de près', trait('zoom'), Camera.basculer) : tuile('Carte', 'tout voir', trait('carte'), Camera.basculer));
+    }
     tuiles.append(tuile('Plus', '', trait('Plus'), () => { volet = true; render(); }));
     tuiles.style.setProperty('--n', tuiles.querySelector('.aptitude') ? 4 : M ? 5 : Math.max(5, Math.ceil(tuiles.children.length / 2)));
 
@@ -746,21 +753,20 @@ const Duel = (() => {
     fond.hidden = feuille.hidden = !volet;
     cote.replaceChildren(mienne, zone, tuiles, fond, feuille);
     if (conseil && !volet) cote.append(conseil);
-    cadrer(plateau, !pense && !finie && (alive(u) ? u : null));
+    filmer(plateau, { u, t, jeu, pense, finie });
   }
 
-  // Zoom : des cases assez grandes pour le doigt, centrées sur l'agent choisi. Vue entière pendant le tour adverse.
-  let loupe = false;
-  const CASE_DOIGT = 36, colonnes = () => largeurCarte();
-  const petitesCases = plateau => (plateau.querySelector('.boardPane, :scope>div')?.clientWidth || innerWidth) / colonnes() < 27;
-  function cadrer(plateau, u) {
-    const vitre = plateau.querySelector('.boardPane') || plateau.firstElementChild, cadre = plateau.querySelector('.boardShell');
-    vitre.classList.toggle('loupe', loupe && !!u);
-    if (!loupe || !u) return;
-    const l = vitre.clientWidth, ht = vitre.clientHeight, w = colonnes() * CASE_DOIGT + 20, hh = hauteurCarte() * CASE_DOIGT + 18;
-    const caler = (centre, dispo, total) => (total <= dispo ? (dispo - total) / 2 : Math.max(dispo - total, Math.min(0, dispo / 2 - centre)));
-    cadre.style.width = w + 'px';
-    cadre.style.translate = `${caler(16 + (u.x - bord() + 0.5) * CASE_DOIGT, l, w)}px ${caler(14 + (u.y - bord() + 0.5) * CASE_DOIGT, ht, hh)}px`;
+  // Vue rapprochée : ce que la caméra doit montrer (voir camera.js)
+  function filmer(plateau, { u, t, jeu, pense, finie }) {
+    const mien = !jeu || aMoi(), a = alive(u) ? u : null;
+    let points = null;
+    if (jeu && mien && a) {
+      if (TIRS.includes(mode)) points = cibles(a, mode);
+      else if (mode === 'aptitude') points = Rpg.cibles(a, item);
+      else if (mode === 'watch' && previewWatch !== null) points = watchCells(a, previewWatch).map(c => c.split(',').map(Number)).map(([x, y]) => ({ x, y }));
+      points = points?.length ? [a, ...points] : null;
+    }
+    Camera.poser(plateau, { u: jeu && !mien ? null : a, t, jeu, mien, points, finie });
   }
 
   // ---------- glisser le doigt ----------
@@ -823,7 +829,7 @@ const Duel = (() => {
       avaler = 0; // un nouveau toucher est toujours voulu
       if (doigt) return void (montrer(null), (doigt = null)); // deuxième doigt : on annule
       if (e.pointerType === 'mouse' || !document.body.matches('.duel.gameScreen') || !aMoi() || volet || document.querySelector('dialog[open]')) return;
-      if (!(e.target instanceof Element) || !e.target.closest(mobile.matches ? '#app' : '.boardShell')) return;
+      if (!(e.target instanceof Element) || Camera.mienne(e) || !e.target.closest(mobile.matches ? '#app' : '.boardShell')) return;
       doigt = { id: e.pointerId, x: e.clientX, y: e.clientY };
     });
     addEventListener('pointermove', e => {
@@ -878,6 +884,11 @@ const Duel = (() => {
     document.querySelector('meta[name=theme-color]').content = fond;
   }
 
+  // sur téléphone, le plateau entier donnerait des cases trop petites pour le doigt : la caméra se rapproche
+  const petitesCases = plateau => {
+    const v = plateau.querySelector('.boardPane') || plateau.firstElementChild;
+    return Math.min((v.clientWidth || innerWidth) / largeurCarte(), (v.clientHeight || innerHeight) / hauteurCarte()) < 34;
+  };
   // les noms et les petites étiquettes du plateau dépendent de la taille réelle des cases, connue seulement ici
   function ajusterPions(app) {
     const taille = app.querySelector('.board .cell')?.clientWidth || 40;
@@ -896,6 +907,7 @@ const Duel = (() => {
       document.body.classList.toggle('duelMission', !!mission());
       document.body.classList.toggle('mobile', duel && mobile.matches);
       if (duel) choisirAgent();
+      Camera.figer();
       if (s && s.stage !== etapeAvant) { volet = false; etapeAvant = s.stage; }
       const r = dessiner.apply(this, arguments);
       if (!duel || !s || s.stage === 'menu' || !app.firstChild) return r;

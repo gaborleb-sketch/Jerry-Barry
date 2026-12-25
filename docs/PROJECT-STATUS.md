@@ -4,7 +4,11 @@ Mis à jour le 25 décembre 2026.
 
 ## Maintenant
 
-- **Petit plateau 15 × 15 (25 décembre, branche `claude/plateau-15`, page d'essai, pas publié)** : réglage « Plateau » du menu de l'escarmouche, 15 × 15 par défaut sur la page d'essai, ou 17 × 17. Hors campagne.
+- **Caméra sur téléphone (25 décembre, branche `claude/camera`, page d'essai, pas publié)** : le plateau n'est plus montré en entier quand ses cases feraient moins de 34 px. Cases d'environ 48 px, vue qui suit l'agent choisi, les déplacements et les tirs de l'adversaire, mini-carte, flèches vers les ennemis hors de vue qui peuvent tirer. Escarmouche, en ligne et missions.
+  - Tout est dans `site/public/camera.js` (affichage seulement). `duel.js` lui dit quoi montrer (`filmer`), les animations de déplacement du gabarit l'appellent (`Camera.suivre`).
+  - Pas encore essayé sur un vrai téléphone. Tablette et ordinateur : inchangés.
+  - Suite prévue avec Gabin : cartes de campagne de tailles variées, dont de très grandes. Il faudra des ennemis en groupes qui dorment jusqu'à être alertés, des objectifs sur le chemin et des déplacements longs hors de danger.
+- **Petit plateau 15 × 15 (25 décembre, publié le 25 décembre à la demande de Gabin)** : réglage « Plateau » du menu de l'escarmouche, 15 × 15 par défaut, ou 17 × 17. Hors campagne.
   - Moteur : `s.bord = 1` retire une rangée tout autour (`bord()`, `inside`, `largeurCarte` dans `site/regles/regles.js`). Les cases gardent leurs coordonnées de 0 à 16 ; `nomCase()` donne le nom affiché. Sans `s.bord`, rien ne change.
   - Le cerveau Rust reste compilé en 17 × 17 : `cerveau/js/adaptateur.cjs` lui montre le bord retiré comme des caisses, `cerveau-web.js` déplace ses cases de départ retirées, et Oméga joue si un coup était refusé. Si le 15 × 15 est adopté, le mieux sera de le compiler et de le régler pour cette taille.
 - **Interface commune à tous les modes (25 décembre, branche `claude/interface-duel`, publiée le 25 décembre à la demande de Gabin)** : missions de campagne, base et ses dix salles, menus, création, rapport, laboratoire, paramètres et accueil suivent le style de l'escarmouche.
