@@ -22,7 +22,7 @@ const combatFX = (() => {
     if (layer?.parentNode === board) return;
     layer?.remove();
     layer = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    layer.setAttribute("viewBox", `0 0 ${largeurCarte() * 100} ${hauteurCarte() * 100}`);
+    layer.setAttribute("viewBox", `${bord() * 100} ${bord() * 100} ${largeurCarte() * 100} ${hauteurCarte() * 100}`);
     layer.style.cssText =
       "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:24;overflow:visible";
     layer.classList.add("combatFX");

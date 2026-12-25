@@ -700,7 +700,7 @@ const Duel = (() => {
       dire({ relever: 'Relever qui ?', interagir: 'Sur quel objectif ?' }[item] || APTITUDES[item]?.nom || '', c.length ? 'Touche la cible, ou une case rouge.' : 'Aucune cible à portée.');
       if (c.length <= 5) for (const p of c) {
         const x = s.units.find(v => v.x === p.x && v.y === p.y && !v.evacue && (alive(v) || v.aTerre));
-        boutons.append(btn(!x ? `Case ${String.fromCharCode(65 + p.x)}${p.y + 1}` : x.t === u.t ? nomDe(x) : court(x), () => actionCell(p.x, p.y), false, 'primary'));
+        boutons.append(btn(!x ? `Case ${nomCase(p.x, p.y)}` : x.t === u.t ? nomDe(x) : court(x), () => actionCell(p.x, p.y), false, 'primary'));
       }
       zone.classList.toggle('cibles', boutons.children.length > 1);
     } else if (mode !== 'move') {
@@ -760,7 +760,7 @@ const Duel = (() => {
     const l = vitre.clientWidth, ht = vitre.clientHeight, w = colonnes() * CASE_DOIGT + 20, hh = hauteurCarte() * CASE_DOIGT + 18;
     const caler = (centre, dispo, total) => (total <= dispo ? (dispo - total) / 2 : Math.max(dispo - total, Math.min(0, dispo / 2 - centre)));
     cadre.style.width = w + 'px';
-    cadre.style.translate = `${caler(16 + (u.x + 0.5) * CASE_DOIGT, l, w)}px ${caler(14 + (u.y + 0.5) * CASE_DOIGT, ht, hh)}px`;
+    cadre.style.translate = `${caler(16 + (u.x - bord() + 0.5) * CASE_DOIGT, l, w)}px ${caler(14 + (u.y - bord() + 0.5) * CASE_DOIGT, ht, hh)}px`;
   }
 
   // ---------- glisser le doigt ----------

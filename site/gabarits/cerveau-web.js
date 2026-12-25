@@ -154,7 +154,11 @@
     if (!placement || team !== 'B') return deploy(team);
     om410DeployBase(team);
     for (const [index, cell, direction] of placement) {
-      Object.assign(s.units[index], { x: cell % N, y: Math.floor(cell / N), shield: direction });
+      let x = cell % N, y = Math.floor(cell / N);
+      // le cerveau ne connaît que le grand plateau : ses cases de départ retirées passent de l'autre côté de la zone
+      if (bord() && y < bord()) y += 2;
+      if (bord() && x >= N - bord()) x -= 4;
+      Object.assign(s.units[index], { x, y, shield: direction });
     }
   };
 
@@ -243,6 +247,8 @@
     queued = result?.actions ?? [];
     if (!failure && play(queued.shift())) return;
     queued = [];
+    // petit plateau : si le cerveau vise une case retirée, Oméga joue ce coup à sa place
+    if (!failure && bord()) return omegaStep();
     paused = true;
     render();
     alert('Tour du Cerveau interrompu. Clique sur Reprendre pour réessayer. ' +

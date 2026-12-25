@@ -52,9 +52,14 @@ const OBJETS = {
 };
 const prixObjet = k => accessories[k] ?? OBJETS[k];
 // Dimensions du plateau : N × N en escarmouche, celles de la carte en mission de campagne (voir MISSIONS plus bas).
-const largeurCarte = () => s?.mission?.carte.w ?? N,
-  hauteurCarte = () => s?.mission?.carte.h ?? N;
-const inside = (x, y) => x >= 0 && y >= 0 && x < largeurCarte() && y < hauteurCarte(),
+// Petit plateau (essai, 25 décembre) : `s.bord` = nombre de rangées retirées tout autour (1 → 15 × 15). Les cases
+// restantes gardent leurs coordonnées : murs, sites, véhicules et mallette ne bougent pas.
+const bord = () => (s?.mission ? 0 : s?.bord | 0);
+const largeurCarte = () => s?.mission?.carte.w ?? N - 2 * bord(),
+  hauteurCarte = () => s?.mission?.carte.h ?? N - 2 * bord();
+// nom d'une case tel qu'il est écrit autour du plateau
+const nomCase = (x, y) => String.fromCharCode(65 + x - bord()) + (y + 1 - bord());
+const inside = (x, y) => x >= bord() && y >= bord() && x < bord() + largeurCarte() && y < bord() + hauteurCarte(),
   key = (x, y) => `${x},${y}`,
   edge = (x, y, a, b) => {
     const p = key(x, y),
@@ -137,15 +142,21 @@ const vehiculesCarte = () => s?.mission?.carte.vehicules ?? vehicles;
 const baseCrates = [...['0,3', '6,1', '9,1', '16,2', '5,9', '15,10', '10,14', '0,16'], ...vehicleCells];
 const site = (x, y) =>
   s?.mission ? '' : x >= 13 && x <= 15 && y >= 3 && y <= 5 ? 'A' : x >= 1 && x <= 3 && y >= 12 && y <= 14 ? 'B' : '';
-const deployZones = {
+// Sur le petit plateau, les deux zones qui touchaient le bord glissent d'une case : toujours 16 cases par camp.
+const zonesDepart = b => ({
   'attack': [
     { 'x': 1, 'y': 2, 'w': 2, 'h': 4, 'site': 'B' },
-    { 'x': 13, 'y': 11, 'w': 4, 'h': 2, 'site': 'A' }
+    { 'x': 13 - b, 'y': 11, 'w': 4, 'h': 2, 'site': 'A' }
   ],
   'defense': [
-    { 'x': 11, 'y': 0, 'w': 4, 'h': 2, 'site': 'A' },
+    { 'x': 11, 'y': b, 'w': 4, 'h': 2, 'site': 'A' },
     { 'x': 6, 'y': 12, 'w': 2, 'h': 4, 'site': 'B' }
   ]
+});
+const zonesParBord = [zonesDepart(0), zonesDepart(1)];
+const deployZones = {
+  get attack() { return zonesParBord[bord()].attack; },
+  get defense() { return zonesParBord[bord()].defense; }
 };
 const inZone = (z, x, y) => x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h;
 const spawn = (attack, x, y) =>
@@ -512,11 +523,12 @@ let optionsPartie = null; // choix du menu (page) ; null : reprendre le mode de 
 function modePartie(o) {
   if (!o || typeof o !== 'object') return null;
   const rythme = Object.hasOwn(RYTHMES, o.rythme) ? o.rythme : 'lent',
-    realiste = o.realiste === true;
-  if (o.mode !== 'tours') return rythme === 'lent' && !realiste ? null : { mode: 'chrono', rythme, realiste };
+    realiste = o.realiste === true,
+    petit = o.taille === 15 ? { taille: 15 } : null;
+  if (o.mode !== 'tours') return rythme === 'lent' && !realiste && !petit ? null : { mode: 'chrono', rythme, realiste, ...petit };
   const d = RYTHMES[rythme].tours,
     n = v => (Number.isInteger(+v) && +v >= 1 && +v <= 99 && v !== '' && v !== null && v !== undefined ? +v : d);
-  return { mode: 'tours', rythme, realiste, avant: n(o.avant), apres: n(o.apres) };
+  return { mode: 'tours', rythme, realiste, avant: n(o.avant), apres: n(o.apres), ...petit };
 }
 const realiste = () => s?.realiste === true;
 const chronoDepart = () => (s.mode === 'tours' ? 600 : RYTHMES[s.rythme]?.chrono ?? 600);
@@ -534,7 +546,7 @@ function fresh(ai = true, options) {
       : optionsPartie
         ? modePartie(optionsPartie)
         : s
-          ? modePartie({ mode: s.mode, ...s.toursMax, rythme: s.rythme, realiste: s.realiste })
+          ? modePartie({ mode: s.mode, ...s.toursMax, rythme: s.rythme, realiste: s.realiste, taille: s.bord ? 15 : 17 })
           : null;
   moving = false;
   epoch++;
@@ -569,6 +581,7 @@ function fresh(ai = true, options) {
   if (choix?.mode === 'tours') Object.assign(s, { mode: 'tours', toursMax: { avant: choix.avant, apres: choix.apres } });
   if (choix && choix.rythme !== 'lent') s.rythme = choix.rythme;
   if (choix?.realiste) s.realiste = true;
+  if (choix?.taille === 15) s.bord = 1;
   for (const t of teams)
     for (let i = 1; i <= 5; i++)
       s.units.push({
@@ -608,7 +621,7 @@ function prepareRound(first = false) {
   s.shopTeam = 'J';
   s.roundWinner = null;
   s.walls = [...baseWalls];
-  s.crates = [...baseCrates];
+  s.crates = baseCrates.filter(k => inside(...k.split(',').map(Number)));
   s.effects = [];
   s.pending = [];
   s.drops = [];
@@ -966,7 +979,7 @@ function drop(u, k) {
   if (W[k] && u.wm) o.mod = u.wm; // modification d'atelier (campagne) : elle suit l'arme
   s.drops.push(o);
   if (W[k] && k !== 'Chien')
-    log(u.id + ' laisse ' + k + ' au sol en ' + String.fromCharCode(65 + u.x) + (u.y + 1) + '.');
+    log(u.id + ' laisse ' + k + ' au sol en ' + nomCase(u.x, u.y) + '.');
 }
 function kill(u, source, knife = false) {
   if (!alive(u)) return;
