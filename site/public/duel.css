@@ -91,6 +91,7 @@ body.duel>header{display:none}
 .duel #app .versionBar button.ready{background:var(--jaune);text-decoration:none;font-weight:700}
 
 /* ---------- mes terrains : le choix dans le menu, puis l'éditeur (terrain.js) ---------- */
+.duel #app .modeChoix .segs:has(>:nth-child(5)){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 .duel #app .mesTerrains .segs{flex-wrap:wrap}
 .duel #app .mesTerrains .segs button{flex:1 1 30%}
 .duel #app .mesTerrains p:empty{display:none}
@@ -114,6 +115,7 @@ body.duel>header{display:none}
 .duel #app .atelier .aideOutil{min-height:2.8em}
 .duel #app .atelier .etatTerrain{min-height:4.2em}
 .duel #app .atelier .segs button{padding-inline:4px}
+.duel #app .atelier .taillesTerrain{display:grid;grid-template-columns:repeat(3,1fr)}
 @media(max-width:760px) and (orientation:portrait){
  :where(.duel #app) .corpsTerrain{grid-template-columns:minmax(0,1fr);gap:8px}
  :where(.duel #app) .atelier .reglages{gap:8px}

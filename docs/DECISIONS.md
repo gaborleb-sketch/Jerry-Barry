@@ -234,3 +234,9 @@ La rubrique Équipements regroupe visuellement les armures, les accessoires et l
 - **Repères retenus :** attaque à 5 à 7 pas de son site, défense à 3 ou 4, au moins 6 pas entre les camps, et les départs ne se voient pas.
 - **Un terrain de joueur est libre mais jouable :** sites, départs et mallette existent toujours, on ne fait que les déplacer. Rien ne se chevauche et tout est accessible, sinon la partie ne se lance pas. Le reste (équilibre, lignes de vue) est laissé au joueur, l'éditeur donne seulement les distances.
 - **Barry reçoit le plan entier** à chaque tour au lieu d'être entraîné sur une carte : il calcule ses chemins sur le terrain qu'on lui donne.
+
+## 25 décembre 2026 — La Place : une carte ouverte, un seul départ par camp (en test)
+
+- **Avis de Gabin sur le Carrefour et les Trois Voies :** le milieu libre lui plaît, mais c'est trop fermé. Il veut un seul départ par camp, face à face, pour que rien n'indique vers quel site on va.
+- **Miroir gauche-droite exact :** A et B sont à la même distance de chaque départ. D'où un nombre impair de cases (13 ou 11), avec la mallette pile au centre.
+- **Peu de murs :** deux murets devant les sites, deux véhicules au milieu, quelques caisses. Elles coupent aussi les colonnes entre les départs, pour qu'aucun tir à longue portée ne parte dès le début.

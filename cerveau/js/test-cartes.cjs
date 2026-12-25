@@ -6,7 +6,7 @@ let ok=0,ko=0;const T=(nom,c,detail='')=>{c?ok++:ko++;console.log((c?'  ok  ':' 
 const k=E.key,cases=(x0,y0,n)=>Array.from({length:n*n},(_,i)=>({x:x0+i%n,y:y0+(i/n|0)}));
 E.fresh(false);const hangar=E.s.walls.join();
 E.fresh(false,{carte:'toString'});T('carte inconnue : le Hangar',!E.s.carte&&E.s.walls.join()===hangar);
-T('quatre cartes',Object.keys(E.CARTES).length===4);
+T('six cartes',Object.keys(E.CARTES).length===6);
 for(const [cle,c] of Object.entries(E.CARTES)){
  E.fresh(false,{carte:cle});E.prepareRound(true);
  const N=c.taille,tout=cases(c.bord,c.bord,N),t=(nom,v,d)=>T(`${cle} : ${nom}`,v,d);
@@ -32,11 +32,11 @@ for(const [cle,c] of Object.entries(E.CARTES)){
 const BASE={nom:'Essai',taille:12,murs:[[4,4,8,4]],caisses:['5,5'],vehicules:[['camion',4,7]],A:[9,1,2,2],B:[1,1,2,2],attaque:[[1,10,3,2],[8,10,3,2]],defense:[[3,0,3,2],[6,0,3,2]],mallette:[6,5]};
 const avec=o=>({...JSON.parse(JSON.stringify(BASE)),...o}),texte=o=>JSON.stringify(avec(o)),refuse=(nom,o,mot)=>T('terrain : '+nom,!E.carteDe(texte(o))&&E.problemesTerrain(avec(o)).some(p=>p.includes(mot)),E.problemesTerrain(avec(o)).join(' '));
 T('terrain : un plan correct est accepté',!!E.carteDe(texte({})),E.problemesTerrain(BASE).join(' '));
-for(const n of [10,12,15,17])T(`terrain : taille ${n}`,!!E.carteDe(texte({taille:n,vehicules:[],murs:[],caisses:[],A:[8,2,2,2],B:[0,2,2,2],attaque:[[0,8,3,2],[7,8,3,2]],mallette:[5,5]})));
+for(const n of [10,11,12,13,15,17])T(`terrain : taille ${n}`,!!E.carteDe(texte({taille:n,vehicules:[],murs:[],caisses:[],A:[8,2,2,2],B:[0,2,2,2],attaque:[[0,8,3,2],[7,8,3,2]],mallette:[5,5]})));
 refuse('site sous une caisse',{caisses:['9,1']},'obstacle');
 refuse('sites l’un sur l’autre',{B:[9,2,2,2]},'chevauche');
 refuse('site muré',{murs:[[0,3,3,3],[3,0,3,3]]},'coupé');
-refuse('taille inconnue',{taille:13},'illisible');
+refuse('taille inconnue',{taille:14},'illisible');
 refuse('mur hors du plateau',{murs:[[4,4,40,4]]},'illisible');
 refuse('mur sur le bord',{murs:[[0,0,4,0]]},'illisible');
 refuse('caisse hors du plateau',{caisses:['12,3']},'illisible');

@@ -13,7 +13,7 @@ const Terrains = (() => {
   // ---------- modèles ----------
   function vide(n) {
     const c = n <= 10 ? 2 : 3, m = n >> 1;
-    return { taille: n, murs: [], caisses: [], vehicules: [], A: [n - c - 1, 3, c, c], B: [1, 3, c, c], attaque: [[1, n - 2, 3, 2], [n - 4, n - 2, 3, 2]], defense: [[m - 3, 0, 3, 2], [m, 0, 3, 2]], mallette: [m, m] };
+    return { taille: n, murs: [], caisses: [], vehicules: [], A: [n - c - 1, 3, c, c], B: [1, 3, c, c], attaque: [[m - 3, n - 2, 3, 2], [m, n - 2, 3, 2]], defense: [[m - 3, 0, 3, 2], [m, 0, 3, 2]], mallette: [m, m] };
   }
   // une carte du jeu, réécrite comme un plan
   function planDe(c) {
@@ -87,7 +87,7 @@ const Terrains = (() => {
     ['caisse', 'Caisse', 'Touche une case, ou glisse pour en poser plusieurs.'],
     ['camion', 'Camion', 'Touche une case. Le camion en prend 3. Touche-le pour l’enlever.'],
     ['voiture', 'Voiture', 'Touche une case. La voiture en prend 2. Touche-la pour l’enlever.'],
-    ['deplacer', 'Déplacer', 'Glisse A, B, la mallette, un départ ou un véhicule. Touche un départ pour le tourner.'],
+    ['deplacer', 'Déplacer', 'Glisse A, B, la mallette, un départ ou un véhicule. Touche un départ pour le tourner. Colle les deux moitiés pour n’en faire qu’un.'],
     ['gomme', 'Gomme', 'Touche ou frotte un mur, une caisse ou un véhicule.']
   ];
   function pas() {
@@ -160,8 +160,8 @@ const Terrains = (() => {
     const jouer = btnA('Jouer contre Barry', () => { choisi(courant.id); menu(); [...$('app').querySelectorAll('button')].find(b => b.textContent.startsWith('Jouer contre'))?.click(); }, 'primary lancer');
     const outils = n('div.outils', ''), tailles = n('div.segs.taillesTerrain', ''), modeles = n('div.segs', '');
     for (const [k, nom] of OUTILS) { const b = btnA(nom, () => { outil = k; dessiner(); }); b.dataset.outil = k; outils.append(b); }
-    for (const t of [10, 12, 15, 17]) { const b = btnA(`${t} × ${t}`, () => changerTaille(t)); b.dataset.n = t; tailles.append(b); }
-    modeles.append(btnA('Vide', () => modele(vide(plan.taille))), btnA('Carrefour', () => modele(planDe(CARTES[plan.taille <= 10 ? 'carrefour10' : 'carrefour12']))), btnA('Trois Voies', () => modele(planDe(CARTES[plan.taille <= 10 ? 'voies10' : 'voies12']))));
+    for (const t of [10, 11, 12, 13, 15, 17]) { const b = btnA(`${t} × ${t}`, () => changerTaille(t)); b.dataset.n = t; tailles.append(b); }
+    modeles.append(btnA('Vide', () => modele(vide(plan.taille))), btnA('Place', () => modele(planDe(CARTES[plan.taille <= 11 ? 'place11' : 'place13']))), btnA('Carrefour', () => modele(planDe(CARTES[plan.taille <= 11 ? 'carrefour10' : 'carrefour12']))), btnA('Trois Voies', () => modele(planDe(CARTES[plan.taille <= 11 ? 'voies10' : 'voies12']))));
     const annuler = btnA('Annuler', () => { if (avant.length) { plan = JSON.parse(avant.pop()); enregistrer(); dessiner(); } }, 'discret annuler');
     const page = n('div.atelier',
       n('div.barreTerrain', btnA('Retour', () => { choisi(courant.id); menu(); }, 'discret'), el('h1', plan.nom), annuler),

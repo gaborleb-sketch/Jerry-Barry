@@ -200,12 +200,25 @@ const CARTES = {
     caisses: ['0,0', '9,0', '2,3', '3,3', '6,3', '7,3', '4,5', '5,5', '0,7', '9,7', '4,8', '5,8', '4,9', '5,9'],
     vehicules: [], A: [8, 3, 2, 2], B: [0, 3, 2, 2], mallette: [4, 4],
     attaque: [[0, 8, 3, 2, 'B'], [7, 8, 3, 2, 'A']], defense: [[2, 0, 3, 2, 'B'], [5, 0, 3, 2, 'A']]
+  }),
+  // La Place : terrain dégagé, un seul départ par camp (les deux moitiés se touchent), miroir gauche-droite exact
+  place13: carteEssai('La Place', 13, 2, {
+    murs: [[4, 5, 4, 7], [9, 5, 9, 7]],
+    caisses: ['2,2', '10,2', '4,3', '8,3', '0,8', '12,8', '3,8', '9,8', '5,10', '7,10'],
+    vehicules: [['fourgon', 5, 4], ['camion', 5, 8]], A: [9, 4, 3, 3], B: [1, 4, 3, 3], mallette: [6, 6],
+    attaque: [[3, 11, 4, 2, 'B'], [7, 11, 3, 2, 'A']], defense: [[3, 0, 4, 2, 'B'], [7, 0, 3, 2, 'A']]
+  }),
+  place11: carteEssai('La Place', 11, 3, {
+    murs: [[3, 4, 3, 6], [8, 4, 8, 6]],
+    caisses: ['3,2', '7,2', '0,3', '10,3', '0,6', '10,6', '2,7', '8,7'],
+    vehicules: [['fourgon', 4, 3], ['camion', 4, 7]], A: [8, 4, 2, 2], B: [1, 4, 2, 2], mallette: [5, 5],
+    attaque: [[2, 9, 4, 2, 'B'], [6, 9, 3, 2, 'A']], defense: [[2, 0, 4, 2, 'B'], [6, 0, 3, 2, 'A']]
   })
 };
 // TERRAINS DES JOUEURS (25 décembre) : l'éditeur (site/public/terrain.js) produit un plan écrit comme ceux de CARTES,
 //  { nom, taille, murs, caisses, vehicules, A, B, attaque: [z, z], defense: [z, z], mallette }, gardé en texte JSON dans
 //  `s.carte`. Il est entièrement contrôlé ici, page et serveur : un plan mal formé ou injouable est refusé.
-const BORDS = { 17: 0, 15: 1, 12: 2, 10: 3 };
+const BORDS = { 17: 0, 15: 1, 13: 2, 12: 2, 11: 3, 10: 3 };
 const PIECES = [['A', p => p.A, 'Le site A'], ['B', p => p.B, 'Le site B'], ['attaque0', p => p.attaque[0], 'Un départ de l’attaque'], ['attaque1', p => p.attaque[1], 'Un départ de l’attaque'], ['defense0', p => p.defense[0], 'Un départ de la défense'], ['defense1', p => p.defense[1], 'Un départ de la défense'], ['mallette', p => [...p.mallette, 1, 1], 'La mallette']];
 function terrainLisible(p) {
   const n = p?.taille, ent = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, liste = (l, max, f) => Array.isArray(l) && l.length <= max && l.every(f);

@@ -8,13 +8,15 @@
   choix.realiste = choix.realiste === true;
   if (choix.taille !== 17) choix.taille = 15;
   // cartes d'essai (25 décembre) : `plan` = le dessin, `petite` = sa taille ; ensemble, ils donnent la clé de CARTES
-  if (!['carrefour', 'voies', 'perso'].includes(choix.plan)) choix.plan = 'hangar';
+  if (!['place', 'carrefour', 'voies', 'perso'].includes(choix.plan)) choix.plan = 'hangar';
   if (choix.petite !== 10) choix.petite = 12;
+  // la Place a un nombre impair de cases, pour que la mallette soit pile au centre
+  const taillePetite = () => choix.petite + (choix.plan === 'place' ? 1 : 0);
   const appliquer = () => {
     // terrain dessiné par le joueur : `perso` = son numéro dans Terrains (public/terrain.js)
     if (choix.plan === 'perso' && !Terrains.trouver(choix.perso)) choix.perso = Terrains.liste().at(-1)?.id;
     if (choix.plan === 'perso' && !choix.perso) choix.plan = 'hangar';
-    choix.carte = choix.plan === 'hangar' ? undefined : choix.plan === 'perso' ? Terrains.texte(choix.perso) : choix.plan + choix.petite;
+    choix.carte = choix.plan === 'hangar' ? undefined : choix.plan === 'perso' ? Terrains.texte(choix.perso) : choix.plan + taillePetite();
     optionsPartie = modePartie(choix) || { mode: 'chrono' };
     try { localStorage.setItem(CLE, JSON.stringify({ ...choix, carte: undefined })); } catch (e) {}
   };
@@ -90,9 +92,9 @@
       () => choix.rythme, r => { choix.rythme = r; choix.avant = choix.apres = RYTHMES[r].tours; }, true);
     const visee = reglage('Tir', [['classique', 'Classique', () => '8 directions'], ['realiste', 'Réaliste', () => 'à 360°']], () => (choix.realiste ? 'realiste' : 'classique'), k => { choix.realiste = k === 'realiste'; }, true);
     const redessiner = () => { appliquer(); document.querySelector('.menuMap')?.replaceWith(choix.plan === 'perso' ? previewMap(carteJoueur(Terrains.trouver(choix.perso).plan)) : previewMap()); const nom = document.querySelector('.prepa figcaption b'); if (nom) nom.textContent = legendeCarte()[0]; tailles(); };
-    const carte = reglage('Carte', [['hangar', 'Hangar', () => 'd’origine'], ['carrefour', 'Carrefour', () => 'essai'], ['voies', 'Trois Voies', () => 'essai'], ['perso', 'Mes terrains', () => 'éditeur']], () => choix.plan, p => { if (p === 'perso' && !Terrains.liste().length) return Terrains.nouveau(); choix.plan = p; redessiner(); });
+    const carte = reglage('Carte', [['hangar', 'Hangar', () => 'd’origine'], ['place', 'Place', () => 'ouverte'], ['carrefour', 'Carrefour', () => 'essai'], ['voies', 'Trois Voies', () => 'essai'], ['perso', 'Mes terrains', () => 'éditeur']], () => choix.plan, p => { if (p === 'perso' && !Terrains.liste().length) return Terrains.nouveau(); choix.plan = p; redessiner(); });
     const grande = reglage('Taille', [[15, '15 × 15', () => 'cases plus grandes'], [17, '17 × 17', () => 'taille d’origine']], () => choix.taille, t => { choix.taille = t; redessiner(); });
-    const petite = reglage('Taille', [[12, '12 × 12', () => 'plus de place'], [10, '10 × 10', () => 'cases plus grandes']], () => choix.petite, t => { choix.petite = t; redessiner(); });
+    const petite = reglage('Taille', [[12, '', () => 'plus de place'], [10, '', () => 'cases plus grandes']], () => choix.petite, t => { choix.petite = t; redessiner(); });
     // les terrains du joueur : en choisir un, le modifier, en commencer un autre
     const miens = el('section', '', 'mesTerrains');
     const lister = () => {
@@ -108,7 +110,8 @@
     };
     const tailles = () => {
       grande.style.display = choix.plan === 'hangar' ? '' : 'none';
-      petite.style.display = ['carrefour', 'voies'].includes(choix.plan) ? '' : 'none';
+      petite.style.display = ['place', 'carrefour', 'voies'].includes(choix.plan) ? '' : 'none';
+      petite.querySelectorAll('b').forEach((b, i) => { const t = (i ? 10 : 12) + (choix.plan === 'place' ? 1 : 0); b.textContent = `${t} × ${t}`; });
       miens.style.display = choix.plan === 'perso' ? '' : 'none';
       lister();
     };
