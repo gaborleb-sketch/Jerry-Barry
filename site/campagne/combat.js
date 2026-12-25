@@ -49,7 +49,7 @@ const CombatRpg = (() => {
     const libre = enCalme() && !moving;
     for (const d of portesSalle()) {
       const c = caseDe(app, d.cases[0].x, d.cases[0].y),
-        b = el('span', m.salles[d.vers].nom, 'porte' + (libre ? ' ouverte' : ''));
+        b = el('span', d.cases.some(q => at(q.x, q.y)) ? '' : m.salles[d.vers].nom, 'porte' + (libre ? ' ouverte' : ''));
       b.dataset.cote = d.dx ? (d.dx > 0 ? 'est' : 'ouest') : d.dy > 0 ? 'sud' : 'nord';
       c?.append(b);
       for (const q of d.cases) {
