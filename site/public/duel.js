@@ -112,6 +112,7 @@ const Duel = (() => {
         'Ton camp a 2 actions. Tu peux les donner au même agent ou à deux agents.',
         'Tu ne peux pas passer tant qu’un agent peut se déplacer.',
         'On se déplace en ligne droite, pas en diagonale. On tire dans 8 directions.',
+        'Au doigt : glisse pour avancer d’une case. Lève le doigt pour valider, reviens au départ pour annuler.',
         'Poser ou désamorcer coûte 2 actions, sur le site ou sur la bombe.',
         'Tes alliés ne gênent pas tes tirs. Un ennemi arrête la balle.'),
       ...partie('La bombe et le kit',
@@ -395,7 +396,7 @@ const Duel = (() => {
     const plateau = app.querySelector('.layout');
     if (!plateau || plateau.dataset.duel) return;
     plateau.dataset.duel = '1';
-    const jeu = s.stage === 'play', t = jeu ? s.turn : s.shopTeam, moi = net?.team || t,
+    const jeu = s.stage === 'play', t = jeu ? s.turn : s.shopTeam, moi = net?.team || (jeu && s.ai && !replayData ? 'J' : t),
       cote = plateau.querySelector('aside'), prendre = sel => cote.querySelector(sel);
     const tour = prendre('.turnPanel'), action = prendre('.actionPanel'), fin = prendre('.endTurn'), rendre = prendre('.surrender'),
       retour = prendre('.undoAction'), journal = prendre('.journalPanel .log'), legende = prendre('.compactLegend .legend'), triche = app.querySelector('.tricheBox'),
@@ -498,11 +499,276 @@ const Duel = (() => {
       plus.append(salon);
     }
     cote.className = 'commande';
+    if (mobile.matches) return enPoche({ app, plateau, cote, camps, etat, choisi, suite, plus, u, t, jeu, pense, terminer: fin, annuler: retour, rendre });
     cote.replaceChildren(etat, choisi, suite, plus);
   }
 
+  // ---------- téléphone : tout le combat sur un seul écran ----------
+  // Bandeau (qui joue, actions, temps), plateau, équipe, consigne avec le bouton attendu, tuiles d'action.
+  // Rien ne défile : ce qui sert moins souvent est dans le volet « Plus ».
+  const mobile = matchMedia('(orientation:portrait),(max-width:759px),(max-height:480px)');
+  let volet = false;
+  const TRAITS = {
+    menu: '<path d="M5 8h22M5 16h22M5 24h22"/>',
+    pause: '<path d="M11 7v18M21 7v18"/>',
+    reprendre: '<path d="M10 6v20l16-10Z" fill="currentColor"/>',
+    Déplacer: '<path d="M16 3v26M3 16h26M12 7l4-4 4 4M12 25l4 4 4-4M7 12l-4 4 4 4M25 12l4 4-4 4"/>',
+    Couteau: '<path d="M4 25 21 6q7-3 7 2-2 6-10 9l-4 4ZM10 18l5 5M9 21l-5 5" />',
+    Surveiller: '<path d="M2 16q14-18 28 0-14 18-28 0Z"/><circle cx="16" cy="16" r="4" fill="currentColor"/>',
+    Recharger: '<path d="M26 16a10 10 0 1 1-4-8M23 2v7h-7"/>',
+    Annuler: '<path d="M11 6 4 13l7 7M5 13h14q9 0 9 7t-9 7h-6"/>',
+    Plus: '<path d="M6 16h.1M16 16h.1M26 16h.1" stroke-width="6"/>',
+    poing: '<path d="M6 13q0-4 4-4h12q5 0 5 6t-5 10H11q-5-4-5-12ZM12 9v7M17 9v7M22 9v7"/>'
+  };
+  const trait = k => trace('0 0 32 32', `<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${TRAITS[k]}</g>`);
+  const VERS = ['le haut', 'le haut à droite', 'la droite', 'le bas à droite', 'le bas', 'le bas à gauche', 'la gauche', 'le haut à gauche'];
+  const TIRS = ['shoot', 'burst', 'knife', 'poing'];
+  const aMoi = () => s?.stage === 'play' && !paused && !replayData && (net ? net.team === s.turn : !tourIA(s.turn));
+  const cibles = (u, m) => live(enemy(u.t)).filter(e => canAttack(u, e, m));
+
+  function tuile(nom, detail, icone, f, inactif = false, classe = '') {
+    const b = btn('', f, inactif, 'tuile ' + classe);
+    b.append(icone, n('b', nom), detail ? n('small', detail) : '');
+    return b;
+  }
+  function viser(e, m) {
+    if (mode !== m) setMode(m, '');
+    actionCell(e.x, e.y);
+  }
+  function enPoche({ app, plateau, cote, camps, etat, choisi, suite, plus, u, t, jeu, pense, terminer, annuler, rendre }) {
+    const mienne = camps.querySelector('.mienne'), adverse = camps.querySelector('.bande:not(.mienne)');
+    camps.remove();
+    const joueur = etat.querySelector('h1'), pas = etat.querySelector('.ap'), temps = etat.querySelector('.temps'), marche = etat.querySelector('.walkCounter');
+    const manche = n('small', `Manche ${s.round}, ${s.score.J} à ${s.score.B}`);
+    app.querySelector('.topmsg')?.remove();
+    const icone = (k, nom, f, off, classe = 'discret') => {
+      const b = btn('', f, off, 'rond ' + classe);
+      b.append(trait(k));
+      b.setAttribute('aria-label', nom);
+      return b;
+    };
+    if (temps?.querySelector('.toursCompteur')) temps.querySelector('.tcUnite').textContent = s.tours > 1 ? 'tours' : 'tour';
+    app.prepend(n('div.barre', icone('menu', 'Menu', menuPartie, !!replayData), n('div.quiJoue', joueur, manche), n('div.reste', pas, temps),
+      jeu && !net && !replayData ? icone(paused ? 'reprendre' : 'pause', paused ? 'Reprendre' : 'Pause', () => $('pause').onclick(), moving, paused ? 'primary' : 'discret') : ''));
+
+    const rangee = choisi.querySelector('.actions'), portrait = choisi.querySelector('.portraitAgent'), bouclier = choisi.querySelector('.shieldControl');
+    const tuiles = n('div.tuiles'), attendus = [], dons = [];
+    const libres = [...choisi.querySelectorAll('button')].filter(b => !b.closest('.actions,.watchpad,.shieldPad'));
+    const alerte = [...choisi.querySelectorAll('.muted')].map(x => x.textContent).find(x => /^(AWP|Neutralisé|Stéroïde|Ennemi déjà|Trajet)/.test(x));
+    let tir = false;
+    for (const b of rangee ? [...rangee.children] : []) {
+      const nom = b.querySelector('b')?.textContent || b.textContent;
+      if (b.matches('.lootButton') || /^(Poser|Désamor)/.test(nom)) {
+        b.className = 'primary';
+        const [verbe, ...quoi] = nom.split(' ');
+        if (/^(Ramasser|Poser)$/.test(verbe)) b.replaceChildren(n('span', n('b', verbe), n('small', quoi.join(' ').replace('la mallette', '').trim())));
+        if (!b.disabled || /bloqué/.test(nom)) attendus.push(b);
+        continue;
+      }
+      if (/^Donner /.test(nom)) { dons.push(b); continue; }
+      const m = { Attaquer: 'shoot', Mordre: 'shoot', Rafale: 'burst', Couteau: 'knife', 'Coup de poing': 'poing' }[nom];
+      const titre = nom.startsWith('Surveillance') ? 'Surveiller' : { 'Trousse de soins': 'Soigner', 'Outil de brèche': 'Brèche', 'Ceinture explosive': 'Ceinture', 'Démonter la caisse': 'Démonter', 'Coup de poing': 'Poing' }[nom] || nom;
+      let detail = b.querySelector('small')?.textContent || '';
+      if (m) {
+        const c = cibles(u, m).length;
+        if (m === 'shoot') tir = !b.disabled;
+        detail = b.disabled ? '' : c ? pluriel(c, 'cible') : 'personne';
+      }
+      const image = b.querySelector('svg') || (m && !['knife', 'poing'].includes(m) ? svgIcon(u.w) : m === 'poing' ? trait('poing') : TRAITS[titre] ? trait(titre) : '');
+      b.className = 'tuile' + (b.classList.contains('on') ? ' on' : '');
+      b.replaceChildren(...[image, n('b', titre), detail && n('small', detail)].filter(Boolean));
+      tuiles.append(b);
+    }
+    if (bouclier && jeu && aMoi()) tuiles.append(tuile('Bouclier', 'tourner', svgIcon('Bouclier'), () => { shieldPreview = null; setMode('shield', ''); }, moving, mode === 'shield' ? 'on' : ''));
+    const valider = jeu ? null : suite.querySelector('button');
+    if (annuler) {
+      annuler.className = 'tuile';
+      annuler.replaceChildren(trait('Annuler'), n('b', 'Annuler'));
+      annuler.setAttribute('aria-label', 'Annuler la dernière action');
+      tuiles.append(annuler);
+    }
+    tuiles.append(tuile('Plus', '', trait('Plus'), () => { volet = true; render(); }));
+    tuiles.style.setProperty('--n', Math.max(5, Math.ceil(tuiles.children.length / 2)));
+
+    // la consigne : une phrase, et le bouton attendu s'il y en a un
+    const phrase = n('b'), detail = n('small'), zone = n('div.zone', n('p.geste', phrase, detail)), boutons = n('div.attendus');
+    const dire = (a, b = '') => { phrase.textContent = a; detail.textContent = b; };
+    const e = unit(inspected), but_ = but(t);
+    if (!jeu) {
+      dire('Place tes agents.', 'Touche un agent, puis une case verte.');
+      valider.className = 'primary';
+      valider.textContent = 'Valider';
+      boutons.append(valider);
+      if (bouclier) tuiles.prepend(bouclier);
+    } else if (paused && !net && !replayData) dire('Partie en pause', but_);
+    else if (pense) dire(marche ? marche.querySelector('strong').textContent : 'Barry prépare son coup', but_);
+    else if (net && !aMoi()) dire(netError || (net?.team === t ? 'Un instant…' : 'Attends ton tour.'), but_);
+    else if (!alive(u) || !rangee) dire(moving ? '' : 'Touche un de tes agents.', but_);
+    else if (mode === 'shield') {
+      dire('Protège quel côté ?');
+      zone.classList.add('large');
+      if (bouclier) {
+        const ok = bouclier.querySelector(':scope>button');
+        if (ok) ok.textContent = 'Confirmer';
+        zone.append(bouclier);
+      }
+    } else if (mode === 'watch') {
+      dire(previewWatch === null ? 'Glisse vers la ligne à surveiller.' : 'Vers ' + VERS[previewWatch], alerte || 'L’agent tirera si un ennemi la traverse.');
+      if (previewWatch !== null) for (const b of libres) { b.textContent = 'Confirmer'; boutons.append(b); }
+    } else if (TIRS.includes(mode)) {
+      const c = cibles(u, mode);
+      if (alerte) dire(alerte);
+      else if (c.length) dire('Sur qui ?', mode === 'burst' ? '2 actions' : '');
+      else dire('Personne à portée.', 'Glisse le doigt pour bouger.');
+      zone.classList.toggle('cibles', c.length > 0);
+      for (const x of c) {
+        const b = btn('', () => viser(x, mode), false, 'primary');
+        b.append(n('b', court(x)), vie(x));
+        b.setAttribute('aria-label', `Tirer sur ${court(x)}`);
+        boutons.append(b);
+      }
+    } else if (mode !== 'move') {
+      dire(alerte || choisi.querySelector('.geste')?.textContent || '');
+      for (const b of libres) { if (/^Lancer/.test(b.textContent)) b.textContent = 'Lancer'; boutons.append(b); }
+    } else if (alive(e) && e.t !== u.t && !marche) {
+      dire(`${court(e)}, ${arme(e)}`, `Portée ${statsArme(e).r}, déplacement ${mobility(e)}`);
+      phrase.append(vie(e));
+      if (tir && canAttack(u, e, 'shoot')) boutons.append(btn(u.dog ? 'Mordre' : 'Tirer', () => viser(e, 'shoot'), false, 'primary'));
+    } else {
+      const reste = marche ? s.walk.left : 0;
+      dire(marche ? `Encore ${pluriel(reste, 'case')} pour ${court(unit(s.walk.id))}.` : canStartWalk(u) ? `Glisse le doigt pour avancer ${court(u)}.` : `${court(u)} ne peut plus bouger.`,
+        alerte || (app.querySelector('.cell.walkNext.walkDanger') ? 'Orange : case surveillée par l’adversaire.' : but_));
+      const stop = marche?.querySelector('button');
+      if (stop) { stop.textContent = 'S’arrêter'; stop.className = ''; boutons.append(stop); }
+      boutons.append(...attendus);
+    }
+    if (terminer && !terminer.disabled) boutons.append(terminer);
+    if (boutons.children.length) zone.querySelector('.geste').after(boutons);
+
+    // le volet « Plus »
+    const feuille = n('section.feuille', n('div.titreVolet', n('h2', 'Plus'), btn('Fermer', () => { volet = false; render(); })));
+    if (portrait) feuille.append(portrait);
+    if (dons.length) {
+      const d = n('div.actions', dons);
+      d.addEventListener('click', () => (volet = false), true); // avant que le bouton ne redessine l'écran
+      feuille.append(n('h2', 'Donner à un voisin'), d);
+    }
+    if (adverse) {
+      adverse.addEventListener('click', () => (volet = false), true);
+      feuille.append(adverse);
+    }
+    feuille.append(plus);
+    if (jeu) {
+      rendre.className = '';
+      if (terminer?.disabled && aMoi()) feuille.append(n('p.note', 'Le tour passe tout seul après 2 actions. Tu ne peux pas le finir avant tant qu’un agent peut bouger.'));
+      feuille.append(n('div.cloture', rendre));
+    }
+    const fond = n('div.voile');
+    fond.onclick = () => { volet = false; render(); };
+    fond.hidden = feuille.hidden = !volet;
+    cote.replaceChildren(mienne, zone, tuiles, fond, feuille);
+  }
+
+  // ---------- glisser le doigt ----------
+  // Une glissade = une case, comme dans 2048, depuis n'importe où sur l'écran. L'action part quand on lève le doigt :
+  // on voit d'abord la case visée, et revenir au point de départ annule.
+  const SEUIL = 24;
+  let doigt = null, avaler = 0, finMarche = 0;
+  function intention(dx, dy) {
+    const u = current();
+    if (!aMoi() || !alive(u) || u.t !== s.turn) return null;
+    const angle = Math.atan2(dx, -dy), huit = (Math.round(angle / (Math.PI / 4)) + 8) % 8, quatre = ((Math.round(angle / (Math.PI / 2)) + 4) % 4) * 2;
+    if (mode === 'watch') return canWatch(u) ? { texte: 'Vers ' + VERS[huit], cases: watchCells(u, huit), faire: () => { previewWatch = huit; render(); } } : null;
+    if (mode === 'shield') return { texte: 'Protéger vers ' + VERS[quatre], cases: [...protectedCells(u, quatre)], faire: () => { shieldPreview = quatre; render(); } };
+    if (TIRS.includes(mode)) {
+      const ecart = e => Math.abs(Math.atan2(Math.sin(angle - Math.atan2(e.x - u.x, u.y - e.y)), Math.cos(angle - Math.atan2(e.x - u.x, u.y - e.y))));
+      const c = cibles(u, mode).sort((a, b) => ecart(a) - ecart(b) || dist(u, a) - dist(u, b));
+      if (c.length) return ecart(c[0]) < Math.PI / 6 ? { texte: `Tirer sur ${court(c[0])}`, cases: [key(c[0].x, c[0].y)], faire: () => viser(c[0], mode) } : { texte: 'Personne par là.' };
+    } else if (mode !== 'move') return null;
+    const p = { x: u.x + dirs[quatre][0], y: u.y + dirs[quatre][1] };
+    if (!canStartWalk(u)) return { texte: `${court(u)} ne peut plus bouger.` };
+    if (!walkPaths(u).has(key(p.x, p.y))) return { texte: 'Passage bloqué.' };
+    const danger = s.units.some(v => v.t !== u.t && alive(v) && v.watch !== null && watchCells(v, v.watch).includes(key(p.x, p.y)));
+    return {
+      texte: danger ? 'Attention, case surveillée !' : `${court(u)} avance vers ${VERS[quatre]}`, cases: [key(p.x, p.y)], pas: true, suite: s.walk?.id === u.id,
+      faire: () => { if (mode !== 'move') setMode('move', ''); actionCell(p.x, p.y); }
+    };
+  }
+  function montrer(i) {
+    document.querySelectorAll('.cell.vise').forEach(c => c.classList.remove('vise'));
+    for (const k of i?.cases || []) document.querySelector(`.board .cell[data-pos="${k}"]`)?.classList.add('vise');
+    const g = document.querySelector('#app .geste b');
+    if (!g) return;
+    if (i) { doigt.avant ??= g.textContent; g.textContent = i.texte; }
+    else if (doigt?.avant !== undefined) { g.textContent = doigt.avant; doigt.avant = undefined; }
+  }
+  const occupe = () => moving || !!net?.busy;
+  async function lever(dx, dy) {
+    const attendre = occupe(), id = selected;
+    for (let i = 0; occupe() && i < 40; i++) await wait(25);
+    if (occupe() || selected !== id) return;
+    const i = intention(dx, dy);
+    // une glissade faite pendant l'animation continue le déplacement, elle ne dépense jamais une nouvelle action
+    if (attendre && !i?.suite) return;
+    if (i?.pas) {
+      // après la dernière case, une glissade de trop ne doit pas entamer l'action suivante
+      if (!i.suite && performance.now() < finMarche) {
+        const g = document.querySelector('#app .geste b');
+        if (g) g.textContent = 'Fin du déplacement. Glisse encore pour repartir.';
+        return;
+      }
+      if (movementLeft(current()) === 1) finMarche = performance.now() + 700;
+    }
+    i?.faire?.();
+  }
+  const glisse = () => (doigt || mobile.matches) && !volet && document.body.matches('.duel.gameScreen') && !document.querySelector('dialog[open]');
+  function ecouterDoigt() {
+    addEventListener('pointerdown', e => {
+      avaler = 0; // un nouveau toucher est toujours voulu
+      if (doigt) return void (montrer(null), (doigt = null)); // deuxième doigt : on annule
+      if (e.pointerType === 'mouse' || !document.body.matches('.duel.gameScreen') || !aMoi() || volet || document.querySelector('dialog[open]')) return;
+      if (!(e.target instanceof Element) || !e.target.closest(mobile.matches ? '#app' : '.boardShell')) return;
+      doigt = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    });
+    addEventListener('pointermove', e => {
+      if (e.pointerId !== doigt?.id) return;
+      const dx = e.clientX - doigt.x, dy = e.clientY - doigt.y;
+      doigt.loin = Math.hypot(dx, dy) > SEUIL;
+      doigt.bouge ||= doigt.loin;
+      if (doigt.bouge && !occupe()) montrer(doigt.loin ? intention(dx, dy) : null);
+    });
+    // sans ça, le navigateur croit à un défilement et avale l'appui qui suit de près une glissade
+    addEventListener('touchmove', e => { if (e.cancelable && glisse()) e.preventDefault(); }, { passive: false });
+    const fin = e => {
+      if (e.pointerId !== doigt?.id) return;
+      const d = doigt, dx = e.clientX - d.x, dy = e.clientY - d.y;
+      montrer(null);
+      doigt = null;
+      if (!d.bouge) return;
+      avaler = performance.now() + 350; // le navigateur envoie parfois un clic après la glissade
+      if (e.type === 'pointerup' && Math.hypot(dx, dy) > SEUIL) lever(dx, dy);
+    };
+    addEventListener('pointerup', fin);
+    addEventListener('pointercancel', fin);
+    addEventListener('click', e => {
+      if (e.isTrusted && performance.now() < avaler) { e.stopPropagation(); e.preventDefault(); }
+      avaler = 0;
+    }, true);
+    mobile.addEventListener('change', () => document.body.classList.contains('duel') && s && ['play', 'deploy'].includes(s.stage) && !moving && render());
+  }
+
+  // Au début d'un tour, l'agent joué en dernier est déjà choisi : on peut glisser tout de suite.
+  const dernier = {};
+  function choisirAgent() {
+    if (moving || !aMoi()) return;
+    const t = s.turn, u = unit(selected);
+    if (alive(u) && u.t === t) return void (dernier[t] = u.id);
+    const v = [unit(s.walk?.id), unit(dernier[t]), ...live(t)].find(x => alive(x) && x.t === t);
+    if (v) { selected = v.id; mode = 'move'; previewWatch = shieldPreview = null; }
+  }
+
   // ---------- couleur de l'écran ----------
-  let campAvant = null, ecranAvant = '';
+  let campAvant = null, ecranAvant = '', etapeAvant = '';
   function peindre(camp) {
     const fond = FOND[camp] || FOND.neutre;
     if (campAvant && campAvant !== camp && FOND[campAvant] && camp && !calme.matches) {
@@ -518,12 +784,16 @@ const Duel = (() => {
 
   function brancher() {
     document.body.append($('notesJB'));
+    ecouterDoigt();
     $('rules').onclick = regles;
     const dessiner = render, ouvrirMenu = menu;
     render = function () {
       if (aiSimulating) return dessiner.apply(this, arguments);
       const app = $('app'), duel = !!s && !s.mission, haut = app.querySelector('.commande')?.scrollTop || 0;
       document.body.classList.toggle('duel', duel);
+      document.body.classList.toggle('mobile', duel && mobile.matches);
+      if (duel) choisirAgent();
+      if (s && s.stage !== etapeAvant) { volet = false; etapeAvant = s.stage; }
       const r = dessiner.apply(this, arguments);
       if (!duel || !s || s.stage === 'menu' || !app.firstChild) return r;
       peindre(net && !net.joined ? net.team : s.stage === 'play' ? s.turn : ['roundEnd', 'matchEnd'].includes(s.stage) ? s.roundWinner : net ? net.team : s.shopTeam);

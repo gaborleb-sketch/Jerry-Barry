@@ -161,3 +161,13 @@ La rubrique Équipements regroupe visuellement les armures, les accessoires et l
 - **Personnages (demande de Gabin, 23 décembre) :** aucun bras ne doit barrer le corps. Seule exception : l'avant-bras levé devant les yeux quand le personnage est ébloui. Les mains se règlent par arme dans `poses` ; les coudes se placent seuls.
 - **Difficulté (demande de Gabin, 23 décembre) :** l'IA qui anticipe fait foi, pour l'ennemi à toutes les difficultés comme pour les mesures. Facile, Normal et Difficile changent la force de la troupe. Deux valeurs du cahier des charges sont ajustées, comme il le permet : 3 PV au lieu de 2 pour les agents du joueur, 3 tours pour relever au lieu de 2. Réglables dans le laboratoire. Chiffres : `CAMPAGNE-RPG.md`.
 - **Relations (demande de Gabin, 22 décembre) :** six liens nés d'événements réels, un petit effet chacun, jamais d'obligation. Les seuils ont été abaissés après mesure : aux premières valeurs, l'amitié apparaissait 1 fois en 336 missions et la rivalité jamais.
+
+## 25 décembre 2026 — Combat au doigt sur téléphone (en test)
+
+- **Demande de Gabin :** tout avoir à portée de doigt sans descendre, et se déplacer en glissant, comme dans 2048.
+- **Une glissade = une case.** L'action part quand on lève le doigt : la case visée s'affiche avant, et revenir au point de départ annule. Toucher une case marche toujours.
+- **Pas d'action dépensée par erreur :** une glissade faite pendant l'animation ne peut que continuer le déplacement en cours. Après la dernière case, il faut attendre un court instant (0,7 s) avant d'entamer l'action suivante.
+- **La glissade suit l'action choisie :** déplacement, ligne à surveiller (8 directions), côté du bouclier (4 directions), ennemi visé.
+- **L'agent joué en dernier est déjà choisi** au début du tour.
+- **Le moins utile est dans « Plus » :** donner, fiche de l'agent, camp adverse, objets au sol, journal, comptes, se rendre.
+- **Aucune règle du jeu ne change.** La campagne et la disposition sur ordinateur ne bougent pas.
