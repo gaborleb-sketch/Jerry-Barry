@@ -1,8 +1,18 @@
 # État partagé du projet
 
-Mis à jour le 22 décembre 2026.
+Mis à jour le 25 décembre 2026.
 
 ## Maintenant
+
+- **Interface commune à tous les modes (25 décembre, branche `claude/interface-duel`, publication demandée par Gabin)** : missions de campagne, base et ses dix salles, menus, création, rapport, laboratoire, paramètres et accueil suivent le style de l'escarmouche.
+  - En mission, `QG.habiller()` et `CombatRpg.decorer()` ajoutent d'abord leurs éléments au rendu commun, puis `duel.js` range le tout. `mission()` dans `duel.js` dit si on est en mission ; classe `body.duelMission`. Zoom : `cadrer()`.
+  - Style de la campagne : `site/public/campagne.css` (écrans `#ecran.qg`), même palette que `duel.css`. Fenêtres : `Duel.demander`, `Duel.informer`, `Duel.saisir`.
+  - Vérifié avec des écrans simulés (téléphone debout et couché, tablette, ordinateur), dans les deux camps ; pas encore sur un vrai téléphone.
+- **Nouvelle interface du 1 contre 1 (24 décembre, même branche)** : menu de l'escarmouche, salon en ligne, boutique, passage d'écran, placement, combat, fin de manche et de match, règles, nouveautés, spectateur.
+  - `site/public/duel.js` construit les écrans, `site/public/duel.css` leur style, limité à `body.duel`. `duel.js` réorganise ce que dessine `render()` dans `site/gabarits/index.html` ; les actions et les règles restent où elles étaient.
+  - À garder en tête : `duel.js` retrouve certains éléments de l'ancien rendu par leur classe ou leur texte de bouton. Si on renomme un bouton du menu dans le gabarit, adapter `menuDuel`.
+  - **Combat sur téléphone (25 décembre, même branche)** : tout tient sur un écran sans défilement, et on joue au doigt. `enPoche()` dans `duel.js` range les éléments de `combat()` (bandeau, plateau, équipe, consigne, tuiles, volet « Plus ») ; style sous `body.mobile` (écran debout, moins de 760 px de large ou moins de 480 px de haut). Glissades : `ecouterDoigt()`, `intention()`, `lever()`. Elles passent par `actionCell`, donc par les mêmes règles qu'un appui. Vérifié avec des écrans simulés de 375×553 à 1180×820, pas encore sur un vrai téléphone.
+  - Pas encore essayé par Gabin, ni sur un vrai téléphone ou une vraie tablette.
 
 - **Campagne « Guerre secrète », phase 2 RPG (22 décembre, branche `claude/guerre-secrete-rpg`, publié le 24 décembre avec l'accord de Gabin, encore à l'essai)** : agents à identité persistante, traits, niveaux, aptitudes, implants, stress, mise à terre, base à dix salles, Recrut-O-Matic, laboratoire, campagne de démonstration. Branche construite par-dessus la phase 1. Détails, contenu exact et liste de ce qui n'existe pas : `docs/CAMPAGNE-RPG.md`.
   - Escarmouche, multijoueur, spectateur : inchangés (80 parties de référence identiques). Le cerveau Rust n'a pas été modifié et ne joue pas la campagne.

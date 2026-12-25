@@ -121,7 +121,7 @@ const Missions = (() => {
     if (!f) throw new Error('Mission inconnue : ' + id);
     return structuredClone({
       id,
-      nom: f.nom || 'Démonstration · ' + f.titre,
+      nom: f.nom || 'Démonstration : ' + f.titre,
       recompense: f.recompense,
       carte: CARTES[f.carte],
       zones: ZONES[f.carte],

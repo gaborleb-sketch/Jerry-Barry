@@ -38,7 +38,7 @@ const CombatRpg = (() => {
       if (p.fait) i.classList.add('fait');
       i.title = p.nom + (p.fait ? ' (saboté)' : '');
       c.append(i);
-      c.setAttribute('aria-label', c.getAttribute('aria-label') + ' · ' + i.title);
+      c.setAttribute('aria-label', c.getAttribute('aria-label') + ', ' + i.title);
     }
     for (const v of s.units) {
       if (!v.aTerre) continue;
@@ -49,7 +49,7 @@ const CombatRpg = (() => {
       b.append(f, el('b', String(v.aTerre.reste)));
       b.title = `${nom(v.id)} à terre : ${v.aTerre.reste} tour(s) pour le relever`;
       c.append(b);
-      c.setAttribute('aria-label', c.getAttribute('aria-label') + ' · ' + b.title);
+      c.setAttribute('aria-label', c.getAttribute('aria-label') + ', ' + b.title);
     }
     // sur une petite case, le nom gênerait : le numéro du pion suffit, la liste donne le nom en face
     const cote = app.querySelector('.board .cell')?.clientWidth || 40,
@@ -58,7 +58,7 @@ const CombatRpg = (() => {
     for (const p of app.querySelectorAll('.board .pawn[data-unit]')) {
       const v = unit(p.dataset.unit);
       if (!v) continue;
-      p.title = nom(v.id) + ' · ' + v.w;
+      p.title = nom(v.id) + ', ' + v.w;
       if (large && (v.agent || v.vip || v.rpg?.elite)) p.append(el('span', v.nom || '', 'nomPion'));
       if (v.rpg?.craque) p.append(el('span', '!', 'alerteStress'));
       if (v.epuise) p.classList.add('epuise');
@@ -82,7 +82,7 @@ const CombatRpg = (() => {
       const a = Rpg.apercu(u, v, mode),
         c = caseDe(app, v.x, v.y);
       if (!c) continue;
-      const b = el('span', a.bloque ? 'Bloqué' : a.pv <= 0 ? 'KO' : a.pv < v.hp ? `−${v.hp - a.pv} PV` : a.absorbe ? `−${a.absorbe} arm.` : '0', 'prevision' + (a.pv <= 0 ? ' mortel' : ''));
+      const b = el('span', a.bloque ? 'Bloqué' : a.pv <= 0 ? 'KO' : a.pv < v.hp ? `−${v.hp - a.pv}` : a.absorbe ? 'arm.' : '0', 'prevision' + (a.pv <= 0 ? ' mortel' : ''));
       b.title = a.effets.join(', ');
       c.append(b);
     }
@@ -91,7 +91,7 @@ const CombatRpg = (() => {
     const b = el('div', '', 'barreStress');
     b.dataset.palier = palier(n);
     b.style.setProperty('--v', Math.min(100, (n / max) * 100) + '%');
-    b.append(el('i'), el('span', `Stress ${n} · ${NOMS_STRESS[palier(n)]}`));
+    b.append(el('i'), el('span', `Stress ${n}, ${NOMS_STRESS[palier(n)].toLowerCase()}`));
     return b;
   };
   const effets = u => [...['t', 'a', 'i'].flatMap((k, i) => (u.rpg?.[k] || []).map(id => [TRAITS, APTITUDES, IMPLANTS][i][id])), MODIFS[u.wm], MODIFS[u.am]].filter(Boolean);
@@ -103,7 +103,7 @@ const CombatRpg = (() => {
     if (!l.length && !liens.length) return null;
     const d = el('details', '', 'effetsAgent');
     d.open = ouvert;
-    d.append(el('summary', `${l.length} trait(s), aptitude(s) et implant(s)${liens.length ? ` · ${liens.length} lien(s)` : ''}`));
+    d.append(el('summary', 'Traits, aptitudes et liens'));
     for (const [v, r] of liens) {
       const p = el('p', '', 'lienCombat');
       p.append(el('b', `${r.nom} : ${nom(v.id)}. `), document.createTextNode(r.effet(Equilibrage.fusion(Equilibrage.DEFAUTS, s.mission.rpg), s.mission.rpg.o)));
@@ -122,13 +122,13 @@ const CombatRpg = (() => {
       titre = panneau?.querySelector('strong');
     if (!panneau || !u) return;
     const consigne = [...panneau.querySelectorAll('.muted')].at(-1);
-    if (titre) titre.textContent = `${nom(u.id)} · ${u.w}`;
+    if (titre) titre.textContent = `${nom(u.id)}, ${u.w}`;
     const aMoi = u.t === s.mission.camp && s.turn === u.t && !moving && !paused && s.stage === 'play';
     const infos = el('div', '', 'infosAgent');
     if (u.rpg?.stress !== undefined && s.mission.rpg.o.stress) infos.append(barreStress(u.rpg.stress, Rpg.seuilCraquage(u)));
     if (u.rpg?.craque) infos.append(el('p', 'Va craquer au début de son prochain tour : ' + Effets.CRAQUAGES[u.rpg.craque] + '. Calme-le avant (moins de stress), ou prépare-toi.', 'alerte'));
     if (u.epuise) infos.append(el('p', 'Vient d’être relevé : il agira au prochain tour.', 'alerte'));
-    if (u.pa > 0) infos.append(el('p', `${u.pa} action(s) à lui seul, utilisée(s) avant celles de l’équipe.`));
+    if (u.pa > 0) infos.append(el('p', `${u.pa === 1 ? 'Une action' : u.pa + ' actions'} pour lui seul, utilisée${u.pa > 1 ? 's' : ''} avant celles de l’équipe.`));
     if (u.rpg?.e?.concentre) infos.append(el('p', 'Tir concentré : +1 dégât au prochain tir.'));
     if (u.rpg?.e?.forteresse) infos.append(el('p', 'Forteresse : −1 dégât par coup reçu.'));
     const r = resume(u, ouvert);
@@ -141,12 +141,15 @@ const CombatRpg = (() => {
     if (!aMoi || !rangee) return;
     const ajouter = (id, texte, cout, titreBouton, classe) => {
       const cibles = Rpg.cibles(u, id),
-        soi = cibles.length === 1 && cibles[0].x === u.x && cibles[0].y === u.y;
+        // sur soi, ou un seul corps, un seul objectif : pas besoin de demander où
+        direct = cibles.length === 1 && (['relever', 'interagir'].includes(id) || (cibles[0].x === u.x && cibles[0].y === u.y));
       const b = btn(texte + (cout ? ` (${cout})` : ' (gratuit)'), () => {
-        if (soi) {
-          if (id === 'evacuer' && !confirmerEvacuation(u)) return;
-          mode = 'move';
-          return void Rpg.activer(u, id, cibles[0]);
+        if (direct) {
+          const agir = () => {
+            mode = 'move';
+            Rpg.activer(u, id, cibles[0]);
+          };
+          return void (id === 'evacuer' ? evacuation(u, agir) : agir());
         }
         setMode('aptitude', id);
       }, !cibles.length, 'boutonRpg ' + classe + (mode === 'aptitude' && item === id ? ' on' : ''));
@@ -174,12 +177,13 @@ const CombatRpg = (() => {
       if (consigne) consigne.textContent = d ? `${d.nom}. ${Effets.decrireActif(d.actif)} Touche une case rouge.` : 'Touche une case rouge.';
     }
   }
-  function confirmerEvacuation(u) {
+  // demande confirmation seulement si ce départ coûte cher
+  function evacuation(u, partir) {
     const reste = live(u.t).filter(v => v !== u),
       sol = s.units.filter(v => v.t === u.t && v.aTerre);
-    if (!reste.length && sol.length) return confirm(`${sol.map(v => nom(v.id)).join(', ')} à terre : si ${nom(u.id)} part, il n’y aura plus personne pour le relever. Partir quand même ?`);
-    if (!reste.length && !objectifsFaits(s.mission)) return confirm('L’objectif n’est pas rempli. Partir maintenant termine la mission par un repli, sans prime. Partir quand même ?');
-    return true;
+    if (!reste.length && sol.length) return Duel.demander(`${nom(u.id)} part en dernier ?`, `${sol.map(v => nom(v.id)).join(', ')} à terre : il n’y aura plus personne pour le relever.`, 'Partir quand même', partir);
+    if (!reste.length && !objectifsFaits(s.mission)) return Duel.demander('Partir maintenant ?', 'L’objectif n’est pas rempli. La mission se termine par un repli, sans prime.', 'Se replier', partir);
+    partir();
   }
   function listes(app) {
     // points d'action : ceux de l'équipe, puis ceux de l'agent choisi
@@ -194,7 +198,7 @@ const CombatRpg = (() => {
       const etat = b.querySelector('div>span');
       if (v.evacue && etat) etat.textContent = 'Évacué';
       if (v.aTerre && etat) {
-        etat.textContent = `À terre · ${v.aTerre.reste} tour(s)`;
+        etat.textContent = `À terre, ${v.aTerre.reste} tour(s)`;
         b.classList.add('aTerre');
       }
     }
@@ -205,7 +209,7 @@ const CombatRpg = (() => {
     if (panneau && alive(e)) {
       const t = ENNEMIS[e.type]?.role;
       const bloc = el('div', '', 'infosAgent');
-      bloc.append(el('b', (e.nom || e.id) + (e.rpg?.elite ? ' · élite' : '')));
+      bloc.append(el('b', (e.nom || e.id) + (e.rpg?.elite ? ', élite' : '')));
       const r = resume(e, true);
       if (t) bloc.append(el('p', t));
       if (r) bloc.append(r);
@@ -218,9 +222,7 @@ const CombatRpg = (() => {
   function decorer(app) {
     if (!s.mission?.rpg || !Array.isArray(s.units)) return;
     const m = s.mission,
-      u = current(),
-      haut = app.querySelector('.topmsg');
-    if (haut) haut.append(el('p', objectif(m), 'objectifMission'));
+      u = current();
     plateau(app, m);
     previsions(app, alive(u) ? u : null);
     actions(app, alive(u) ? u : null);

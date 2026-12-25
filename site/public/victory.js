@@ -7,18 +7,21 @@ const victory = (() => {
     const bomb = state.bomb,
       blast = !!bomb && winner === state.attack && state.clock.defuse === 0;
     const disarmed = !!bomb && winner !== state.attack;
-    const reason = blast
-      ? "Bombe explosée"
+    const surrender = state.logs.slice(0, 3).some((l) => /abandonnent/.test(l));
+    const reason = surrender
+      ? names[winner === "J" ? "B" : "J"] + " s’est rendu"
+      : blast
+      ? "La bombe a explosé"
       : disarmed
-        ? "Bombe désamorcée"
+        ? "La bombe est désamorcée"
         : !bomb && state.clock.attack === 0
           ? state.mode === "tours"
-            ? "Tours épuisés"
-            : "Temps écoulé"
+            ? "Plus un seul tour pour poser la bombe"
+            : "Plus de temps pour poser la bombe"
           : bomb &&
               state.units.some((u) => u.t !== winner && !u.dog && u.hp > 0)
-            ? "Aucun kit disponible"
-            : "Équipe adverse éliminée";
+            ? "Plus aucun kit pour désamorcer"
+            : "Tout le camp adverse est éliminé";
     const stamp = [
       state.round,
       winner,
@@ -35,16 +38,9 @@ const victory = (() => {
     const hero = el("div", "", "ceremony" + (winner === "B" ? " barry" : ""));
     const canvas = document.createElement("canvas"),
       copy = el("div", "", "winCopy");
-    const heading = el("h2", "Victoire des ");
-    heading.append(el("span", names[winner]));
+    const heading = el("h1", names[winner]);
+    heading.append(el("span", match ? "gagne le match" : "gagne la manche " + state.round));
     copy.append(
-      el(
-        "div",
-        match
-          ? "MATCH REMPORTÉ"
-          : "MANCHE " + String(state.round).padStart(2, "0"),
-        "roundMark",
-      ),
       heading,
       el("div", reason, "reason"),
     );
@@ -61,10 +57,10 @@ const victory = (() => {
       side("B"),
     );
     panel.append(hero, score);
-    if (!play) return;
     const rate =
       Number(replayData ? $("replaySpeed").value : $("fxRate").value) || 1;
     Stick.victoryCast(hero, state, disarmed, play, rate);
+    if (!play) return;
     const delay = blast ? 830 : disarmed ? 1120 : 220;
     copy.animate(
       [

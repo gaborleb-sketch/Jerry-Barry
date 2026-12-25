@@ -1,0 +1,599 @@
+/* Interface de l'escarmouche. Tout est limité à body.duel et aux fenêtres (.fenetre).
+   Six couleurs, un rôle chacune : bleu = Jerry, rouge = Barry, jaune = le geste attendu,
+   noir = ce qui est choisi, blanc = ce qu'on peut toucher, béton = personne ne joue. */
+@font-face{font-family:"JB Titre";src:url(/polices/titre.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"JB Texte";src:url(/polices/texte-500.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"JB Texte";src:url(/polices/texte-700.woff2) format("woff2");font-weight:700;font-display:swap}
+body.duel,.fenetre{--encre:#0b1319;--blanc:#fff;--bleu:#1567a5;--rouge:#b02b2b;--jaune:#ffcf5a;--beton:#cfd2ca;--ombre:#0b131938;--t1:14px;--t2:16px;--t3:22px;--t4:clamp(32px,3.6vw,52px);--titre:"JB Titre","Arial Black",sans-serif;--texte:"JB Texte",system-ui,sans-serif;--coupe:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%)}
+/* l'accueil et la campagne (#ecran) se dessinent par-dessus : ils ne doivent rien hériter d'ici */
+body.duel{background:var(--beton);min-height:100dvh}
+body.duel>:not(#ecran){color:var(--encre);font:400 var(--t2)/1.4 var(--texte);color-scheme:light}
+body.duel[data-camp=J]{background:var(--bleu)}
+body.duel[data-camp=B]{background:var(--rouge)}
+body.duel:is([data-camp=J],[data-camp=B])>:not(#ecran,dialog){color:var(--blanc)}
+body.duel>header{display:none}
+.balayage{position:fixed;inset:0;z-index:-1;pointer-events:none}
+.duel #app .campJ{--camp:var(--bleu)}.duel #app .campB{--camp:var(--rouge)}
+
+/* ---------- éléments communs ---------- */
+.duel #app :is(h1,h2,h3),.fenetre :is(h2,h3){font-family:var(--titre);font-weight:400;letter-spacing:0;line-height:1.05;margin:0;color:inherit}
+.duel #app h1{font-size:var(--t4)}
+.duel #app h2,.fenetre h2{font-size:var(--t3)}
+.duel #app h3,.fenetre h3{font-size:var(--t3)}
+.duel #app p{margin:0}
+.duel #app :is(button,select,input),.fenetre button{font:700 var(--t2)/1.2 var(--texte);color:var(--encre);background:var(--blanc);border:0;border-radius:2px;box-shadow:none;min-height:44px;padding:8px 14px;cursor:pointer;letter-spacing:0;text-transform:none}
+.duel #app :is(button b,button small),.fenetre button :is(b,small){display:block;color:inherit}
+.duel #app button small,.fenetre button small{font-weight:400;font-size:var(--t1)}
+.duel #app button:not(:disabled):hover,.fenetre button:hover{background:#e4ebee}
+.duel #app button.primary,.fenetre button.primary{background:var(--jaune);font-family:var(--titre);font-weight:400;font-size:19px;clip-path:var(--coupe);padding-right:24px}
+.duel #app button.primary:not(:disabled):hover,.fenetre button.primary:hover{background:#ffe08f}
+.duel #app button.discret,.fenetre button.discret{background:var(--ombre);color:inherit}
+.duel #app button.discret:not(:disabled):hover,.fenetre button.discret:hover{background:#0b131966}
+.duel #app button.lancer{font-size:var(--t3);min-height:58px;padding:12px 40px 12px 26px}
+.duel #app button:active:not(:disabled){filter:none;transform:translateY(1px)}
+.duel #app button:disabled{opacity:.45;cursor:not-allowed}
+.duel #app :focus-visible,.fenetre :focus-visible{outline:3px solid var(--encre);outline-offset:-3px;box-shadow:inset 0 0 0 5px var(--jaune)}
+.duel #app .segs,.fenetre .segs{display:flex;gap:3px}
+.duel #app .segs button,.fenetre .segs button{flex:1 1 0;min-width:0;padding-inline:8px;text-align:center}
+.duel #app .segs button[aria-pressed=true],.fenetre .segs button[aria-pressed=true]{background:var(--encre);color:var(--blanc)}
+.duel #app .vie{display:inline-flex;gap:3px;align-items:center;vertical-align:middle}
+.duel #app .vie svg{width:15px;height:14px;fill:var(--blanc);stroke:var(--encre);stroke-width:3}
+.duel #app .vie .vide{fill:none;stroke:currentColor;opacity:.5}
+.duel #app .vie .bonus{fill:var(--jaune)}
+.duel #app .vie .objetIcon{width:17px;height:17px;fill:none;stroke-width:2.6}
+.duel #app .sac{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:var(--t1)}
+.duel #app .objet{display:inline-flex;align-items:center;gap:5px}
+.duel #app .objet .objetIcon{width:22px;height:22px}
+.duel #app .objet svg:not(.objetIcon){width:26px;height:16px}
+.duel #app .objectif{background:var(--jaune);color:var(--encre);border-radius:2px;padding:0 4px;font-weight:700}
+.duel #app .netError:empty{display:none}
+
+/* ---------- barre : score et menu ---------- */
+.duel #app .barre{display:flex;align-items:stretch;gap:8px;padding:8px}
+.duel #app .barre button{flex:none}
+.duel #app .score{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:0 18px;align-content:center;font:400 var(--t3)/1 var(--titre)}
+.duel #app .score b{font-weight:400}.duel #app .score .J{text-align:right}
+.duel #app .score small{grid-column:1/-1;text-align:center;font:400 var(--t1)/1.3 var(--texte);color:inherit}
+
+/* ---------- menu ---------- */
+:where(.duel #app) .menuDuel{min-height:100dvh;display:flex;flex-direction:column}
+:where(.duel #app) .bandeau{position:relative;height:clamp(150px,23vh,210px);overflow:hidden;color:var(--blanc);flex:none}
+:where(.duel #app) .bandeau .camp{position:absolute;inset:0;background:var(--camp)}
+:where(.duel #app) .bandeau .campJ{clip-path:polygon(0 0,54% 0,49% 46%,52% 50%,46% 100%,0 100%)}
+:where(.duel #app) .bandeau :is(.rangJ,.rangB){position:absolute;bottom:-3%;display:flex;height:66%}
+:where(.duel #app) .bandeau .rangJ{left:1.5%}:where(.duel #app) .bandeau .rangB{right:1.5%}
+:where(.duel #app) .bandeau .actor{height:100%;aspect-ratio:1;margin-inline:-1.2vw}
+:where(.duel #app) .bandeau .baseRing{display:none}
+.duel #app .bandeau h1{position:absolute;inset:auto 0 24%;text-align:center;font-size:clamp(40px,5vw,72px);text-shadow:.05em .05em 0 var(--encre);pointer-events:none}
+:where(.duel #app) .bandeau nav{position:relative;display:flex;gap:6px;padding:8px}
+:where(.duel #app) .bandeau nav button:first-child{margin-right:auto}
+:where(.duel #app) .prepa{flex:1;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(280px,1fr);gap:clamp(20px,4vw,64px);width:min(1180px,100%);margin:auto;padding:26px clamp(14px,3vw,36px)}
+:where(.duel #app) .reglages,:where(.duel #app) .modeChoix{display:grid;gap:22px;align-content:start}
+:where(.duel #app) .reglages section{display:grid;gap:8px}
+:where(.duel #app) .reglages h2 small{font:400 var(--t1) var(--texte);color:inherit;margin-left:8px}
+:where(.duel #app) .reglages .precision{min-height:64px}
+:where(.duel #app) .reglages .precision>div{display:grid;gap:8px}
+:where(.duel #app) .reglages .rejoindre{display:flex;gap:6px;flex-wrap:wrap}
+.duel #app .rejoindre input{width:180px;text-transform:uppercase;cursor:text}
+.duel #app .rejoindre input::placeholder{text-transform:none;font-weight:400;color:#4b575e}
+:where(.duel #app) .reglages .cloture{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--encre);color:var(--blanc);padding:10px 10px 10px 16px}
+:where(.duel #app) .modeChoix details label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:6px}
+.duel #app .modeChoix input{width:76px;text-align:center;cursor:text}
+.duel #app summary{cursor:pointer;min-height:32px;padding:6px 0;font-weight:700}
+:where(.duel #app) .lancement{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+:where(.duel #app) .lancement :is([role=status],#onlineStatus){color:var(--encre);font-weight:700}
+:where(.duel #app) .prepa figure{margin:0;display:grid;gap:10px;align-content:start}
+:where(.duel #app) .prepa .menuMap{width:100%;margin:0;border:0;border-radius:0}
+:where(.duel #app) .prepa .miniZone{z-index:8;font:400 16px var(--titre);letter-spacing:0;text-shadow:none;color:var(--encre);border:0;overflow:visible}
+:where(.duel #app) .prepa .miniZone.attack{background:#ffcf5acc}:where(.duel #app) .prepa .miniZone.defense{background:#fffc}
+.duel #app .versionBar{font:400 var(--t1) var(--texte);color:inherit;margin:0 auto 14px}
+.duel #app .versionBar button{background:none;text-decoration:underline;font-weight:400;font-size:var(--t1);padding:0 6px}
+.duel #app .versionBar button.ready{background:var(--jaune);text-decoration:none;font-weight:700}
+
+/* ---------- plein écran : passage de main, attente ---------- */
+:where(.duel #app) .affiche{min-height:calc(100dvh - 76px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;text-align:center}
+.duel #app .affiche h1{font-size:clamp(38px,7vw,88px);text-shadow:.05em .05em 0 var(--encre)}
+:where(.duel #app) .affiche p{font-size:18px;max-width:34em}
+:where(.duel #app) .debout{display:flex;justify-content:center;width:100%}
+:where(.duel #app) .debout .actor{width:min(19vw,170px);margin-inline:-1vw}
+:where(.duel #app) .affiche .code{font:400 clamp(40px,9vw,84px)/1 var(--titre);background:var(--blanc);color:var(--encre);padding:.15em .4em;user-select:all}
+
+/* ---------- boutique ---------- */
+.duel #app .shop{max-width:1340px;margin:0 auto;padding:0 14px 14px}
+:where(.duel #app) .shop .entete{display:flex;justify-content:space-between;align-items:end;gap:14px;padding:4px 0 10px}
+:where(.duel #app) .shop .argent{font:400 var(--t4)/1 var(--titre);color:var(--jaune);white-space:nowrap}
+:where(.duel #app) .casiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:3px}
+.duel #app .casier{background:var(--ombre);color:var(--blanc);display:grid;grid-template-columns:78px minmax(0,1fr);grid-template-rows:auto auto auto;gap:0 8px;align-content:center;align-items:center;text-align:left;padding:4px 8px;min-height:88px}
+.duel #app .casier:hover{background:#0b131966}
+.duel #app .casier.on{background:var(--encre)}
+:where(.duel #app) .casier .actor{grid-row:1/5;width:78px;height:78px}
+.duel #app .casier>b{font:400 var(--t3)/1 var(--titre)}
+:where(.duel #app) .casier .arme{font-weight:400;font-size:var(--t1)}
+:where(.duel #app) .rayons{display:grid;grid-template-columns:200px minmax(0,1.05fr) minmax(0,1.25fr);background:var(--blanc);color:var(--encre);gap:0 22px;padding:16px;margin-top:3px}
+:where(.duel #app) .rayons section{display:grid;gap:8px;align-content:start;min-width:0}
+:where(.duel #app) .rayons .elu>.actor{width:150px;height:150px;margin:-6px auto -4px}
+:where(.duel #app) .rayons .elu h2{font-size:var(--t4)}
+:where(.duel #app) .rayons .elu>b{font-size:18px}
+:where(.duel #app) .rayons .elu .sac{flex-direction:column;align-items:flex-start}
+:where(.duel #app) .rayons .libre{color:#4b575e}
+:where(.duel #app) .echange{display:grid;gap:4px;margin-top:8px}
+.duel #app .echange :is(button,select){background:#e8ebe9;min-height:38px;font-size:var(--t1);text-align:left}
+.duel #app .echange select{padding:4px 8px}
+:where(.duel #app) .armes{display:grid}
+.duel #app .armes>button,:where(.duel #app) .armes .colonnes{display:grid;grid-template-columns:44px minmax(0,1fr) 58px 52px 44px 66px;gap:6px;align-items:center;text-align:center}
+:where(.duel #app) .armes .colonnes{font-size:var(--t1);color:#4b575e;padding:0 6px 4px}
+:where(.duel #app) .armes .colonnes span:first-child{grid-column:1/3;text-align:left}
+:where(.duel #app) .armes .colonnes span:last-child,.duel #app .armes .prix{text-align:right}
+.duel #app .armes>button{background:none;border-top:1px solid #0b131926;border-radius:0;padding:4px 6px;min-height:48px;font-weight:400}
+.duel #app .armes>button:not(:disabled):hover{background:var(--jaune)}
+:where(.duel #app) .armes svg{width:44px;height:26px}
+:where(.duel #app) .armes .nom{text-align:left}
+.duel #app .armes .porte{opacity:1;background:var(--encre);color:var(--blanc)}
+.duel #app .objetsShop{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+.duel #app .objetsShop button{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:0 8px;align-content:start;text-align:left;background:none;border-top:1px solid #0b131926;border-radius:0;padding:6px 4px;min-height:58px;font-weight:400}
+.duel #app .objetsShop button:not(:disabled):hover{background:var(--jaune)}
+.duel #app .objetsShop .objetIcon{grid-row:1/3;width:34px;height:34px}
+.duel #app .objetsShop small{grid-column:2/-1;line-height:1.3}
+.duel #app .objetsShop b{font-size:var(--t2);line-height:1.2}
+:where(.duel #app) .caisse{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;gap:8px;background:var(--encre);color:var(--blanc);padding:8px 8px 8px 16px}
+:where(.duel #app) .caisse .recu{flex:1}
+.duel #app .caisse .discret{background:#ffffff1f}
+.duel #app .tiroir{border:0;background:none;margin:0;padding:0;color:inherit;font-size:var(--t2)}
+.duel #app table.comptes{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+:where(.duel #app) .comptes :is(th,td){padding:4px 0;font-weight:400;text-align:right;border-bottom:1px solid #8885}
+:where(.duel #app) .comptes tbody th,:where(.duel #app) .comptes tfoot th{text-align:left;padding-right:10px}
+:where(.duel #app) .comptes thead th,:where(.duel #app) .comptes tfoot :is(th,td){font-weight:700}
+.duel #app .note{font-size:var(--t1);padding-top:8px}
+
+/* ---------- combat ---------- */
+body.duel.gameScreen{display:block;height:auto;overflow:auto}
+.duel #app.gameScreen{display:flex;flex-direction:column;gap:0;padding:0}
+.duel #app.gameScreen .layout,.duel #app .camps{display:contents}
+.duel #app.gameScreen .boardPane{order:2;display:block;container-type:normal}
+.duel #app.gameScreen .boardShell{width:min(100%,64dvh);margin:0 auto;padding:16px 4px 0 16px}
+.duel #app.gameScreen .boardCols{left:18px;right:6px;height:16px}
+.duel #app.gameScreen .boardRows{top:18px;width:16px;bottom:2px}
+.duel #app.gameScreen :is(.boardCols,.boardRows) span{color:inherit;font:400 11px var(--texte)}
+.duel #app.gameScreen .board{border:2px solid var(--encre)}
+.duel #app .board>.cell{min-height:0;padding:0;border:1px solid #202b2849;background-color:transparent;cursor:pointer}
+.duel #app .board>.cell:hover{outline:2px solid var(--blanc);outline-offset:-2px;transform:none}
+.duel #app .board>.cell:disabled{opacity:1}
+.duel #app .barre{order:1}
+.duel #app .bande{order:5;background:var(--camp);color:var(--blanc);padding:8px;min-width:0}
+.duel #app .bande.mienne{order:3}
+.duel #app .bande h2{display:flex;justify-content:space-between;align-items:baseline;padding:2px 4px 6px}
+.duel #app .bande h2 small{font:700 var(--t2) var(--texte);color:inherit}
+.duel #app .membres{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+.duel #app .membre{background:var(--ombre);color:var(--blanc);display:flex;flex-direction:column;align-items:center;gap:1px;padding:2px 2px 6px;min-width:0;min-height:0;font-weight:400}
+.duel #app .membre:not(:disabled):hover{background:#0b131966}
+.duel #app .membre.on{background:var(--encre)}
+.duel #app .membre.mort{opacity:.5}
+:where(.duel #app) .membre.mort .actor{filter:grayscale(1)}
+:where(.duel #app) .membre .actor{width:min(56px,100%);height:auto;aspect-ratio:1}
+.duel #app .membre>b{font:400 18px/1 var(--titre)}
+:where(.duel #app) .membre .arme{font-size:var(--t1);line-height:1.15;text-align:center}
+:where(.duel #app) .membre .sac{gap:2px;justify-content:center}
+:where(.duel #app) .membre .objet .objetIcon{width:20px;height:20px}
+.duel #app .commande{order:4;padding:8px;display:grid;gap:14px;min-width:0;align-content:start}
+:where(.duel #app) .commande>section{min-width:0}
+:where(.duel #app) .commande .tour{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}
+.duel #app .tour h1{font-size:clamp(30px,2.5vw,40px)}
+:where(.duel #app) .tour>p,:where(.duel #app) .tour>.walkCounter{grid-column:1/-1}
+:where(.duel #app) .tour .ap{display:flex;align-items:center;gap:4px;font-weight:700}
+:where(.duel #app) .tour .ap b{width:20px;height:20px;border:2px solid var(--blanc);border-radius:0;transform:skewX(-10deg)}
+:where(.duel #app) .tour .ap b.on{background:var(--jaune);border-color:var(--jaune)}
+:where(.duel #app) .tour .ap span{margin-left:4px}
+:where(.duel #app) .tour .temps{grid-column:1/-1;display:flex;align-items:baseline;gap:8px}
+.duel #app .clock{font:400 var(--t3)/1 var(--titre);color:inherit}
+.duel #app #turnclock{color:inherit;font-size:var(--t1)}
+.duel #app .walkCounter{background:var(--encre);color:var(--blanc);border:0;border-radius:0;display:grid;grid-template-columns:1fr auto;gap:0 10px;padding:8px;margin:4px 0 0}
+:where(.duel #app) .walkCounter button{grid-area:1/2/3/3}
+.duel #app .etat{font-weight:700;color:var(--jaune)}
+:where(.duel #app) .commande .elu{display:grid;gap:10px}
+.duel #app .portraitAgent{display:grid;grid-template-columns:92px minmax(0,1fr);gap:2px 10px;align-items:center;align-content:center}
+:where(.duel #app) .portraitAgent .actor{grid-row:1/6;width:92px;height:92px}
+.duel #app .portraitAgent h3{display:flex;gap:10px;align-items:baseline}
+:where(.duel #app) .portraitAgent h3 span{font:700 var(--t2) var(--texte)}
+:where(.duel #app) .portraitAgent .vie{justify-self:start}
+:where(.duel #app) .portraitAgent>:is(p,.etat){grid-column:2}
+.duel #app .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;margin:0}
+.duel #app .actions button{min-height:48px;padding:5px 8px;text-align:left;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 8px;align-items:center;align-content:center;font-size:var(--t2);background:var(--blanc);color:var(--encre)}
+:where(.duel #app) .actions button>:is(b,small){grid-column:2;line-height:1.15}
+:where(.duel #app) .actions button>svg{grid-area:1/1/3/2;width:26px;height:26px;margin:0}
+.duel #app .actions button.on{background:var(--encre);color:var(--blanc)}
+.duel #app .actions button:disabled{background:var(--ombre);color:var(--blanc);opacity:.6}
+.duel #app .actions .lootButton{grid-column:1/-1;background:var(--jaune);color:var(--encre)}
+.duel #app .geste{font-weight:700}
+.duel #app .muted{color:inherit;font-size:var(--t1)}
+.duel #app .watchpad{display:grid;grid-template-columns:repeat(3,52px);justify-content:center;gap:3px;margin:0}
+.duel #app .watchpad button,.duel #app .shieldPad button{padding:0;min-height:44px;font-size:20px}
+:where(.duel #app) .watchpad span{color:inherit}
+.duel #app :is(.watchpad,.shieldPad) button.on{background:var(--encre);color:var(--blanc)}
+.duel #app .shieldControl{background:none;border:0;padding:0;margin:0;display:grid;gap:6px}
+.duel #app .shieldPad{grid-template-columns:repeat(3,52px);margin:0}:where(.duel #app) .shieldMiddle svg{fill:none}
+:where(.duel #app) .commande .cloture{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+:where(.duel #app) .cloture .terminer{grid-column:1/-1}
+:where(.duel #app) .cloture .discret:last-child:nth-child(2){grid-column:1/-1}
+:where(.duel #app) .commande .tiroirs{display:grid;gap:4px}
+.duel #app .tiroirs>h2{margin-top:6px}
+:where(.duel #app) .tiroirs .tiroir>:not(summary){margin-bottom:10px}
+.duel #app .tiroirs .log,:where(.duel #app) .bilan .log{color:inherit;font-size:var(--t1);line-height:1.5;max-height:none;white-space:pre-line}
+.duel #app .tiroirs .legend{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:6px 14px;padding:0;color:inherit;font-size:var(--t1)}
+:where(.duel #app) .legend svg{fill:currentColor}
+.duel #app .floorList button,.duel #app .tiroirs .panel{background:none;color:inherit;border:0;box-shadow:none;padding:4px 0}
+.duel #app .floorList button{display:flex;gap:10px;width:100%;text-align:left;min-height:36px;align-items:center;font-weight:400}
+:where(.duel #app) .floorList b{min-width:2.4em}
+.duel #app .tricheRow button{min-height:40px;padding:6px 10px}
+.duel #app .tricheRow button.on{background:var(--encre);color:var(--blanc);outline:0}
+.duel #app .netBanner{background:none;border:0;padding:0;margin:6px 0 0;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:flex-start;font-size:var(--t1)}
+.duel #app .netBanner :is(strong,.netStatus,.netTransport,.netError){color:inherit;border:0;padding:0;font-size:var(--t1);min-width:0}
+.duel #app .netBanner button{min-height:36px;padding:4px 10px;font-size:var(--t1)}
+/* compteur de tours */
+.duel #app .toursCompteur{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;align-items:center;text-align:left;border:0;padding:0;margin:0;background:none;width:100%;box-shadow:none}
+.duel #app .toursCompteur .tcNombre{grid-row:1/3;font:400 40px/1 var(--titre);color:inherit;text-shadow:none}
+.duel #app .toursCompteur .tcUnite{color:inherit;font:700 var(--t2) var(--texte);letter-spacing:0;text-transform:none}
+.duel #app .toursCompteur .tcBarre{margin:0;height:8px;border-radius:0;background:var(--ombre)}
+.duel #app .toursCompteur .tcBarre b{background:var(--blanc)}
+.duel #app .toursCompteur:is(.orange,.rouge) .tcBarre b{background:var(--jaune)}
+.duel #app .toursCompteur:is(.orange,.rouge) .tcNombre{color:var(--jaune)}
+.duel #app .tour .temps:has(.toursCompteur){display:grid;gap:2px}
+
+@media (orientation:landscape) and (min-width:760px){
+ body.duel.gameScreen{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+ .duel #app.gameScreen,.duel #app.gameScreen:has(.inventory){flex:1 1 0;min-height:0;display:grid;overflow:hidden;grid-template-columns:minmax(0,1fr) clamp(290px,34vw,360px);grid-template-rows:auto minmax(0,1fr)}
+ .duel #app.gameScreen .boardPane{grid-column:1;grid-row:1/3;display:flex;align-items:center;justify-content:center;container-type:size}
+ .duel #app.gameScreen .boardShell{width:min(100%,calc(100cqh - 2px))}
+ .duel #app .barre{grid-column:2;grid-row:1}
+ .duel #app .commande{grid-column:2;grid-row:2;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-top:6px}
+ .duel #app .bande{display:none}
+}
+@media (min-width:1050px) and (orientation:landscape){
+ .duel #app.gameScreen,.duel #app.gameScreen:has(.inventory){grid-template-columns:clamp(200px,17vw,250px) minmax(0,1fr) clamp(300px,25vw,370px)}
+ .duel #app.gameScreen .boardPane{grid-column:2}
+ .duel #app .barre,.duel #app .commande{grid-column:3}
+ .duel #app .camps{display:flex;flex-direction:column;grid-column:1;grid-row:1/3;min-height:0;overflow-y:auto;scrollbar-width:thin}
+ .duel #app .bande{display:block;flex:1 0 auto;order:0}
+ .duel #app .bande.campJ{order:1}.duel #app .bande.campB{order:2}
+ .duel #app .membres{grid-template-columns:minmax(0,1fr)}
+ .duel #app .membre{display:grid;grid-template-columns:54px 34px minmax(0,1fr) auto;gap:0 6px;text-align:left;padding:0 6px 0 2px;min-height:clamp(46px,8.1vh,66px)}
+ :where(.duel #app) .membre .actor{grid-row:1/3;width:54px;height:54px;margin-block:-3px}
+ .duel #app .membre>b{grid-row:1/3;font-size:var(--t3)}
+ :where(.duel #app) .membre .arme{text-align:left;align-self:end}
+ :where(.duel #app) .membre .vie{grid-column:3;align-self:start}
+ :where(.duel #app) .membre .sac{grid-area:1/4/3/5;flex-direction:column;flex-wrap:nowrap}
+}
+
+/* ---------- fin de manche ---------- */
+.duel #app .resultCard{max-width:none;margin:0;padding:0 0 28px;border:0;border-radius:0;background:none;overflow:visible;text-align:center}
+.duel #app .ceremony{background:none;min-height:clamp(330px,56vh,560px);align-items:start;--team:var(--blanc);--wash:transparent}
+.duel #app .ceremony:before{display:none}
+.duel #app .ceremony:after{background:repeating-conic-gradient(from 0deg at 50% 88%,#fff 0 4deg,transparent 4deg 15deg);opacity:.1;z-index:-2}
+.duel #app .ceremony .winCopy{padding:16px 10px 0;text-shadow:none}
+.duel #app .ceremony .winCopy:before{display:none}
+.duel #app .ceremony h1{font-size:clamp(76px,15vw,200px);line-height:.82;text-shadow:.04em .04em 0 var(--encre)}
+.duel #app .ceremony h1 span{display:block;font-size:clamp(28px,4.2vw,58px);line-height:1.2;margin-top:.15em}
+.duel #app .ceremony .reason{font:400 18px var(--texte);letter-spacing:0;text-transform:none;color:inherit;margin:8px 0 0}
+.duel #app .reason:before,.duel #app .reason:after{display:none}
+.duel #app .cast{height:42%;bottom:0;gap:0}
+:where(.duel #app) .cast .actor{margin-inline:-1vw}
+.duel #app .resultCard .winScore{background:var(--encre);border:0;color:var(--blanc);padding:12px}
+.duel #app .winScore>span,.duel #app .winScore>span:last-child{color:inherit;font:400 var(--t3)/1.1 var(--titre);text-transform:none}
+.duel #app .winScore small{color:inherit;font:400 var(--t2) var(--texte)}
+.duel #app .winScore b{font:400 52px/1 var(--titre)}
+.duel #app .resultCard>.primary{min-width:0;margin:20px auto;padding:12px 40px 12px 26px}
+:where(.duel #app) .bilan{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:40px;max-width:980px;margin:0 auto;padding:8px 18px;text-align:left}
+:where(.duel #app) .bilan section{display:grid;gap:10px;align-content:start}
+:where(.duel #app) .bilan .log{margin:0}
+
+/* ---------- spectateur ---------- */
+.duel .replaybar{background:var(--encre);color:var(--blanc);border:0;font-size:var(--t2);padding:8px}
+.duel .replaybar strong{font:400 var(--t3) var(--titre);color:inherit}
+.duel .replaybar :is(button,select){background:#ffffff1f;color:inherit;border:0;border-radius:2px;font:700 var(--t2) var(--texte);min-height:42px}
+.duel .replaybar select option{color:var(--encre)}
+.duel .replaybar #replayPlay{background:var(--jaune);color:var(--encre)}
+.duel .replaybar input[type=range]{accent-color:var(--jaune)}
+.duel .replay-status{color:inherit;font-size:var(--t1)}
+body.duel #gear{display:none}
+body.duel.replay-active:not(.gameScreen) #app{padding-bottom:0}
+
+/* ---------- fenêtres ---------- */
+.fenetre{border:0;border-radius:0;background:var(--blanc);color:var(--encre);font:400 var(--t2)/1.45 var(--texte);width:min(620px,calc(100vw - 24px));max-height:min(86dvh,820px);padding:22px;color-scheme:light}
+.fenetre::backdrop{background:#0b1319b8}
+.fenetre h2{font-size:34px;margin-bottom:12px}
+.fenetre h3{margin:18px 0 6px}
+.fenetre>strong{display:block;margin-top:14px}
+.fenetre ul{margin:4px 0 0;padding-left:20px}
+.fenetre li{margin:3px 0}
+.fenetre button{background:#e8ebe9}
+.fenetre .menuLiens{display:grid;gap:4px}
+.fenetre .menuLiens button{text-align:left}
+.fenetre>.discret{margin-top:18px;width:100%}
+.fenetre .reponses,.fenetre form{display:flex;justify-content:flex-end;gap:6px;margin-top:18px}
+
+@media (max-width:1049px){
+ :where(.duel #app) .casiers{grid-auto-flow:row;grid-template-columns:repeat(5,minmax(0,1fr))}
+ .duel #app .casier{display:flex;flex-direction:column;align-items:center;gap:1px;padding:2px 2px 8px}
+ :where(.duel #app) .casier .actor{width:min(74px,100%);height:auto;aspect-ratio:1}
+ :where(.duel #app) .casier .arme{text-align:center;line-height:1.15}
+ :where(.duel #app) .casier .sac{gap:2px;justify-content:center}
+ :where(.duel #app) .rayons{grid-template-columns:minmax(0,1fr);gap:22px}
+ :where(.duel #app) .rayons .elu{grid-column:1/-1;grid-template-columns:auto auto minmax(0,1fr);align-items:center;margin-bottom:14px}
+ :where(.duel #app) .rayons .elu>.actor{display:none}
+ :where(.duel #app) .rayons .elu .sac{flex-direction:row}
+ :where(.duel #app) .echange{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;margin:0}
+}
+@media (max-width:759px){
+ :where(.duel #app) .bandeau nav{gap:4px}
+ .duel #app .bandeau nav button{padding:8px 9px;font-size:var(--t1)}
+ :where(.duel #app) .prepa{grid-template-columns:minmax(0,1fr);padding:18px 12px;gap:26px}
+ :where(.duel #app) .lancement{position:sticky;bottom:0;background:var(--beton);padding:8px 0;margin:-8px 0;z-index:3}
+ :where(.duel #app) .lancement .lancer{flex:1}
+ .duel #app .shop{padding:0 0 10px}
+ :where(.duel #app) .shop .entete{padding:4px 12px 8px}
+ :where(.duel #app) .rayons{grid-template-columns:minmax(0,1fr);gap:22px;padding:14px 12px}
+ .duel #app .armes>button,:where(.duel #app) .armes .colonnes{grid-template-columns:38px minmax(0,1fr) 50px 46px 40px 54px;gap:4px;padding-inline:0}
+ :where(.duel #app) .armes svg{width:38px}
+ .duel #app .objetsShop{grid-template-columns:minmax(0,1fr)}
+ :where(.duel #app) .caisse{flex-wrap:wrap;padding:8px}
+ :where(.duel #app) .caisse .recu{flex:1 1 100%;font-size:var(--t1)}
+ :where(.duel #app) .caisse button{flex:1}
+ :where(.duel #app) .shop .tiroir{padding:0 12px}
+ :where(.duel #app) .bilan{grid-template-columns:minmax(0,1fr);gap:24px}
+ :where(.duel #app) .membre .actor{width:44px}
+}
+
+/* ---------- corrections d'anciens styles et petits écrans ---------- */
+.duel #app .commande{grid-template-columns:minmax(0,1fr)}
+.duel #app .membre .sac,.duel #app .casier .sac{min-height:0}
+.duel #app :is(.prix,.armes>button>span:not(.nom),.comptes td,.comptes tfoot th){font-family:var(--titre);font-weight:400;font-size:17px}
+.duel #app .comptes td{padding-left:14px;white-space:nowrap}
+.duel #app .objetsShop .objetIcon{grid-area:1/1/3/2;margin:0;align-self:start}
+.duel #app .objetsShop button>b:first-of-type{grid-area:1/2}
+.duel #app .objetsShop .prix{grid-area:1/3;white-space:nowrap}
+.duel #app .objetsShop small{grid-area:2/2/3/4}
+.duel #app .cast{align-items:flex-end;height:46%}
+.duel #app .cast .actor{width:min(20vw,200px);height:auto;max-height:none;margin-inline:max(-1vw,-14px)}
+.duel #app .bilan .log{overflow:visible}
+@media (max-width:759px){.duel #app .ceremony{min-height:390px}.duel #app .objetsShop{grid-template-columns:minmax(0,1fr)}.duel #app .cast{height:auto}}
+.duel #app :is(.rangJ,.rangB){width:38%;height:auto;bottom:0}
+.duel #app .bandeau .actor{flex:1 1 0;min-width:0;height:auto;margin-inline:-1%}
+.duel #app .elu .sac,.duel #app .elu .vie{justify-content:flex-start;justify-self:start}
+@media (max-width:1049px){
+ .duel #app .bandeau{height:calc(100px + 9.4vw);max-height:210px}
+ .duel #app :is(.rangJ,.rangB){width:47%}
+ .duel #app .bandeau h1{bottom:auto;top:54px;font-size:42px}
+}
+.duel #app .cloture button:only-child{grid-column:1/-1}
+.duel #app .floorList button:not(:disabled):hover{background:var(--ombre)}
+.duel #app .toursCompteur.pulse{animation:none}
+.duel #app .temps:has(.toursCompteur){grid-column:1/-1;grid-row:auto}
+.duel #app .portraitAgent .sac{min-height:0}
+.duel #app .score b{white-space:nowrap}
+.duel #app .netBanner{grid-area:auto}
+.duel #app>.netBanner{padding:10px 18px;margin:0}
+.duel #app .ceremony{display:block;min-height:0}
+.duel #app .ceremony .winCopy{padding-bottom:calc(min(19vw,170px) + 6px)}
+.duel #app .cast{height:auto;bottom:4px}
+.duel #app .cast .actor{width:min(20vw,180px)}
+.duel #app .membre .vie{flex-wrap:wrap}
+@media (max-height:480px) and (orientation:landscape){
+ .duel #app .barre{padding:6px 0;gap:6px}
+ .duel #app .barre button{padding:4px 10px}
+ .duel #app .tour h1{font-size:26px}
+}
+@media (max-height:480px) and (orientation:landscape){
+ .duel #app .casier .actor{width:44px;height:auto;margin-block:-4px}
+ .duel #app .prepa h1{font-size:26px}
+}
+@media (min-width:1050px){.duel #app :is(.rangJ,.rangB){width:33%}}
+.duel #app summary{min-height:40px;display:flex;align-items:center;gap:8px}
+.duel #app summary:before{content:"";border:5px solid transparent;border-left:9px solid;border-right:0;transition:transform .12s}
+.duel #app details[open]>summary:before{transform:rotate(90deg)}
+.duel #app summary::-webkit-details-marker{display:none}
+.duel #app .floorList button{min-height:40px}
+.duel #app .barre .primary{padding:4px 14px 4px 10px;font-size:17px}
+
+/* ---------- téléphone et tablette debout : le combat tient sur un écran, rien ne défile ---------- */
+body.mobile.gameScreen{height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:none}
+.mobile.gameScreen #app{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.mobile #app.gameScreen,.mobile #app.gameScreen:has(.inventory){flex:1 1 0;min-height:0;display:flex;flex-direction:column;overflow:hidden;gap:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.mobile #app.gameScreen .layout{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+.mobile #app.gameScreen .boardPane{flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center;container-type:size}
+.mobile #app.gameScreen .boardShell{width:min(100cqw,calc(100cqh + 6px));margin:0;padding:14px 4px 0 16px}
+.mobile #app.gameScreen .boardCols{height:14px}.mobile #app.gameScreen .boardRows{top:16px}
+.mobile #app.gameScreen .commande{flex:none;display:flex;flex-direction:column;gap:6px;padding:6px 8px 8px;overflow:visible}
+@media (hover:none){.duel #app .board>.cell:hover{outline:0}}
+.duel #app .board>.cell.vise:after{content:"";position:absolute;inset:0;z-index:10;border:3px solid var(--jaune);background:#ffcf5a66;pointer-events:none}
+
+.mobile #app.gameScreen .barre{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:6px 8px 2px}
+.mobile #app .rond{width:44px;height:44px;min-height:0;padding:0;display:grid;place-items:center;clip-path:none}
+.mobile #app .rond svg{width:26px;height:26px}
+.mobile #app .quiJoue{min-width:0}
+.mobile #app .quiJoue h1{font-size:25px;line-height:1;white-space:nowrap}
+.mobile #app .quiJoue small{font-size:14px;line-height:1.1;display:block;margin-top:2px}
+.mobile #app .reste{display:grid;justify-items:end;gap:3px}
+.mobile #app .reste .ap{display:flex;gap:4px;margin:0}
+.mobile #app .reste .ap b{width:20px;height:16px;border:2px solid var(--blanc);border-radius:0;transform:skewX(-10deg)}
+.mobile #app .reste .ap b.on{background:var(--jaune);border-color:var(--jaune)}
+.mobile #app .reste .ap span,.mobile #app .reste #turnclock{display:none}
+.mobile #app .reste .clock{font-size:20px}
+.mobile #app .reste .toursCompteur{display:flex;gap:5px;align-items:baseline;width:auto;font-family:var(--texte)}
+.mobile #app .reste .toursCompteur .tcNombre{font-size:20px}
+.mobile #app .reste .toursCompteur .tcUnite{font-size:14px}
+.mobile #app .reste .toursCompteur .tcBarre{display:none}
+
+.mobile #app .mienne{background:none;padding:0;order:0;display:block}
+.mobile #app .mienne h2{display:none}
+.mobile #app .bande .membres{grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+.mobile #app .membre{position:relative;padding:0 2px 4px;gap:0;min-height:0}
+.mobile #app .membre .arme{display:none}
+.mobile #app .membre .actor{width:44px;margin-block:-3px -4px}
+.mobile #app .membre>b{font-size:16px}
+.mobile #app .membre .vie{justify-content:center;gap:1px 2px;margin-top:2px}
+.mobile #app .membre .vie svg{width:13px;height:12px}
+.mobile #app .membre .sac{position:absolute;top:2px;right:2px;flex-direction:column;gap:1px}
+.mobile #app .membre .objetIcon{width:16px;height:16px}
+.mobile #app .membre .objectif{padding:0 1px}
+
+.mobile #app .zone{display:flex;align-items:stretch;gap:8px;height:clamp(42px,6.4dvh,56px)}
+.mobile #app .zone .geste{flex:1 1 0;min-width:0;align-self:center;line-height:1.15;font-weight:400}
+.mobile #app .zone .geste b{display:flex;align-items:center;gap:8px;font-size:17px}
+.mobile #app .zone .geste small{display:block;font-size:14px;margin-top:2px}
+.mobile #app .attendus{display:flex;gap:4px;flex:none;max-width:72%}
+.mobile #app .attendus button{min-height:0;padding:4px 16px 4px 12px;font-size:17px;line-height:1.1;display:flex;align-items:center;gap:4px}
+.mobile #app .attendus button svg{width:24px;height:24px;margin:0;flex:none}
+.mobile #app .attendus button small{font-size:13px}
+.mobile #app .zone.cibles .geste{flex:0 1 auto;min-width:64px}
+.mobile #app .zone.cibles .attendus{flex:1 1 0;max-width:none}
+.mobile #app .zone.cibles .attendus button{flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;gap:2px;padding:2px 10px 2px 6px}
+.mobile #app .attendus .vie svg{width:13px;height:12px;fill:var(--encre)}
+.mobile #app .attendus .vie .objetIcon{width:15px;height:15px;fill:none}
+.mobile #app .zone .shieldControl{display:flex;gap:4px;align-items:stretch}
+.mobile #app .zone .shieldControl>:is(strong,.muted),.mobile #app .zone .shieldPad span{display:none}
+.mobile #app .zone .shieldPad{display:flex;gap:3px}
+.mobile #app .zone .shieldPad button{width:38px;min-height:0;height:auto}
+.mobile #app .zone .shieldControl>button{min-height:0;padding:4px 14px 4px 8px;font-size:14px;max-width:104px;line-height:1.1}
+.mobile #app .zone.large .geste small{display:none}
+.mobile #app .zone.large .geste b{font-size:15px}
+
+.mobile #app .tuiles{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));grid-auto-rows:var(--tuile);gap:3px;min-height:calc(2*var(--tuile) + 3px)}
+.mobile #app .tuile{min-height:0;padding:3px 1px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;text-align:center;background:var(--blanc);color:var(--encre);font-size:14px;line-height:1.1;overflow:hidden}
+.mobile #app .tuile b{font-size:14px;line-height:1.1;overflow-wrap:anywhere}
+.mobile #app .tuile small{font-size:13px;line-height:1.05}
+.mobile #app .tuile>svg{width:24px;height:20px;margin:0;flex:none}
+.mobile #app .tuile.on{background:var(--encre);color:var(--blanc)}
+.mobile #app .tuile:disabled{background:var(--ombre);color:var(--blanc);opacity:.6}
+
+.mobile #app .voile{position:fixed;inset:0;z-index:30;background:#0b1319a6}
+.mobile #app .feuille{position:fixed;left:0;right:0;bottom:0;z-index:31;max-height:86dvh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;background:var(--blanc);color:var(--encre);padding:0 12px calc(16px + env(safe-area-inset-bottom));display:grid;gap:14px;align-content:start}
+.mobile #app :is(.voile,.feuille)[hidden]{display:none}
+.mobile #app .titreVolet{position:sticky;top:0;z-index:2;background:var(--blanc);display:flex;justify-content:space-between;align-items:center;padding:10px 0 6px}
+.mobile #app .feuille .vie svg{fill:var(--encre);stroke:none}
+.mobile #app .feuille .vie .objetIcon{fill:none}
+.mobile #app .feuille .bande{margin:0 -12px;order:0}
+.mobile #app .feuille .bande .vie svg{fill:var(--blanc)}
+.mobile #app .feuille button{background:#e8eae9;color:var(--encre)}
+.mobile #app .feuille .bande button{background:var(--ombre);color:var(--blanc)}
+.mobile #app .feuille .bande button.on{background:var(--encre)}
+.mobile #app .feuille .etat{color:inherit}
+.mobile #app .feuille .cloture{display:grid}
+.mobile #app .feuille .floorList button{background:none}
+
+@media (orientation:landscape){
+ .mobile #app.gameScreen{position:relative}
+ .mobile #app.gameScreen .layout{flex-direction:row}
+ .mobile #app.gameScreen .boardPane{flex:0 0 auto;width:calc(100dvh + 6px);height:100%}
+ .mobile #app.gameScreen .boardShell{padding-bottom:0}
+ .mobile #app.gameScreen .commande{flex:1 1 0;min-width:0;padding:56px 8px 8px;justify-content:space-between}
+ .mobile #app.gameScreen .barre{position:absolute;top:0;right:0;left:calc(100dvh + 6px);z-index:3}
+}
+@media (min-width:760px) and (orientation:portrait){
+ .mobile #app .membre .actor{width:64px}
+ .mobile #app .zone{height:56px}
+ .mobile #app .tuiles{--tuile:68px}
+ .mobile #app .tuile,.mobile #app .tuile b{font-size:16px}
+ .mobile #app .tuile>svg{width:32px;height:26px}
+}
+.mobile #app.gameScreen .barre{order:0}
+.mobile #app.gameScreen .commande>*{order:0}
+.mobile #app .attendus button span{display:grid;text-align:left}
+.mobile #app .attendus button span b{line-height:1}
+.mobile #app .tuiles .shieldControl{grid-column:1/-2;display:flex;gap:4px;align-items:stretch}
+.mobile #app .tuiles .shieldControl .muted,.mobile #app .tuiles .shieldPad span{display:none}
+.mobile #app .tuiles .shieldControl strong{align-self:center;font-size:14px;line-height:1.15;flex:1}
+.mobile #app .tuiles .shieldPad{display:flex;gap:3px}
+.mobile #app .tuiles .shieldPad button{width:40px;min-height:0}
+.mobile #app .tuiles{--tuile:clamp(46px,7.4dvh,64px)}
+@media (orientation:landscape){.mobile #app .tuiles{--tuile:52px}.mobile #app .zone{height:48px}}
+@media (min-width:760px) and (orientation:portrait){.mobile #app .tuiles{--tuile:68px}}
+.mobile #app .attendus .vie{flex-wrap:nowrap}
+@media (max-height:600px) and (orientation:portrait){
+ .mobile #app .membre .actor{width:34px}
+ .mobile #app .tuile>svg{height:17px}
+ .mobile #app .rond{height:40px}
+ .mobile #app.gameScreen .commande{gap:4px;padding:4px 6px 6px}
+}
+.mobile #app.gameScreen .commande{align-items:stretch}
+.mobile #app .commande>:is(.tuiles,.zone,.bande){width:auto;align-self:stretch}
+.mobile #app .zone.cibles .attendus .vie{display:flex;flex-direction:row;flex-wrap:nowrap;justify-content:center;gap:1px}
+.mobile #app .zone.cibles .attendus .vie>*{flex:none}
+@media (hover:none){
+ .duel #app .tuile:not(:disabled):not(.on):hover{background:var(--blanc)}
+ .duel #app .tuile.on:not(:disabled):hover{background:var(--encre)}
+ .duel #app button.primary:not(:disabled):hover{background:var(--jaune)}
+}
+@media (hover:none){.duel.gameScreen #app .boardShell{touch-action:none}}
+.mobile #app :is(.quiJoue,.geste) small{color:var(--blanc);opacity:1}
+
+/* ---------- missions de campagne : même écran, avec les noms, le stress et les objectifs ---------- */
+.duel #app.gameScreen .boardShell.carteMission{width:min(100%,calc(64dvh*var(--w)/var(--h)))}
+.duel #app .stress{display:block;width:100%;max-width:52px;height:5px;background:#0b131966;margin-top:3px}
+.duel #app .stress i{display:block;height:100%;width:var(--v);background:var(--blanc)}
+.duel #app .stress.haut i{background:var(--jaune)}
+.duel #app .score:has(.titreMission){grid-template-columns:1fr}
+.duel #app .titreMission{text-align:center;white-space:normal!important}
+.duel #app .conseil{background:var(--jaune);color:var(--encre);border-radius:0;padding:12px;margin:0;font-size:var(--t2);line-height:1.35}
+.duel #app .conseil>b{font:400 var(--t3)/1.1 var(--titre)}
+.duel #app .conseil p{margin:4px 0 10px}
+.duel #app .conseil div{display:flex;gap:4px;flex-wrap:wrap}
+.duel #app .conseil button{font-size:var(--t2);min-height:44px;padding:8px 14px;color:var(--encre)}
+.duel #app .conseil button.primary{background:var(--encre);color:var(--blanc)}
+.duel #app .infosAgent{font-size:var(--t1);line-height:1.4;margin:0;display:grid;gap:4px}
+.duel #app .infosAgent p{margin:0}
+.duel #app .infosAgent :is(.alerte,.lienCombat){color:inherit;border:0;padding:0}
+.duel #app .infosAgent .alerte{font-weight:700}
+.duel #app .barreStress{background:#0b131940;border-radius:0;margin:0;--s:var(--blanc);color:inherit}
+.duel #app .barreStress i{opacity:.35}
+.duel #app .barreStress[data-palier="3"]{--s:var(--jaune)}
+.duel #app .barreStress span{padding:4px 8px;font-size:var(--t1);font-weight:700;color:inherit}
+.duel #app .actions .boutonRpg{border:0;background:var(--blanc);color:var(--encre)}
+.duel #app .actions .boutonRpg:is(.secours,.objectif):not(:disabled){background:var(--jaune)}
+.duel #app .actions .boutonRpg.on{background:var(--encre);color:var(--blanc);outline:0}
+.duel #app .actions .boutonRpg small{opacity:1}
+.duel #app .ap .perso{background:var(--jaune)!important;outline:2px solid var(--encre);outline-offset:-5px}
+.duel #app .membre.aTerre{outline:0}
+@media (min-width:1050px) and (orientation:landscape){.duel #app .membre .stress{grid-column:3}}
+@media (orientation:landscape) and (min-width:760px){
+ .duel #app.gameScreen .boardShell.carteMission{width:min(100%,calc((100cqh - 20px)*var(--w)/var(--h) + 20px))}
+}
+.mobile #app.gameScreen .boardShell.carteMission{width:min(100cqw,calc((100cqh - 16px)*var(--w)/var(--h) + 20px))}
+.duelMission.mobile #app .membre .arme{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.duelMission.mobile #app .membre.mort .arme{white-space:normal}
+.mobile #app .feuille .infosAgent,.mobile #app .feuille .barreStress{color:var(--encre)}
+.mobile #app .feuille .barreStress{background:#e8eae9;--s:var(--encre)}
+.mobile #app .feuille .barreStress i{opacity:.25}
+.mobile #app .feuille .barreStress[data-palier="3"]{--s:var(--jaune)}
+.mobile #app .feuille .barreStress[data-palier="3"] i{opacity:1}
+.mobile #app .commande>.conseil{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+@media (orientation:landscape){
+ .mobile #app.gameScreen .boardPane:has(.carteMission){width:min(60vw,calc(100dvh*1.42 - 4px))}
+ .mobile #app.gameScreen:has(.carteMission) .barre{left:min(60vw,calc(100dvh*1.42 - 4px))}
+ .mobile #app .commande>.conseil{left:auto;width:calc(100vw - min(60vw,calc(100dvh*1.42 - 4px)))}
+}
+.mobile #app.gameScreen .boardPane.loupe{align-items:flex-start;justify-content:flex-start;overflow:hidden}
+.mobile #app.gameScreen .boardPane.loupe .boardShell{flex:none;max-width:none}
+.duel #app .vie b{font:700 14px/1 var(--texte)}
+.mobile #app .tuile.aptitude b{line-height:1.05;overflow-wrap:normal;hyphens:auto}
+.duelMission.mobile #app .zone .geste b{font-size:16px}
+.duelMission.mobile #app .zone .geste small{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.1}
+.duelMission #app .tour .ap{grid-column:1/-1}
+.duelMission #app .titreMission{font-size:19px}
+@media (max-height:600px) and (orientation:portrait){.duelMission.mobile #app .zone{height:50px}}
+@media (orientation:landscape){
+ .duelMission.mobile #app .tuiles{--tuile:45px}
+ .duelMission.mobile #app .tuile>svg{height:15px}
+ .duelMission.mobile #app .membre .actor{width:32px}
+ .duelMission.mobile #app .membre>b{font-size:14px}
+ .duelMission.mobile #app.gameScreen .commande{gap:4px}
+ .mobile #app .quiJoue h1{font-size:21px}
+}
+@media (max-width:380px){.mobile #app .quiJoue h1{font-size:21px}}
+.fenetre :is(input,textarea){width:100%;font:400 var(--t2)/1.4 var(--texte);color:var(--encre);background:#e8ebe9;border:0;border-radius:2px;padding:10px 12px;min-height:44px;margin-top:10px}
+.fenetre textarea{min-height:140px}
+.fenetre .lignes{white-space:pre-line;overflow-wrap:anywhere}
+@media (max-width:480px){.mobile.duelMission #app .quiJoue h1{font-size:21px}}
+.mobile #app .barre .ap:has(b:nth-child(4)) b{width:13px;height:16px}
+@media (orientation:landscape){.duelMission.mobile #app .quiJoue h1{font-size:19px}}
+/* sur ordinateur, finir le tour reste visible même quand l'agent a beaucoup d'aptitudes */
+.duelMission:not(.mobile) #app .commande>.cloture{position:sticky;bottom:-8px;z-index:4;padding:8px 0;background:var(--rouge)}
+.duelMission[data-camp=J]:not(.mobile) #app .commande>.cloture{background:var(--bleu)}

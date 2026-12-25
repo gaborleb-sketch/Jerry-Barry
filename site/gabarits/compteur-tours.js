@@ -14,12 +14,6 @@
 
   const style = document.createElement('style');
   style.textContent = `
-.modeChoix{margin:14px auto 10px;max-width:460px;text-align:left;border:1px solid #33454f;border-radius:10px;padding:10px 12px;background:rgba(10,18,23,.55)}
-.modeChoix>strong{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#bdcbd3;margin-bottom:7px}
-.modeBoutons{display:flex;gap:6px}.modeBoutons+.modeBoutons{margin-top:6px}.modeChoix .sousTitre{display:block;margin-top:9px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#9fb0b9}.modeChoix .test{font-size:10px;color:#e6c84a;margin-left:6px;text-transform:none;letter-spacing:0}.modeBoutons button{flex:1 1 50%;padding:8px 6px}.modeBoutons button.actif{outline:2px solid var(--gold,#e7c35a);background:#2a3a44;color:#fff}
-.modeChoix p{margin:7px 0 0;font-size:12px;line-height:1.45;color:#aebcc4}
-.modeChoix details{margin-top:7px;font-size:12px;color:#bdcbd3}.modeChoix summary{cursor:pointer}
-.modeChoix label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}.modeChoix input{width:64px;padding:4px;text-align:center}
 .toursCompteur{--c:#4fc46a;border:2px solid var(--c);border-radius:10px;padding:7px 9px 8px;margin:4px 0 6px;background:linear-gradient(180deg,rgba(0,0,0,.25),rgba(0,0,0,.05));text-align:center;font-variant-numeric:tabular-nums}
 .toursCompteur.jaune{--c:#e6c84a}.toursCompteur.orange{--c:#f08a2c}.toursCompteur.rouge{--c:#ec4b45}
 .toursCompteur .tcTitre{font-size:11px;font-weight:800;letter-spacing:.1em;color:var(--c)}
@@ -37,51 +31,51 @@
   // ----- menu : Chronomètre / Compteur de tours + paramètres avancés -----
   function blocMode() {
     const box = el('div', '', 'modeChoix');
-    box.append(el('strong', 'Mode de jeu'));
-    const ligne = el('div', '', 'modeBoutons'), ligneRythme = el('div', '', 'modeBoutons'), ligneTir = el('div', '', 'modeBoutons');
-    const texte = el('p');
+    const texte = el('p'), tir = el('p'), details = el('details');
     const minutes = sec => (sec / 60) + ' min';
+    const groupes = [];
+    // un réglage : une question, quelques réponses
+    const reglage = (titre, valeurs, actuel, choisir, test) => {
+      const sec = el('section'), h = el('h2', titre), g = el('div', '', 'segs');
+      if (test) h.append(el('small', 'en test'));
+      g.setAttribute('role', 'group');
+      g.setAttribute('aria-label', titre);
+      for (const [cle, nom, detail] of valeurs) {
+        const b = btn('', () => { choisir(cle); appliquer(); maj(); });
+        b.append(el('b', nom), el('small'));
+        groupes.push(() => { b.setAttribute('aria-pressed', String(actuel() === cle)); b.lastChild.textContent = detail(cle); });
+        g.append(b);
+      }
+      sec.append(h, g);
+      return sec;
+    };
     const maj = () => {
-      for (const b of ligne.children) b.classList.toggle('actif', b.dataset.mode === choix.mode);
-      for (const b of ligneRythme.children) b.classList.toggle('actif', b.dataset.rythme === choix.rythme);
-      for (const b of ligneTir.children) b.classList.toggle('actif', (b.dataset.tir === 'realiste') === choix.realiste);
-      for (const b of ligneRythme.children) b.title = choix.mode === 'tours'
-        ? `${RYTHMES[b.dataset.rythme].tours} tours pour poser, ${RYTHMES[b.dataset.rythme].tours} tours pour désamorcer`
-        : `${minutes(RYTHMES[b.dataset.rythme].chrono)} pour poser, ${minutes(RYTHMES[b.dataset.rythme].chrono)} pour désamorcer`;
+      for (const f of groupes) f();
       const c = minutes(RYTHMES[choix.rythme].chrono);
-      texte.textContent = (choix.mode === 'tours'
-        ? `Compteur de tours : les attaquants ont ${choix.avant} tours pour poser la bombe ; après la pose, les défenseurs ont ${choix.apres} tours pour la désamorcer. Le temps de réflexion ne compte pas.`
-        : `Chronomètre : les attaquants ont ${c} pour poser la bombe, puis les défenseurs ${c} pour la désamorcer. Le temps ne s’écoule que pendant les tours du camp qui doit agir.`)
-        + (choix.realiste ? ' Tir réaliste : armes à feu, lance-flammes et lasso tirent à 360°, dans un cercle de rayon égal à leur portée (AK : 48 cases), si la ligne de tir est dégagée.' : '');
+      texte.textContent = choix.mode === 'tours'
+        ? `L’attaque a ${choix.avant} tours pour poser la bombe, puis la défense ${choix.apres} tours pour la désamorcer. Prends le temps de réfléchir, il ne compte pas.`
+        : `L’attaque a ${c} pour poser la bombe, puis la défense ${c} pour la désamorcer. Le chrono s’arrête pendant les tours de l’autre camp.`;
+      tir.textContent = choix.realiste
+        ? 'Les armes à feu, le lance-flammes et le lasso visent toute case à portée, si rien ne gêne.'
+        : 'On vise en ligne droite et en diagonale.';
       details.hidden = choix.mode !== 'tours';
       for (const i of details.querySelectorAll('input')) i.value = choix[i.name];
     };
-    for (const [m, t] of [['chrono', 'Chronomètre'], ['tours', 'Compteur de tours']]) {
-      const b = btn(t, () => { choix.mode = m; appliquer(); maj(); });
-      b.dataset.mode = m;
-      ligne.append(b);
-    }
-    for (const [r, t] of [['rapide', 'Rapide'], ['moyen', 'Moyen'], ['lent', 'Lent']]) {
-      const b = btn(t, () => { choix.rythme = r; choix.avant = choix.apres = RYTHMES[r].tours; appliquer(); maj(); });
-      b.dataset.rythme = r;
-      ligneRythme.append(b);
-    }
-    for (const [k, t] of [['classique', 'Tir classique'], ['realiste', 'Tir réaliste']]) {
-      const b = btn(t, () => { choix.realiste = k === 'realiste'; appliquer(); maj(); });
-      b.dataset.tir = k;
-      ligneTir.append(b);
-    }
-    const details = el('details');
-    details.append(el('summary', 'Paramètres avancés'));
-    for (const [k, t] of [['avant', 'Tours des attaquants avant la pose'], ['apres', 'Tours des défenseurs après la pose']]) {
+    details.append(el('summary', 'Régler le nombre de tours'));
+    for (const [k, t] of [['avant', 'Tours de l’attaque pour poser'], ['apres', 'Tours de la défense pour désamorcer']]) {
       const l = el('label'), i = el('input');
       Object.assign(i, { type: 'number', min: 1, max: 99, name: k, value: choix[k] });
       i.onchange = () => { const v = modePartie({ mode: 'tours', rythme: choix.rythme, [k]: i.value }); choix[k] = v[k]; appliquer(); maj(); };
       l.append(el('span', t), i);
       details.append(l);
     }
-    const sousTitre = (t, test) => { const x = el('span', t, 'sousTitre'); if (test) x.append(el('span', 'phase de test', 'test')); return x; };
-    box.append(ligne, sousTitre('Rythme', true), ligneRythme, sousTitre('Tir', true), ligneTir, texte, details);
+    const limite = reglage('Limite de temps', [['chrono', 'Chronomètre', () => ''], ['tours', 'Compteur de tours', () => '']], () => choix.mode, k => { choix.mode = k; });
+    const rythme = reglage('Rythme', [['rapide', 'Rapide'], ['moyen', 'Moyen'], ['lent', 'Lent']].map(x => [...x, r => (choix.mode === 'tours' ? RYTHMES[r].tours + ' tours' : minutes(RYTHMES[r].chrono))]),
+      () => choix.rythme, r => { choix.rythme = r; choix.avant = choix.apres = RYTHMES[r].tours; }, true);
+    const visee = reglage('Tir', [['classique', 'Classique', () => '8 directions'], ['realiste', 'Réaliste', () => 'à 360°']], () => (choix.realiste ? 'realiste' : 'classique'), k => { choix.realiste = k === 'realiste'; }, true);
+    rythme.append(texte, details);
+    visee.append(tir);
+    box.append(limite, rythme, visee);
     maj();
     return box;
   }
@@ -93,8 +87,6 @@
     const jouer = [...cover.querySelectorAll('button')].find(b => /^Jouer contre/.test(b.textContent));
     const ancre = jouer?.previousElementSibling?.tagName === 'LABEL' ? jouer.previousElementSibling : jouer;
     if (ancre) cover.insertBefore(blocMode(), ancre); else cover.append(blocMode());
-    const salon = document.getElementById('onlineStatus');
-    if (salon) salon.before(el('p', 'Le mode de jeu choisi plus bas s’applique aussi au salon que tu crées.', 'muted'));
   };
 
   // ----- en jeu : le compteur remplace le chronomètre -----

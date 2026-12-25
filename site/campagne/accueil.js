@@ -20,7 +20,7 @@ const accueil = (() => {
     const epais = ZIGZAG.map((_, i) => (i === 0 || i === ZIGZAG.length - 1 ? 0.15 : 0.75)),
       coeur = [...ZIGZAG.map(([x, y], i) => `${x - epais[i]},${y}`), ...ZIGZAG.map(([x, y], i) => `${x + epais[i]},${y}`).reverse()].join(' ');
     svg.innerHTML =
-      ['halo', 'halo2', 'trait'].map(c => `<path class="${c}" pathLength="1" vector-effect="non-scaling-stroke" d="M${trace().join('L')}"/>`).join('') +
+      `<path class="trait" pathLength="1" vector-effect="non-scaling-stroke" d="M${trace().join('L')}"/>` +
       `<polygon class="coeur" points="${coeur}"/>` +
       BRANCHES.map((d, i) => `<path class="branche b${i}" vector-effect="non-scaling-stroke" d="${d}"/>`).join('');
     return svg;
@@ -139,7 +139,7 @@ const accueil = (() => {
       }));
     Ecran.montrer(
       'qg reglages',
-      h('div.qgTete', h('div', h('small', 'Jerry contre Barry'), h('h1', 'Paramètres')), h('div.qgOutils', btn('Retour', choix))),
+      QG.entete('Paramètres', '', btn('Retour', choix, false, 'discret')),
       h(
         'main.liste',
         h('section', h('h2', 'Introduction animée'), segments([[true, 'Au lancement'], [false, 'Passer directement au menu']], Reglages.lire('intro'), k => Reglages.ecrire('intro', k))),

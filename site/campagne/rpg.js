@@ -64,7 +64,7 @@ Rpg = (() => {
   // petit texte au-dessus de l'unité + journal
   function signaler(u, texte, detail = '') {
     fx.push({ a: { x: u.x, y: u.y }, b: { x: u.x, y: u.y }, kind: 'rpg', txt: texte, time: Date.now() });
-    log(`${nom(u)} · ${texte}${detail ? ' : ' + detail : ''}.`);
+    log(`${nom(u)}, ${texte}${detail ? ' : ' + detail : ''}.`);
   }
 
   // ---------- caractéristiques effectives ----------

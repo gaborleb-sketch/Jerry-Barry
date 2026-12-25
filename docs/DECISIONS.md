@@ -1,5 +1,14 @@
 # Décisions du projet
 
+## 24 décembre 2026 — Nouvelle interface du 1 contre 1 (en test)
+
+- Demande de Gabin : refaire toute l'interface du 1 contre 1 hors campagne, en suivant les consignes « interface qui ne fait pas générée par une IA ». Pas de fusion dans `main` sans son accord.
+- **Idée retenue : l'écran prend la couleur du camp qui joue.** Bleu = Jerry, rouge = Barry, béton = personne (menu). Le noir marque ce qui est choisi, le blanc ce qu'on peut toucher, le jaune le geste attendu. Pas d'autre couleur en dehors du plateau. Écartées : l'affiche de match et la planche en carton.
+- Deux polices livrées avec le jeu (`site/public/polices/`, licence libre OFL) : Protest Strike pour les titres, Barlow pour le reste. Rien sous 13 px. Phrases courtes, pas d'infos collées avec « · ».
+- Téléphone : plateau, équipe et actions d'abord ; camp adverse, journal, comptes et légende plus bas.
+- Aucune règle changée. Une reddition s'affiche enfin comme telle à la fin de la manche (avant : « Équipe adverse éliminée »).
+- L'accueil, la campagne et ses combats gardent leur apparence : tout le style est limité à `body.duel`. Les fenêtres Règles et Nouveautés, communes aux deux, changent partout.
+
 ## 24 décembre 2026 — Mise en ligne de la Guerre secrète
 
 - Accord explicite de Gabin : publier tout ce qui était sur la page d'essai (campagne phases 1 et 2, difficulté, personnages redessinés, rythmes, tir réaliste, retour en arrière). La refonte de l'interface n'en fait pas partie.
@@ -152,3 +161,23 @@ La rubrique Équipements regroupe visuellement les armures, les accessoires et l
 - **Personnages (demande de Gabin, 23 décembre) :** aucun bras ne doit barrer le corps. Seule exception : l'avant-bras levé devant les yeux quand le personnage est ébloui. Les mains se règlent par arme dans `poses` ; les coudes se placent seuls.
 - **Difficulté (demande de Gabin, 23 décembre) :** l'IA qui anticipe fait foi, pour l'ennemi à toutes les difficultés comme pour les mesures. Facile, Normal et Difficile changent la force de la troupe. Deux valeurs du cahier des charges sont ajustées, comme il le permet : 3 PV au lieu de 2 pour les agents du joueur, 3 tours pour relever au lieu de 2. Réglables dans le laboratoire. Chiffres : `CAMPAGNE-RPG.md`.
 - **Relations (demande de Gabin, 22 décembre) :** six liens nés d'événements réels, un petit effet chacun, jamais d'obligation. Les seuils ont été abaissés après mesure : aux premières valeurs, l'amitié apparaissait 1 fois en 336 missions et la rivalité jamais.
+
+## 25 décembre 2026 — Combat au doigt sur téléphone (en test)
+
+- **Demande de Gabin :** tout avoir à portée de doigt sans descendre, et se déplacer en glissant, comme dans 2048.
+- **Une glissade = une case.** L'action part quand on lève le doigt : la case visée s'affiche avant, et revenir au point de départ annule. Toucher une case marche toujours.
+- **Pas d'action dépensée par erreur :** une glissade faite pendant l'animation ne peut que continuer le déplacement en cours. Après la dernière case, il faut attendre un court instant (0,7 s) avant d'entamer l'action suivante.
+- **La glissade suit l'action choisie :** déplacement, ligne à surveiller (8 directions), côté du bouclier (4 directions), ennemi visé.
+- **L'agent joué en dernier est déjà choisi** au début du tour.
+- **Le moins utile est dans « Plus » :** donner, fiche de l'agent, camp adverse, objets au sol, journal, comptes, se rendre.
+- **Aucune règle du jeu ne change.** La disposition sur ordinateur ne bouge pas.
+
+## 25 décembre 2026 — La même interface dans tous les modes (en test)
+
+- **Demande de Gabin :** l'interface de l'escarmouche partout, « vraiment tous » les modes, puis publication.
+- **Un seul écran de combat.** Les missions passent par `combat()` et `enPoche()` de `duel.js`, comme l'escarmouche. Ce qui change en mission : tour et ennemis restants à la place du score, objectif de la mission, noms des agents, stress, pas d'argent ni de chronomètre.
+- **Couleurs, un rôle chacune :** fond bleu ou rouge = camp qui joue (ou camp de la campagne), blanc = se touche, noir = choisi, jaune = geste attendu, béton = menus neutres. La rareté d'un agent se lit au nombre de losanges, pas à une couleur.
+- **Zoom** sur les cartes dont les cases sont trop petites pour le doigt (moins de 27 px). Vue entière pendant le tour adverse.
+- **Un appui de moins :** « Relever » et les objectifs agissent tout de suite quand une seule cible est possible.
+- **Fenêtres du jeu** à la place des fenêtres du navigateur dans la campagne et pour la ceinture explosive.
+- **Correction, introduction de la campagne :** si tous les agents sont blessés, on peut attendre une semaine ; s'il en manque, la direction envoie des volontaires. Avant, la campagne restait bloquée. Hors introduction, rien ne change.

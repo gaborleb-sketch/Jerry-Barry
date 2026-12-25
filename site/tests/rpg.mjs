@@ -329,6 +329,15 @@ if (!partie || partie === 'campagne') {
     C.reveler(r, r.candidats[0].cle); M.enregistrer(r); assert.deepEqual(M.charger(c.id).candidatsVus, [r.candidats[0].cle]);
     C.attendre(r); assert.deepEqual(r.candidats.map(x => x.cle), c.candidats.map(x => x.cle), 'attendre ne renouvelle pas');
   });
+  test('introduction perdue : on peut toujours repartir (blessés ou morts)', () => {
+    const c = C.creer({ graine: 9 }, 1000); assert.equal(c.etape, 'mission1');
+    assert.equal(C.attendre(c), null, 'pas d’attente gratuite quand un agent peut partir'); assert.equal(C.secours(c), null);
+    for (const a of c.agents) Object.assign(a, { indispo: 1, blessure: 'blesse' });
+    assert.ok(C.attendre(c)); assert.ok(c.agents.every(C.disponible)); assert.equal(C.attendre(c), null);
+    c.agents = []; c.escouade = []; assert.equal(C.attendre(c), null);
+    for (let i = 0; i < 3; i++) assert.ok(C.secours(c)); assert.equal(C.secours(c), null); assert.equal(c.escouade.length, 3);
+    assert.ok(C.partir(c, C.missionsOuvertes(c)[0]));
+  });
   test('recruter, renvoyer : le matériel revient, aucun profit possible', () => {
     const c = libre(), k = c.candidats[0], argent = c.budget;
     const a = C.recruter(c, k.cle); assert.equal(c.budget, argent - C.cfg(c).prixRecrues[k.rarete]); assert.equal(C.recruter(c, k.cle), null);
