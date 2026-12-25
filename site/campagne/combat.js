@@ -9,7 +9,9 @@ const CombatRpg = (() => {
   const ICONES = {
     terminal: '<rect x="4" y="5" width="24" height="17" rx="2"/><path d="M11 28h10M16 22v6M9 11l4 3-4 3M16 17h6"/>', dossier: '<path d="M3 8h10l3 4h13v15H3Z"/><path d="M9 19h14"/>',
     otage: '<circle cx="16" cy="8" r="5"/><path d="M16 13v10M16 23l-6 7M16 23l6 7M7 17h18M9 14l-2 6M23 14l2 6"/>', coffre: '<rect x="4" y="7" width="24" height="20" rx="2"/><circle cx="16" cy="17" r="5"/><path d="M16 12v5l3 2"/>',
-    sortie: '<path d="M5 4h13v24H5ZM18 16h11M24 11l5 5-5 5"/>'
+    sortie: '<path d="M5 4h13v24H5ZM18 16h11M24 11l5 5-5 5"/>',
+    bombe: '<circle cx="14" cy="19" r="9"/><path d="M20 12l4-4M24 8c2-3 4-2 5 0M14 14v5l4 2"/>', soins: '<rect x="4" y="8" width="24" height="19" rx="2"/><path d="M12 8V4h8v4M16 12v11M10.500 17.500h11"/>',
+    gilets: '<path d="M10 4l-5 4v8l3 2v10h16V18l3-2V8l-5-4c-1 4-11 4-12 0ZM16 8v20"/>', alarme: '<path d="M7 23V14a9 9 0 0 1 18 0v9M4 27h24M16 23v-9M3 6l3 3M29 6l-3 3"/>'
   };
   const icone = k => {
     const e = el('span', '', 'marqueur m-' + k);
@@ -21,7 +23,8 @@ const CombatRpg = (() => {
     const pts = (m.points || []).filter(p => !p.bonus),
       bonus = (m.points || []).filter(p => p.bonus && !p.fait);
     let t = m.objectif || 'Éliminer tous les ennemis.';
-    if (m.type === 'sabotage') t = `Saboter les terminaux : ${pts.filter(p => p.fait).length} sur ${pts.length}.`;
+    if (m.type === 'bombe') t = m.bombe ? `Garde un agent près de la bombe : ${m.bombe.reste} tour${m.bombe.reste > 1 ? 's' : ''}.` : `Poser la bombe dans la salle ${m.salles[pts[0].salle].nom}.`;
+    else if (m.type === 'sabotage') t = `Saboter les terminaux : ${pts.filter(p => p.fait).length} sur ${pts.length}.`;
     else if (m.extraction && pts.length) t = pts.every(p => p.fait) ? `Évacuer par la zone verte${pts[0].porteur ? ` (${nom(pts[0].porteur)} porte le dossier)` : ''}.` : m.type === 'sauvetage' ? 'Libérer l’otage.' : 'Prendre le dossier.';
     else if (m.type === 'assaut') t = `Tenir la zone : ${m.tenue || 0} tour sur ${m.victoire[0].tours}.`;
     else if (m.type === 'defense') t = `Tenir jusqu’à la fin du tour ${m.victoire[0].tours}.${m.perdue ? ' Zone perdue : reprends-la ce tour-ci !' : ''}`;
@@ -31,6 +34,14 @@ const CombatRpg = (() => {
     for (const z of m.sortie || []) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) caseDe(app, x, y)?.classList.add('caseSortie');
     if (m.zone) for (let y = m.zone.y; y < m.zone.y + m.zone.h; y++) for (let x = m.zone.x; x < m.zone.x + m.zone.w; x++) caseDe(app, x, y)?.classList.add('caseZone');
     for (const p of m.points || []) {
+      if (p.site) {
+        if (p.x >= 0 && !p.fait) for (let y = 0; y < p.site.h; y++) for (let x = 0; x < p.site.w; x++) {
+          const k = caseDe(app, p.site.x + x, p.site.y + y);
+          k?.classList.add('caseBombe');
+          k?.setAttribute('aria-label', k.getAttribute('aria-label') + ', site de la bombe');
+        }
+        continue;
+      }
       if (p.fait && p.genre !== 'terminal') continue;
       const c = caseDe(app, p.x, p.y);
       if (!c) continue;
@@ -39,6 +50,21 @@ const CombatRpg = (() => {
       i.title = p.nom + (p.fait ? ' (saboté)' : '');
       c.append(i);
       c.setAttribute('aria-label', c.getAttribute('aria-label') + ', ' + i.title);
+    }
+    if (m.bombe) {
+      const c = caseDe(app, m.bombe.x, m.bombe.y),
+        b = icone('bombe');
+      b.classList.add('posee');
+      b.append(el('b', String(Math.max(0, m.bombe.reste))));
+      b.title = `Bombe : ${m.bombe.reste} tour(s)`;
+      c?.append(b);
+    }
+    // accès de service : les renforts arrivent par là, l'équipe ne peut pas le prendre
+    if (m.salles && m.points.some(p => p.genre === 'bombe' && p.salle === m.ici)) {
+      const attendus = [...(m.vagues || []).slice(1), ...m.renforts].length > 0,
+        b = el('span', attendus ? 'Renforts' : 'Fermé', 'porte acces' + (attendus ? '' : ' ferme'));
+      b.dataset.cote = 'est';
+      caseDe(app, m.carte.w - 1, m.carte.h / 2 - 1)?.append(b);
     }
     if (m.groupes) {
       const vues = casesVues();
@@ -177,7 +203,7 @@ const CombatRpg = (() => {
     if (s.units.some(v => v.aTerre && v.t === u.t)) ajouter('relever', 'Relever', Rpg.coutActif(u, 'relever'), 'Un allié à terre sur une case voisine (pas en diagonale). Il revient à 1 PV et agira au tour suivant.', 'secours');
     const pts = (s.mission.points || []).filter(p => !p.fait);
     if (pts.length && !u.vip) {
-      const verbe = { terminal: 'Saboter', dossier: 'Prendre le dossier', otage: 'Libérer l’otage', coffre: 'Ouvrir le coffre' };
+      const verbe = { terminal: 'Saboter', dossier: 'Prendre le dossier', otage: 'Libérer l’otage', coffre: 'Ouvrir le coffre', bombe: 'Poser la bombe', soins: 'Se soigner', gilets: 'Prendre les gilets', alarme: 'Couper l’alarme' };
       const pres = pts.find(p => Rpg.pointEn(u, p));
       if (pres) ajouter('interagir', verbe[pres.genre], Rpg.coutActif(u, 'interagir', pres), 'Depuis la case de l’objectif ou une case voisine', 'objectif');
     }

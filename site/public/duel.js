@@ -202,7 +202,7 @@ const Duel = (() => {
 
   // une mission en une ligne : tour, ennemis restants, renforts
   function situation(m) {
-    if (m.salles) return m.salles[m.ici].nom + (enCalme() ? ', voie libre' : `, tour ${m.tour}, ${pluriel(live(m.ia).length, 'ennemi')}`);
+    if (m.salles) return m.salles[m.ici].nom + (enCalme() ? ', voie libre' : m.bombe ? `, ${pluriel(live(m.ia).length, 'ennemi')}` : `, tour ${m.tour}, ${pluriel(live(m.ia).length, 'ennemi')}`);
     if (enCalme()) return `Personne ne t’a vu, ${pluriel(live(m.ia).length, 'ennemi')}`;
     const vagues = (m.renforts || []).map(r => r.tour);
     return `Tour ${m.tour}, ${pluriel(live(m.ia).length, 'ennemi')}` + (vagues.length ? `, renforts au tour ${Math.max(Math.min(...vagues), m.tour + 1)}` : '');
@@ -620,7 +620,7 @@ const Duel = (() => {
     let tir = false;
     for (const b of rangee ? [...rangee.children] : []) {
       const nom = b.querySelector('b')?.textContent || b.textContent;
-      if (b.matches('.lootButton') || /^(Poser|Désamor)/.test(nom)) {
+      if (b.matches('.lootButton') || (!b.matches('.boutonRpg') && /^(Poser|Désamor)/.test(nom))) {
         b.className = 'primary';
         const [verbe, ...quoi] = nom.split(' ');
         if (/^(Ramasser|Poser)$/.test(verbe)) b.replaceChildren(n('span', n('b', verbe), n('small', quoi.join(' ').replace('la mallette', '').trim())));
@@ -635,7 +635,8 @@ const Duel = (() => {
           b.className = 'primary';
           b.replaceChildren(n('span', n('b', nom), n('small', precisions[0])));
           attendus.push(b);
-        } else if (b.matches('.aptitude') || !b.disabled) {
+        } else if (M?.salles && b.disabled) continue; // capacité épuisée : elle reste dans « Plus »
+        else if (b.matches('.aptitude') || !b.disabled) {
           b.className = 'tuile aptitude' + (b.classList.contains('on') ? ' on' : '');
           b.replaceChildren(n('b', nom), n('small', precisions.at(-1)));
           tuiles.append(b);
@@ -729,7 +730,7 @@ const Duel = (() => {
       phrase.append(vie(e));
       if (tir && canAttack(u, e, 'shoot')) boutons.append(btn(u.dog ? 'Mordre' : 'Tirer', () => viser(e, 'shoot'), false, 'primary'));
     } else if (enCalme()) {
-      if (enSalles) dire(moving ? 'L’équipe avance.' : avisMarche || 'Touche une porte pour avancer.', but_);
+      if (enSalles) dire(moving ? 'L’équipe avance.' : avisMarche || 'Touche une porte pour avancer.', attendus.length ? '' : but_);
       else dire(moving ? 'L’équipe avance.' : avisMarche || 'Touche un endroit : toute l’équipe y va.', but_ + ' Rouge : ils te verraient.');
       boutons.append(...attendus);
     } else {

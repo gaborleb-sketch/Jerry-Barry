@@ -76,11 +76,13 @@ const IaCampagne = (() => {
     }
   }
 
+  // le joueur défend un endroit : une zone, ou sa bombe
+  const aTenir = m => !!m.bombe || m.victoire.some(c => c.type === 'tenir');
   // Objectifs du camp qui joue : cases à rejoindre, et combien cela compte
   function buts(t) {
     const m = s.mission;
     if (!m) return null;
-    if (t !== m.camp) return m.zone ? { cases: casesZone(m.zone), poids: m.victoire.some(c => c.type === 'tenir') ? 0.45 : 0.3 } : null;
+    if (t !== m.camp) return m.zone ? { cases: casesZone(m.zone), poids: aTenir(m) ? 0.45 : 0.3 } : null;
     const reste = (m.points || []).filter(p => !p.fait && !p.bonus);
     if (reste.length) return { cases: reste, poids: 0.5 };
     if (m.extraction) return { cases: (m.sortie || []).flatMap(casesZone), poids: 0.6 };
@@ -107,7 +109,7 @@ const IaCampagne = (() => {
       loin = (r, u) => Math.min(40, r.get(key(u.x, u.y)) ?? 40);
     let v = (m.points || []).filter(p => p.fait && !p.bonus).length * 9;
     // défense : l'assaillant doit vouloir la zone, sinon il attend dehors que le temps passe
-    if (m.zone && m.victoire.some(c => c.type === 'tenir')) {
+    if (m.zone && aTenir(m)) {
       const r = routesFixes(casesZone(m.zone)),
         foes = live(m.ia),
         dans = l => l.filter(u => r.get(key(u.x, u.y)) === 0).length;

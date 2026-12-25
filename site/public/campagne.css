@@ -468,3 +468,10 @@ p.rangee{margin:18px 0 0!important;max-width:none!important}
 @media (orientation:landscape){.mobile #app .salles .tuiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
 /* cases de téléphone : rien en travers des personnages, comme sur les petits plateaux ; portraits et actions du haut le disent déjà */
 .mobile #app .salles .board :is(.stressPion,.paPion){display:none}
+/* site de la bombe, bombe posée, accès des renforts */
+.board .cell.caseBombe{background:repeating-linear-gradient(135deg,#ffcf5a88 0 6px,#0b131966 6px 12px)!important}
+.board .cell>.marqueur.posee,.board .cell>.pawn~.marqueur.posee{inset:4%;width:auto;height:auto;z-index:1;background:#ffcf5a}
+.board .cell>.marqueur.posee svg{opacity:.35}
+.board .cell>.marqueur.posee b{position:absolute;inset:0;display:grid;place-items:center;font:400 20px/1 var(--titre,sans-serif);color:#0b1319}
+.board .cell>.pawn~.marqueur.posee b{place-items:start end;padding:1px 2px;font-size:15px}
+.board .porte.acces{background:#b02b2b;color:#fff}.board .porte.acces.ferme{background:#0b1319b3}

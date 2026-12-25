@@ -1989,6 +1989,8 @@ const CONDITIONS_MISSION = {
   'tenir': (m, c) => m.tour > c.tours,
   'temps écoulé': (m, c) => m.tour > c.tours,
   // points d'intérêt (terminal, dossier, otage) tous réglés ; `m.extraction` demande en plus d'évacuer (verifierMission)
+  // bombe posée : compte à rebours fini, ou plus personne pour la désamorcer
+  'bombe explosée': m => !!m.bombe && (m.bombe.reste <= 0 || (!live(m.ia).length && !m.renforts.length)),
   'objectifs remplis': m => !m.extraction && objectifsFaits(m),
   // zone tenue : un agent dedans et aucun ennemi, à la fin de `c.tours` tours du joueur de suite
   'zone tenue': (m, c) => (m.tenue || 0) >= c.tours,
@@ -2121,7 +2123,7 @@ function lancerMission(mission, { camp = 'J', escouade, niveau = 'normal' }) {
 const VUE_GUET = 6,
   BRUIT_TIR = 8;
 const guetteurs = () => (s.mission?.groupes ? live(s.mission.ia).filter(u => u.dort) : []);
-const enCalme = () => !!(s?.mission?.groupes || s?.mission?.salles) && s.stage === 'play' && !live(s.mission.ia).some(u => !u.dort);
+const enCalme = () => !!(s?.mission?.groupes || s?.mission?.salles) && s.stage === 'play' && !s.mission.bombe && !live(s.mission.ia).some(u => !u.dort);
 const repere = (u, p) => ray(u, p, { range: VUE_GUET, through: true, libre: true });
 function reveiller(...groupes) {
   const m = s.mission,
@@ -2231,6 +2233,12 @@ function pasEquipe(u, q, vues) {
 function avancerEquipe(pas) {
   walkClose();
   for (const [v, c] of pas) Object.assign(v, c);
+  // personne ne reste sur la case d'un agent à terre : il faut qu'elle soit libre pour le relever
+  if (enCalme())
+    for (const v of live(s.mission.camp).filter(v => s.units.some(o => o.aTerre && o.x === v.x && o.y === v.y))) {
+      const c = [...routeDistances([v]).keys()].map(k => k.split(',').map(Number)).find(([x, y]) => !solid(x, y) && !at(x, y) && !evite(x, y) && !s.units.some(o => o.aTerre && o.x === x && o.y === y));
+      if (c) Object.assign(v, { x: c[0], y: c[1] });
+    }
   reperage();
   check();
 }
@@ -2253,6 +2261,39 @@ function portesSalle() {
     const cases = [0, 1].map(i => (dx ? { x: dx > 0 ? w - 1 : 0, y: h / 2 - 1 + i } : { x: w / 2 - 1 + i, y: dy > 0 ? h - 1 : 0 }));
     return [{ vers, dx, dy, cases }];
   });
+}
+// BOMBE (25 décembre, à l'essai) : un point `genre: 'bombe'` avec un `site` (rectangle au sol). Un agent la pose sur une case
+//  du site. L'alarme sonne alors : les gardes de `mission.vagues` arrivent, un groupe tout de suite, les suivants à chaque
+//  tour. Elle explose au début du 3e tour qui suit. Si un garde est à côté d'elle (`mission.zone`, 3 × 3) sans aucun
+//  agent au début du tour du joueur, il la désamorce : il faut la reposer.
+const DUREE_BOMBE = 3;
+function poserBombe(u, q) {
+  const m = s.mission,
+    calme = enCalme();
+  q.fait = true;
+  m.bombe = { x: u.x, y: u.y, reste: DUREE_BOMBE };
+  const x = Math.max(0, u.x - 1),
+    y = Math.max(0, u.y - 1);
+  m.zone = { x, y, w: Math.min(m.carte.w, u.x + 2) - x, h: Math.min(m.carte.h, u.y + 2) - y };
+  m.tenue = m.perdue = 0;
+  (m.vagues || []).forEach((v, i) => m.renforts.push({ ...v, tour: m.tour + i }));
+  m.vagues = [];
+  log('Bombe posée. L’alarme sonne.');
+  arriverRenforts();
+  if (calme) debutCombat();
+}
+function minuterBombe() {
+  const m = s.mission;
+  if (!m.bombe) return;
+  if (!m.perdue) {
+    m.bombe.reste--;
+    if (m.bombe.reste <= 0) animate(m.bombe, m.bombe, 'fire', 'BOUM');
+    return;
+  }
+  animate(m.bombe, m.bombe, 'rpg', 'DÉSAMORCÉE');
+  log('Bombe désamorcée. Il faut la reposer.');
+  m.points.find(p => p.genre === 'bombe').fait = false;
+  m.bombe = m.zone = null;
 }
 const porteEn = p => portesSalle().find(d => d.cases.some(c => c.x === p.x && c.y === p.y));
 const aRelever = () => s.units.find(u => u.t === s.mission.camp && u.aTerre);
@@ -2329,7 +2370,14 @@ function debutTourMission() {
     m.tenue = dans(m.camp) && !dans(m.ia) ? (m.tenue || 0) + 1 : 0;
     m.perdue = dans(m.ia) && !dans(m.camp) ? (m.perdue || 0) + 1 : 0;
   }
-  const vide = !humans(m.ia).some(alive);
+  minuterBombe();
+  if (m.bombe?.reste <= 0) return check();
+  arriverRenforts();
+  check();
+}
+function arriverRenforts() {
+  const m = s.mission,
+    vide = !humans(m.ia).some(alive);
   let avance = vide && !m.renforts.some(r => r.tour <= m.tour);
   const reste = [];
   for (const r of m.renforts) {
@@ -2341,7 +2389,11 @@ function debutTourMission() {
     const unites = [...r.unites];
     let arrives = 0;
     while (unites.length && humans(m.ia).filter(alive).length < MISSION_MAX_ENNEMIS) {
-      const p = placesZones(r.zones || m.zones.ennemi)[0];
+      const places = placesZones(r.zones || m.zones.ennemi),
+        pres = p => Math.min(...live(m.camp).map(u => man(u, p)));
+      // `loin` : jamais au milieu de l'équipe, mais par la porte la plus éloignée d'elle
+      const portes = r.loin ? places.filter(p => r.zones.some(z => inZone(z, p.x, p.y))).sort((a, b) => pres(b) - pres(a)) : [];
+      const p = portes[0] || places[0];
       if (!p) break;
       const u = uniteMission(m.ia, ++m.numero, { ...unites.shift(), ...p });
       rpg()?.preparer(u);
@@ -2352,5 +2404,4 @@ function debutTourMission() {
     if (unites.length) reste.push({ ...r, tour: m.tour + 1, unites });
   }
   m.renforts = reste;
-  check();
 }

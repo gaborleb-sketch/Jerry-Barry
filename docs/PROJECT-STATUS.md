@@ -4,7 +4,10 @@ Mis à jour le 25 décembre 2026.
 
 ## Maintenant
 
-- **Bâtiment en salles (25 décembre, branche `claude/camera`, page d'essai, pas publié)** : menu de campagne, « Bâtiment en salles de 12 × 12 (essai) » et « de 10 × 10 (essai) ». Le même bâtiment de 6 salles dans les deux tailles, 16 gardes, 2 terminaux à saboter, un coffre en bonus. Rien n'est enregistré.
+- **Bâtiment en salles (25 décembre, branche `claude/camera`, page d'essai, pas publié)** : menu de campagne, « Bâtiment en salles de 12 × 12 (essai) » et « de 10 × 10 (essai) ». Le même bâtiment de 6 salles dans les deux tailles, 17 gardes, une bombe à poser dans la salle des serveurs, un point d'intérêt au centre de chaque autre salle gardée. Rien n'est enregistré.
+  - Bombe de mission : bloc « BOMBE » de `site/regles/regles.js` (point `genre: 'bombe'` avec un `site`, `mission.vagues`, condition `bombe explosée`). Elle saute au 3e tour, ou dès qu'il ne reste personne pour la désamorcer. Elle est désamorcée si un garde est à côté sans aucun agent au début du tour du joueur.
+  - Points d'intérêt, dans `campagne/rpg.js` (`interagir`) : `gilets`, `soins`, `alarme` (un groupe de renforts au lieu de trois), `coffre`.
+  - Plans des salles : `PLANS` dans `campagne/missions.js`. `tests/campagne.mjs` contrôle les règles de conception.
   - Règle `mission.salles` dans `site/regles/regles.js` (« SALLES »), données dans `Missions.batiment(cote)`. Une salle est une petite carte entière ; l'IA Rust n'est pas concernée.
   - Sur téléphone, le plateau prend toute la largeur : portraits serrés, deux rangées de commandes, et le plan à leur place hors combat. Cases d'environ 31 px en 12 × 12 et 37 px en 10 × 10 sur un écran de 390 px.
   - Reste à faire : essai sur un vrai téléphone, réglage de la difficulté, choix de la taille.

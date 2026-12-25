@@ -141,7 +141,7 @@ const QG = (() => {
           entree('Charger une partie', parties.length ? pluriel(parties.length, 'sauvegarde') : 'Aucune sauvegarde', chargement, !parties.length),
           entree('Campagne de démonstration', 'Une base déjà bien remplie, pour tout essayer sans attendre', () => ouvrir(Demonstration.creer())),
           entree('Très grande carte (essai)', 'Une mission sur 36 cases par 30, avec des groupes ennemis à éviter ou à surprendre', () => essayer(Missions.grande())),
-          entree('Bâtiment en salles de 12 × 12 (essai)', 'Six salles entières à l’écran, reliées par des portes. Tu choisis ton chemin', () => essayer(Missions.batiment(12))),
+          entree('Bâtiment en salles de 12 × 12 (essai)', 'Pose la bombe et tiens 3 tours. Six salles entières à l’écran, tu choisis ton chemin', () => essayer(Missions.batiment(12))),
           entree('Bâtiment en salles de 10 × 10 (essai)', 'Le même bâtiment en plus serré, avec des cases plus grandes', () => essayer(Missions.batiment(10))),
           entree('Laboratoire', 'Créer des agents et tester des combats, sans toucher aux sauvegardes', () => Laboratoire.ouvrir()),
           bouton('Retour à l’accueil', () => accueil.choix(), 'discret')
@@ -362,7 +362,7 @@ const QG = (() => {
   }
   const RAISONS = {
     'ennemis éliminés': 'Tous les ennemis sont éliminés.', 'escouade éliminée': 'Ton escouade est hors de combat.', 'évacuation': 'Objectif rempli, tout le monde est rentré.', repli: 'L’escouade s’est repliée sans remplir l’objectif.',
-    'zone tenue': 'La zone est à toi.', 'zone perdue': 'La zone est tombée.', tenir: 'La position a tenu.', 'objectifs remplis': 'Tous les objectifs sont remplis.', 'otage perdu': 'L’otage n’a pas survécu.'
+    'zone tenue': 'La zone est à toi.', 'zone perdue': 'La zone est tombée.', tenir: 'La position a tenu.', 'objectifs remplis': 'Tous les objectifs sont remplis.', 'bombe explosée': 'La bombe a sauté.', 'otage perdu': 'L’otage n’a pas survécu.'
   };
   const SORT = { vivant: '', recupere: 'Récupéré au sol', perdu: 'Mort', rapatrie: 'Rapatrié, équipement perdu' };
   // Le bilan est calculé puis appliqué et enregistré tout de suite, une seule fois : l'animation n'est qu'un affichage.
@@ -480,7 +480,10 @@ async function marcheEquipe(u, p) {
     reste = porte && aRelever();
   if (reste) avisMarche = `${CombatRpg.nom(reste.id)} est à terre : relève-le avant de partir.`;
   else if (porte && !chemin.length) return changerSalle(porte);
-  if (!chemin.length) return render();
+  if (!chemin.length) {
+    if (enCalme()) avancerEquipe([]); // libère la case d'un agent à terre
+    return render();
+  }
   const serie = epoch;
   Camera.partir();
   moving = true;

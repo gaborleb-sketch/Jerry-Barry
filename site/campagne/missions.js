@@ -133,48 +133,113 @@ const Missions = (() => {
   // Portes au milieu des murs : cases 5 et 6 en 12, 4 et 5 en 10. Les gardes sont loin de toutes les portes de leur salle.
   const voiture = (x, y) => ({ x, y, w: 1, h: 2, asset: 'car.svg', name: 'Voiture de service', cells: [`${x},${y}`, `${x},${y + 1}`] }),
     camion = (x, y) => ({ x, y, w: 3, h: 1, asset: 'truck.svg', name: 'Camionnette de livraison', cells: [0, 1, 2].map(i => `${x + i},${y}`) });
+  // Chaque salle a un point d'intérêt au centre. Le chemin court (le hall) est le plus gardé ; le long rapporte des
+  // gilets, des soins, et l'alarme coupée : moins de renforts quand la bombe est posée.
   const SALLES = [
-    ['Réserve', 0, 0, ['recrue', 'recrue']],
-    ['Bureaux', 1, 0, ['vigile', 'fantassin', 'recrue']],
-    ['Archives', 2, 0, ['veteran', 'recrue']],
+    ['Réserve', 0, 0, ['recrue', 'recrue'], ['gilets', 'Gilets']],
+    ['Infirmerie', 1, 0, ['vigile', 'fantassin', 'recrue'], ['soins', 'Armoire à pharmacie']],
+    ['Sécurité', 2, 0, ['veteran', 'recrue', 'recrue'], ['alarme', 'Alarme']],
     ['Cour', 0, 1, []],
-    ['Hall', 1, 1, ['fantassin', 'cogneur', 'recrue', 'grenadier', 'recrue']],
-    ['Serveurs', 2, 1, ['lourdaud', 'medecin', 'fantassin', 'vigile']]
+    ['Hall', 1, 1, ['fantassin', 'cogneur', 'recrue', 'grenadier', 'recrue'], ['coffre', 'Coffre']],
+    ['Serveurs', 2, 1, ['lourdaud', 'medecin', 'fantassin', 'vigile'], ['bombe', 'Site de la bombe']]
   ];
-  // par salle : murs, caisses, véhicules, cases des gardes, case de l'objectif
+  // Par salle : murs, caisses, véhicules, cases des gardes, case du point d'intérêt. Règles suivies (docs/DECISIONS.md) :
+  // un centre qui coupe la vue et s'ouvre de trois ou quatre côtés décalés, un anneau autour pour le contourner, un abri
+  // près de chaque porte, et des caisses au centre qui protègent de deux côtés, jamais de tous.
   const PLANS = {
     12: [
-      [[[7, 0, 7, 3], [0, 8, 3, 8]], ['3,3', '4,3', '2,5', '8,5', '4,7', '7,8', '9,9', '9,2'], [], [[2, 2], [5, 4]], [1, 0]],
-      [[[4, 0, 4, 3], [8, 0, 8, 3], [2, 8, 4, 8], [8, 8, 10, 8]], ['2,3', '5,4', '9,4', '4,6', '7,7', '1,9', '10,9'], [], [[3, 0], [6, 1], [9, 0]]],
-      [[[3, 7, 5, 7]], ['3,2', '4,2', '7,3', '8,3', '3,4', '4,4', '8,6', '9,6', '3,9', '8,9'], [], [[10, 1], [9, 4]], [10, 0]],
-      [[], ['9,2', '4,7', '7,9', '8,4'], [camion(2, 3), voiture(9, 7)], []],
-      [[[4, 9, 8, 9]], ['3,3', '8,3', '5,5', '6,6', '3,8', '8,8', '1,10', '10,10'], [], [[5, 8], [2, 10], [9, 10], [5, 10], [7, 10]]],
-      [[[6, 6, 10, 6], [6, 8, 6, 11]], ['3,2', '3,3', '8,2', '8,3', '3,7', '3,8', '3,9', '8,8'], [], [[7, 7], [9, 9], [9, 7], [5, 10]], [11, 11]]
+      [
+        [[4, 4, 7, 4], [8, 4, 8, 7], [5, 8, 8, 8], [4, 5, 4, 8], [7, 0, 7, 2], [5, 10, 5, 12], [11, 5, 12, 5], [0, 7, 1, 7]],
+        ['6,6', '4,9', '7,2', '2,4', '9,7', '1,4', '10,7', '3,1', '8,10', '6,8', '5,3', '8,2', '3,9', '6,7', '5,4'],
+        [], [[0, 0], [3, 0], [1, 2], [0, 4], [6, 0]], [5, 5]
+      ],
+      [
+        [[4, 1, 4, 4], [8, 8, 8, 11], [5, 4, 9, 4], [3, 8, 7, 8], [4, 5, 4, 7], [8, 5, 8, 7], [5, 11, 5, 12], [7, 0, 7, 1], [10, 8, 12, 8], [0, 4, 2, 4], [0, 9, 2, 9], [10, 3, 12, 3]],
+        ['5,5', '9,5', '2,6', '6,7', '5,4', '4,1', '7,10', '6,8', '5,3', '3,1', '8,10', '8,2', '3,9', '9,2', '2,9', '2,7', '9,4'],
+        [], [[5, 0], [8, 0], [6, 2], [2, 0], [3, 2]], [6, 6]
+      ],
+      [
+        [[4, 4, 6, 4], [4, 4, 4, 6], [6, 8, 8, 8], [8, 6, 8, 8], [10, 9, 12, 9], [0, 3, 2, 3], [11, 3, 12, 3], [0, 9, 1, 9], [5, 0, 5, 2], [7, 10, 7, 12]],
+        ['5,6', '1,7', '10,4', '9,4', '2,7', '8,4', '3,7', '9,5', '2,6', '4,9', '7,2', '5,8', '6,3', '5,9', '6,2'],
+        [], [[11, 0], [8, 0], [10, 2], [11, 4], [5, 0]], [6, 5]
+      ],
+      [
+        [[5, 0, 5, 2], [7, 10, 7, 12], [11, 7, 12, 7], [0, 5, 1, 5]],
+        ['5,6', '6,5', '1,7', '10,4', '4,2', '7,9', '8,7', '3,4', '2,7', '9,4', '4,6', '7,5'],
+        [camion(3, 3), camion(6, 8)], [], []
+      ],
+      [
+        [[5, 4, 8, 4], [8, 5, 8, 8], [4, 8, 7, 8], [4, 4, 4, 7], [11, 7, 12, 7], [0, 5, 1, 5], [7, 11, 7, 12], [5, 0, 5, 1]],
+        ['6,6', '3,8', '8,3', '10,4', '1,7', '7,3', '4,8', '2,10', '9,1', '8,10', '3,1', '7,9', '4,2', '9,0', '2,11', '9,4', '2,7', '3,2', '8,9'],
+        [], [[5, 11], [6, 9], [8, 11], [3, 10], [0, 0]], [5, 5]
+      ],
+      [
+        [[4, 3, 8, 3], [3, 4, 3, 9], [9, 4, 9, 9], [3, 9, 5, 9], [7, 9, 9, 9], [7, 10, 7, 12], [5, 10, 5, 12], [0, 7, 2, 7], [10, 7, 12, 7], [3, 0, 3, 1], [9, 0, 9, 1]],
+        ['4,5', '7,5', '5,7', '8,5', '3,5', '9,5', '2,5', '5,3', '6,3', '10,1', '1,1', '5,2', '6,2', '8,9', '3,9', '8,10', '3,10', '6,7', '10,2', '1,2'],
+        [], [[5, 11], [6, 9], [8, 11], [2, 11], [4, 8]], [5, 5]
+      ]
     ],
     10: [
-      [[[6, 0, 6, 2], [0, 7, 2, 7]], ['3,3', '2,4', '7,4', '3,6', '6,7', '8,8', '8,1'], [], [[1, 1], [4, 2]], [0, 0]],
-      [[[3, 0, 3, 2], [7, 0, 7, 2], [2, 7, 3, 7], [7, 7, 8, 7]], ['1,2', '4,3', '7,3', '3,5', '6,6', '1,8', '8,8'], [], [[2, 0], [5, 0], [7, 0]]],
-      [[[2, 6, 4, 6]], ['3,2', '6,2', '7,2', '3,3', '7,5', '2,8', '7,8'], [], [[8, 0], [8, 3]], [9, 0]],
-      [[], ['7,1', '3,6', '6,8', '7,3'], [camion(1, 2), voiture(8, 6)], []],
-      [[[3, 8, 7, 8]], ['2,2', '7,2', '4,4', '5,5', '2,7', '7,7'], [], [[4, 7], [2, 9], [7, 9], [4, 9], [6, 9]]],
-      [[[5, 5, 8, 5], [5, 7, 5, 9]], ['2,2', '6,1', '7,2', '3,6', '2,7', '7,7'], [], [[6, 6], [8, 8], [8, 6], [4, 8]], [9, 9]]
+      [
+        [[3, 3, 6, 3], [7, 3, 7, 6], [4, 7, 7, 7], [3, 4, 3, 7], [8, 4, 10, 4], [0, 6, 2, 6]],
+        ['5,5', '7,2', '2,7', '2,0', '7,9', '3,8', '6,1', '8,6', '1,3', '8,7', '1,2', '2,8', '7,1', '9,0', '0,9'],
+        [], [[0, 0], [3, 0], [0, 3], [2, 2], [6, 0]], [4, 4]
+      ],
+      [
+        [[3, 0, 3, 3], [7, 7, 7, 10], [4, 3, 8, 3], [2, 7, 6, 7], [3, 4, 3, 6], [7, 4, 7, 6], [8, 6, 10, 6], [0, 4, 2, 4]],
+        ['4,4', '4,3', '5,6', '9,0', '0,9', '2,5', '7,4', '3,5', '6,4', '3,8', '6,1', '8,0', '1,9', '5,7', '4,2'],
+        [], [[4, 0], [7, 0], [5, 2], [0, 0], [2, 1]], [5, 5]
+      ],
+      [
+        [[3, 3, 5, 3], [3, 3, 3, 5], [5, 7, 7, 7], [7, 5, 7, 7], [4, 9, 4, 10], [6, 0, 6, 1], [0, 4, 1, 4], [9, 6, 10, 6]],
+        ['4,5', '7,3', '2,6', '6,8', '3,1', '4,7', '5,2', '8,3', '1,6', '6,6', '3,3', '6,5', '3,4', '2,1', '7,8'],
+        [], [[9, 0], [6, 0], [8, 2], [9, 4], [3, 0]], [5, 4]
+      ],
+      [
+        [[4, 8, 4, 10], [6, 0, 6, 2], [0, 6, 2, 6], [8, 4, 10, 4]],
+        ['4,5', '5,4', '7,6', '2,3', '1,7', '8,2', '3,3', '6,6'],
+        [camion(2, 2), camion(5, 7)], [], []
+      ],
+      [
+        [[4, 3, 7, 3], [7, 4, 7, 7], [3, 7, 6, 7], [3, 3, 3, 6], [9, 4, 10, 4], [0, 6, 1, 6], [6, 0, 6, 1], [4, 9, 4, 10]],
+        ['5,5', '8,6', '1,3', '2,3', '7,6', '3,1', '6,8', '3,7', '6,2', '7,2', '2,7', '5,6', '4,3'],
+        [], [[4, 9], [5, 7], [7, 9], [9, 0], [2, 8]], [4, 4]
+      ],
+      [
+        [[4, 3, 6, 3], [3, 4, 3, 7], [7, 4, 7, 7], [3, 7, 4, 7], [6, 7, 7, 7], [6, 8, 6, 10], [4, 8, 4, 10], [2, 0, 2, 2], [8, 0, 8, 2], [0, 4, 1, 4], [9, 4, 10, 4]],
+        ['3,5', '6,5', '4,3', '5,3', '1,7', '8,7', '7,6', '2,6', '4,2', '5,2', '8,6', '1,6', '6,6', '3,6'],
+        [], [[4, 9], [5, 7], [7, 9], [2, 8]], [4, 4]
+      ]
     ]
   };
   function batiment(cote) {
     const plans = PLANS[cote],
-      point = (genre, nom, i, plus) => ({ genre, nom, salle: i, la: plans[i][4], x: -9, y: -9, fait: false, cout: 1, ...plus });
+      m = cote / 2 - 1; // première des deux cases du milieu : portes et site
     return structuredClone({
-      id: 'salles' + cote, type: 'sabotage', difficulte: 2, nom: 'Le bâtiment 17', objectif: 'Saboter les 2 terminaux.', carteId: 'batiment', recompense: 620, xp: 20, ordres: 3,
+      id: 'salles' + cote, type: 'bombe', difficulte: 2, nom: 'Le bâtiment 17', objectif: 'Faire sauter la salle des serveurs.', carteId: 'batiment', recompense: 620, xp: 20, ordres: 3,
       salles: SALLES.map(([nom, x, y, gardes], i) => {
         const [segments, caisses, vehicules, cases] = plans[i];
-        return { nom, x, y, carte: { nom, w: cote, h: cote, segments, caisses, vehicules }, ennemis: gardes.map((k, j) => ({ ...ennemi(k), x: cases[j][0], y: cases[j][1] })).map(u => (['defenseur', 'prudent'].includes(u.conduite) ? { ...u, conduite: 'soldat' } : u)) };
+        return { nom, x, y, carte: { nom, w: cote, h: cote, segments, caisses, vehicules }, ennemis: gardes.map((k, j) => ({ ...attaquant(k), x: cases[j][0], y: cases[j][1] })) };
       }),
       ici: 3, carte: { nom: 'Cour', w: cote, h: cote, segments: [], caisses: plans[3][1], vehicules: plans[3][2] },
-      zones: { joueur: [{ x: 1, y: cote / 2 - 1, w: 2, h: 3 }], ennemi: [] }, ennemis: [], renforts: [],
-      points: [point('terminal', 'Terminal A', 2), point('terminal', 'Terminal B', 5), point('coffre', 'Coffre', 0, { bonus: true })], secondaires: ['coffre'], limite: 40,
-      victoire: [{ type: 'objectifs remplis' }], defaite: [PERTE]
+      zones: { joueur: [{ x: 0, y: cote - 4, w: 2, h: 3 }], ennemi: [] }, ennemis: [], renforts: [],
+      // les renforts : d'abord par les portes, puis par l'accès de service, à l'est, que l'alarme coupée garde fermé
+      vagues: [
+        { loin: true, zones: [{ x: m, y: 0, w: 2, h: 1 }, { x: 0, y: m, w: 1, h: 2 }], unites: ['fantassin', 'recrue'].map(attaquant) },
+        { zones: [{ x: cote - 1, y: m, w: 1, h: 2 }], unites: ['cogneur', 'recrue'].map(attaquant) },
+        { zones: [{ x: cote - 1, y: m, w: 1, h: 2 }], unites: ['veteran', 'recrue'].map(attaquant) }
+      ],
+      points: SALLES.flatMap(([, , , , point], i) =>
+        point ? [{ genre: point[0], nom: point[1], salle: i, la: plans[i][4], x: -9, y: -9, fait: false, cout: point[0] === 'bombe' ? 2 : 1, ...(point[0] === 'bombe' ? { site: { x: m, y: m, w: 2, h: 2 } } : { bonus: true }) }] : []
+      ),
+      secondaires: ['coffre'], limite: 40, victoire: [{ type: 'bombe explosée' }], defaite: [PERTE]
     });
   }
+  // réveillé, un garde qui resterait dans son coin ferait durer le combat pour rien
+  const attaquant = k => {
+    const u = ennemi(k);
+    return ['defenseur', 'prudent'].includes(u.conduite) ? { ...u, conduite: 'soldat' } : u;
+  };
   const pistolets = n => Array.from({ length: n }, () => ({ w: 'Pistolet' }));
   // introduction : ils réfléchissent comme les autres, mais n'ont qu'un PV
   const stagiaires = n => Array.from({ length: n }, () => ({ w: 'Pistolet', type: 'stagiaire', nom: 'Stagiaire', mods: { pv: -1 } }));

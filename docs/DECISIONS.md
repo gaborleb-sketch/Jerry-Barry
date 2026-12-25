@@ -213,3 +213,15 @@ La rubrique Équipements regroupe visuellement les armures, les accessoires et l
 - **Le plan annonce les gardes et les objectifs :** choisir son chemin est une vraie décision. Par le hall, c'est court mais gardé ; par la réserve, plus long avec de petits combats.
 - **Blessures, armures et objets suivent l'équipe.** Une salle quittée reste comme on l'a laissée.
 - **À décider par Gabin après essai :** 12 × 12 ou 10 × 10, et salles ou très grande carte.
+
+## 25 décembre 2026 — Règles pour dessiner une carte de combat (en test)
+
+- **Demande de Gabin :** se renseigner sur les bonnes cartes d'escarmouche, puis refaire les salles autour d'une bombe à poser, avec un centre qui compte et des points d'intérêt, en 12 × 12 et en 10 × 10.
+- **Sources :** surtout Counter-Strike (wiki de Valve) et les jeux de figurines (Goonhammer), lues par extraits. Peu de choses existent sur le tour par tour : les règles ci-dessous sont une adaptation.
+- **Un centre qui compte :** il coupe la vue, et c'est là que se trouve ce qu'il y a à prendre.
+- **Toujours deux chemins séparés au moins** entre deux portes, et entre une porte et l'objectif. Aucune case ne suffit à tout bloquer.
+- **Pas de longue ligne droite à découvert :** 8 cases au plus en 12 × 12, 6 en 10 × 10.
+- **Un abri près de chaque porte**, et des abris au centre qui protègent d'un côté, jamais de tous.
+- **Le site de la bombe a deux portes, plus un accès réservé aux renforts.** Il est dessiné au sol.
+- **Poser la bombe ne finit pas la mission :** l'attaquant devient défenseur pendant 3 tours. Les renforts entrent par la porte la plus éloignée de l'équipe.
+- **Le détour rapporte :** le hall est court mais le plus gardé ; l'autre chemin donne gilets, soins et alarme coupée.
