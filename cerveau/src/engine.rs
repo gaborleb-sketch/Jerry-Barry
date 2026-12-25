@@ -51,7 +51,42 @@ impl Cells {
   pub fn any(&self) -> bool { self.0.iter().any(|&x| x != 0) }
 }
 #[inline] pub fn idx(x: i32, y: i32) -> usize { (y * N + x) as usize }
-#[inline] pub fn inside(x: i32, y: i32) -> bool { x >= 0 && y >= 0 && x < N && y < N }
+/// Carte de la partie en cours (25 décembre) : une seule à la fois dans tout le programme, choisie par `choisir_carte`
+/// à la lecture d'un état. 0 = le Hangar. Voir CARTES dans site/regles/regles.js.
+pub struct Carte { pub b: i32, pub f: i32, pub cash: (i32, i32), pub zones_att: [Zone; 2], pub zones_def: [Zone; 2], pub sites: [Zone; 2], pub vehicles: &'static [&'static [(i32, i32)]], pub segments: &'static [[i32; 4]], pub caisses: &'static [(i32, i32)] }
+static NUMERO: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// Terrains dessinés par les joueurs, reçus avec l'état : numéro CARTES.len() + place ici, et les valeurs reçues.
+const MAX_TERRAINS: usize = 512;
+static TERRAINS: [std::sync::OnceLock<(Carte, Vec<i32>)>; MAX_TERRAINS] = [const { std::sync::OnceLock::new() }; MAX_TERRAINS];
+#[inline] pub fn numero_carte() -> usize { NUMERO.load(std::sync::atomic::Ordering::Relaxed) }
+#[inline] pub fn carte() -> &'static Carte { let n = numero_carte(); if n < CARTES.len() { &CARTES[n] } else { &TERRAINS[n - CARTES.len()].get().unwrap().0 } }
+/// Numéro du terrain dont voici les valeurs (écrites par `ser` dans js/common.cjs) : rangé au premier passage.
+fn terrain(v: &[i32]) -> Option<usize> {
+  for (i, t) in TERRAINS.iter().enumerate() {
+    if let Some(t) = t.get() { if t.1 == v { return Some(CARTES.len() + i) } continue }
+    let c = lire_terrain(v)?;
+    if t.set((c, v.to_vec())).is_ok() || t.get()?.1 == v { return Some(CARTES.len() + i) }
+  }
+  None
+}
+fn lire_terrain(v: &[i32]) -> Option<Carte> {
+  let mut it = v.iter().copied();
+  let mut g = || it.next();
+  let (b, f, cash) = (g()?, g()?, (g()?, g()?));
+  if b < 0 || f > N || b >= f { return None }
+  let mut z = [Zone { x: 0, y: 0, w: 0, h: 0, site: 0 }; 6];
+  for (i, z) in z.iter_mut().enumerate() { *z = Zone { x: g()?, y: g()?, w: g()?, h: g()?, site: if i < 4 { g()? as u8 } else { b'A' + i as u8 - 4 } } }
+  let case = |x: i32, y: i32| (x >= b && y >= b && x < f && y < f).then_some((x, y));
+  let mut vehicles: Vec<&'static [(i32, i32)]> = vec![];
+  for _ in 0..g()? { let mut l = vec![]; for _ in 0..g()? { l.push(case(g()?, g()?)?) } vehicles.push(Box::leak(l.into_boxed_slice())) }
+  let mut segments = vec![];
+  for _ in 0..g()? { let s = [g()?, g()?, g()?, g()?]; if s.iter().any(|&k| k < b || k > f) || (s[0] == s[2] && s[0] == b) || (s[1] == s[3] && s[1] == b) { return None } segments.push(s) }
+  let mut caisses = vec![];
+  for _ in 0..g()? { caisses.push(case(g()?, g()?)?) }
+  Some(Carte { b, f, cash, zones_att: [z[0], z[1]], zones_def: [z[2], z[3]], sites: [z[4], z[5]], vehicles: Box::leak(vehicles.into_boxed_slice()), segments: Box::leak(segments.into_boxed_slice()), caisses: Box::leak(caisses.into_boxed_slice()) })
+}
+pub fn choisir_carte(n: usize) { NUMERO.store(n, std::sync::atomic::Ordering::Relaxed) }
+#[inline] pub fn inside(x: i32, y: i32) -> bool { let c = carte(); x >= c.b && y >= c.b && x < c.f && y < c.f }
 #[inline] pub fn dist(ax: i32, ay: i32, bx: i32, by: i32) -> i32 { (ax - bx).abs().max((ay - by).abs()) }
 #[inline] pub fn man(ax: i32, ay: i32, bx: i32, by: i32) -> i32 { (ax - bx).abs() + (ay - by).abs() }
 #[inline] pub fn aligned(ax: i32, ay: i32, bx: i32, by: i32) -> bool { ax == bx || ay == by || (ax - bx).abs() == (ay - by).abs() }
@@ -59,23 +94,24 @@ pub fn direction(ax: i32, ay: i32, bx: i32, by: i32) -> i32 {
   let (sx, sy) = ((bx - ax).signum(), (by - ay).signum());
   DIRS.iter().position(|&(dx, dy)| dx == sx && dy == sy).map(|p| p as i32).unwrap_or(-1)
 }
-pub fn site(x: i32, y: i32) -> u8 { if (13..=15).contains(&x) && (3..=5).contains(&y) { b'A' } else if (1..=3).contains(&x) && (12..=14).contains(&y) { b'B' } else { 0 } }
+pub fn site(x: i32, y: i32) -> u8 { carte().sites.iter().find(|z| in_zone(z, x, y)).map_or(0, |z| z.site) }
+#[derive(Clone, Copy)]
 pub struct Zone { pub x: i32, pub y: i32, pub w: i32, pub h: i32, pub site: u8 }
 pub fn in_zone(z: &Zone, x: i32, y: i32) -> bool { x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h }
-pub fn spawn(attack: bool, x: i32, y: i32) -> bool { (if attack { &ZONES_ATT } else { &ZONES_DEF }).iter().any(|z| in_zone(z, x, y)) }
+pub fn zones(attack: bool) -> &'static [Zone; 2] { if attack { &carte().zones_att } else { &carte().zones_def } }
+pub fn spawn(attack: bool, x: i32, y: i32) -> bool { zones(attack).iter().any(|z| in_zone(z, x, y)) }
 
 pub struct Map { pub right: [bool; 289], pub down: [bool; 289], pub crates: Cells }
 pub fn map() -> &'static Map {
   use std::sync::OnceLock;
-  static M: OnceLock<Map> = OnceLock::new();
-  M.get_or_init(|| {
+  static M: [OnceLock<Map>; CARTES.len() + MAX_TERRAINS] = [const { OnceLock::new() }; CARTES.len() + MAX_TERRAINS];
+  M[numero_carte()].get_or_init(|| {
     let mut m = Map { right: [false; 289], down: [false; 289], crates: Cells::default() };
-    let segs = SEGMENTS;
-    for [x, y, a, b] in segs {
+    for &[x, y, a, b] in carte().segments {
       if x == a { for j in y..b { m.right[idx(x - 1, j)] = true } } else { for i in x..a { m.down[idx(i, y - 1)] = true } }
     }
-    for (x, y) in CAISSES { m.crates.set(idx(x, y)) }
-    for v in VEHICLES { for &(x, y) in v.iter() { m.crates.set(idx(x, y)) } }
+    for &(x, y) in carte().caisses { m.crates.set(idx(x, y)) }
+    for v in carte().vehicles { for &(x, y) in v.iter() { m.crates.set(idx(x, y)) } }
     m
   })
 }
@@ -369,7 +405,7 @@ impl State {
       if v.alive() && inside(v.x, v.y) && cells.has(idx(v.x, v.y)) { self.damage(i, d, src, false, false, if v.x == px && v.y == py { None } else { Some((px, py)) }, false) }
     }
     let mut destroyed = cells;
-    for v in VEHICLES { if v.iter().any(|&(x, y)| destroyed.has(idx(x, y))) { for &(x, y) in v.iter() { destroyed.set(idx(x, y)) } } }
+    for v in carte().vehicles { if v.iter().any(|&(x, y)| destroyed.has(idx(x, y))) { for &(x, y) in v.iter() { destroyed.set(idx(x, y)) } } }
     for i in destroyed.iter().collect::<Vec<_>>() { self.crates.clear(i); self.posees.clear(i) }
   }
   /// mode réaliste : cases brûlées par le lance-flammes (site/regles/regles.js, `ligneFlammes`)
@@ -635,7 +671,7 @@ impl State {
       Act::Rotate { u, d } => { let ui = u as usize; let x = self.units[ui];
         if self.ap < 1 || x.gene() || x.w != BOUCLIER || x.shield == d as i32 { false } else { self.units[ui].shield = d as i32; self.units[ui].watch = -1; self.spend(1); true } }
       Act::Cash { u } => { let ui = u as usize; let x = self.units[ui];
-        if x.gene() || self.ap < CASH_COUT || !self.brief || (x.x, x.y) != CASH { false } else { self.brief = false; self.earn(x.team, 2, CASH_GAIN * 2); self.units[ui].watch = -1; self.spend(CASH_COUT); true } }
+        if x.gene() || self.ap < CASH_COUT || !self.brief || (x.x, x.y) != carte().cash { false } else { self.brief = false; self.earn(x.team, 2, CASH_GAIN * 2); self.units[ui].watch = -1; self.spend(CASH_COUT); true } }
       Act::Pickup { u, k } => self.ap > 0 && self.pickup(u as usize, k),
       Act::Plant { u } => { let ui = u as usize; let x = self.units[ui];
         if t != self.attack || x.dog() || x.gene() || self.ap < 2 || !x.carry() || site(x.x, x.y) == 0 || self.bomb.is_some() { false } else {
@@ -696,7 +732,7 @@ impl State {
         if t == self.attack && self.bomb.is_none() && u.carry() && site(u.x, u.y) != 0 { out.push(Act::Plant { u: a }) }
         if t != self.attack && self.bomb == Some((u.x, u.y)) && u.has(KIT) && !self.effect(u.x, u.y, true) { out.push(Act::Defuse { u: a }) }
       }
-      if !g && self.brief && self.ap >= CASH_COUT && (u.x, u.y) == CASH { out.push(Act::Cash { u: a }) }
+      if !g && self.brief && self.ap >= CASH_COUT && (u.x, u.y) == carte().cash { out.push(Act::Cash { u: a }) }
       let mut ks: Vec<u8> = vec![];
       for o in &self.drops { if o.x == u.x && o.y == u.y && !ks.contains(&o.k) { ks.push(o.k) } }
       if !g { for k in ks { if Self::item_ok(&u, k) && self.objet_du_camp(t, k) { out.push(Act::Pickup { u: a, k }) } } }
@@ -768,7 +804,7 @@ impl State {
   fn case_pose(&self, ui: usize, px: i32, py: i32, k: u8) -> bool {
     let u = &self.units[ui];
     inside(px, py) && self.voisin(u.x, u.y, px, py) && !self.solid(px, py) && self.at(px, py, None).is_none() && self.piege_en(px, py).is_none()
-      && self.bomb != Some((px, py)) && !(k == CAISSE && (self.drops.iter().any(|o| o.x == px && o.y == py) || (px, py) == CASH))
+      && self.bomb != Some((px, py)) && !(k == CAISSE && (self.drops.iter().any(|o| o.x == px && o.y == py) || (px, py) == carte().cash))
   }
   fn shield_blocks(&self, ui: usize, vi: usize) -> bool {
     let (u, v) = (&self.units[ui], &self.units[vi]);
@@ -795,7 +831,7 @@ impl State {
       TASER => v.map_or(false, |v| self.units[v].team != u.team) && dist(u.x, u.y, px, py) == 1 && self.ray(u.x, u.y, Some(ui), px, py, 1, false, true, false),
       LASSO => v.is_some() && dist(u.x, u.y, px, py) <= 3 && self.ray_libre(u.x, u.y, Some(ui), px, py, 3, false, false, false, self.realiste),
       BARBELES | MINE | CAISSE => self.case_pose(ui, px, py, k),
-      BRECHE => self.voisin(u.x, u.y, px, py) && ((self.crates.has(idx(px, py)) && !VEHICLES.iter().any(|v| v.iter().any(|&(a, b)| (a, b) == (px, py)))) || self.piege_en(px, py).is_some()),
+      BRECHE => self.voisin(u.x, u.y, px, py) && ((self.crates.has(idx(px, py)) && !carte().vehicles.iter().any(|v| v.iter().any(|&(a, b)| (a, b) == (px, py)))) || self.piege_en(px, py).is_some()),
       JETPACK => !ici && man(u.x, u.y, px, py) <= u.mobility() && !self.solid(px, py) && self.at(px, py, None).is_none(),
       _ => false,
     }
@@ -840,7 +876,7 @@ impl State {
   fn retirer_caisse(&mut self, c: usize) {
     let mut cells = Cells::default(); cells.set(c);
     let (x, y) = ((c % 17) as i32, (c / 17) as i32);
-    for v in VEHICLES { if v.iter().any(|&(a, b)| (a, b) == (x, y)) { for &(a, b) in v.iter() { cells.set(idx(a, b)) } } }
+    for v in carte().vehicles { if v.iter().any(|&(a, b)| (a, b) == (x, y)) { for &(a, b) in v.iter() { cells.set(idx(a, b)) } } }
     for i in cells.iter().collect::<Vec<_>>() { self.crates.clear(i); self.posees.clear(i) }
   }
   pub fn utiliser_objet(&mut self, ui: usize, k: u8, px: i32, py: i32, chemin: &[u16]) -> bool {
@@ -938,7 +974,10 @@ pub fn ser(s: &State) -> String {
   for q in &s.pieges { o.extend([q.mine as i32, q.x, q.y, q.owner as i32, q.arme as i32, q.src].map(|x| x.to_string())) }
   let po: Vec<usize> = s.posees.iter().collect(); o.push(po.len().to_string()); o.extend(po.iter().map(|x| x.to_string()));
   for u in &s.units { o.extend([u.dope, u.dope_hp, u.tase as i32, u.tase_move as i32].map(|x| x.to_string())) }
-  if s.realiste { o.push("1".into()) }
+  if s.realiste || numero_carte() > 0 { o.push(b(s.realiste)) }
+  let n = numero_carte();
+  if n >= CARTES.len() { let v = &TERRAINS[n - CARTES.len()].get().unwrap().1; o.push("-1".into()); o.push(v.len().to_string()); o.extend(v.iter().map(|x| x.to_string())) }
+  else if n > 0 { o.push(n.to_string()) }
   o.join(" ")
 }
 pub fn parse_state(text: &str) -> Option<State> {
@@ -972,5 +1011,9 @@ pub fn parse_state(text: &str) -> Option<State> {
   for u in s.units.iter_mut() { u.dope = g().unwrap_or(0); u.dope_hp = g().unwrap_or(0); u.tase = g().unwrap_or(0) == 1; u.tase_move = g().unwrap_or(0) == 1 }
   // mode réaliste (15 décembre) : un « 1 » final, absent sinon
   s.realiste = g().unwrap_or(0) == 1;
+  // carte d'essai (25 décembre) : son numéro, absent pour le Hangar
+  let n = g().unwrap_or(0);
+  if n < 0 { let mut v = vec![]; for _ in 0..g()? { v.push(g()?) } choisir_carte(terrain(&v)?) }
+  else if n as usize >= CARTES.len() { return None } else { choisir_carte(n as usize) }
   Some(s)
 }

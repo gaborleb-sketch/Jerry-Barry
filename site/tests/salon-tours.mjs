@@ -13,6 +13,11 @@ T('salon chrono rapide en tir réaliste : 3 min, mode réaliste', c1.state.clock
 const c2 = await call({ op: 'create', options: { mode: 'tours', rythme: 'moyen' } });
 T('salon compteur moyen : 30 tours', c2.state.tours === 30 && c2.state.toursMax.apres === 30 && !c2.state.realiste);
 
+// Terrain dessiné par un joueur : le salon le garde ; un terrain injouable est remplacé par le Hangar
+const plan = { nom: 'Essai', taille: 12, murs: [[4, 4, 8, 4]], caisses: ['5,5'], vehicules: [], A: [9, 1, 2, 2], B: [1, 1, 2, 2], attaque: [[1, 10, 3, 2], [8, 10, 3, 2]], defense: [[3, 0, 3, 2], [6, 0, 3, 2]], mallette: [6, 5] };
+const c3 = await call({ op: 'create', options: { mode: 'chrono', carte: JSON.stringify(plan) } }), c4 = await call({ op: 'create', options: { mode: 'chrono', carte: JSON.stringify({ ...plan, caisses: ['9,1'] }) } });
+T('salon sur un terrain dessiné', c3.state.carte === JSON.stringify(plan) && c3.state.crates.join() === '7,7');
+T('salon : terrain injouable refusé', !c4.state.carte);
 const j = await call({ op: 'create', options: { mode: 'tours', avant: 3, apres: 4 } });
 const b = await call({ op: 'join', code: j.code });
 T('salon créé en mode compteur (3 / 4)', j.state.mode === 'tours' && j.state.tours === 3 && b.state.toursMax.apres === 4);

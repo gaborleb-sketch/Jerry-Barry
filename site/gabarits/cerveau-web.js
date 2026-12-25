@@ -71,7 +71,7 @@
       const ask = partage(workers.map(w => line => send(w, 'cmd', line)));
       await ask('BUDGET ' + NIVEAUX[niveau].budget);
       await ask('SEED ' + Date.now() % 100000);
-      handlers = adaptateur(ask, codec({ goods }), goods);
+      handlers = adaptateur(ask, codec({ goods, CARTES, carteDe }), goods);
     })();
     current.catch(() => { if (ready === current) disconnect() });
     return current;
@@ -156,8 +156,9 @@
     for (const [index, cell, direction] of placement) {
       let x = cell % N, y = Math.floor(cell / N);
       // le cerveau ne connaît que le grand plateau : ses cases de départ retirées passent de l'autre côté de la zone
-      if (bord() && y < bord()) y += 2;
-      if (bord() && x >= N - bord()) x -= 4;
+      // (sur les cartes de CARTES, il connaît les vraies zones)
+      if (s.bord && y < s.bord) y += 2;
+      if (s.bord && x >= N - s.bord) x -= 4;
       Object.assign(s.units[index], { x, y, shield: direction });
     }
   };

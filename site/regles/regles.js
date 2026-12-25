@@ -54,9 +54,21 @@ const prixObjet = k => accessories[k] ?? OBJETS[k];
 // Dimensions du plateau : N × N en escarmouche, celles de la carte en mission de campagne (voir MISSIONS plus bas).
 // Petit plateau (essai, 25 décembre) : `s.bord` = nombre de rangées retirées tout autour (1 → 15 × 15). Les cases
 // restantes gardent leurs coordonnées : murs, sites, véhicules et mallette ne bougent pas.
-const bord = () => (s?.mission ? 0 : s?.bord | 0);
-const largeurCarte = () => s?.mission?.carte.w ?? N - 2 * bord(),
-  hauteurCarte = () => s?.mission?.carte.h ?? N - 2 * bord();
+// Carte de l'escarmouche (essai, 25 décembre) : `s.carte` = une clé de CARTES (plus bas) ou le texte d'un terrain dessiné
+// par un joueur (voir TERRAINS DES JOUEURS) ; absent = le Hangar 17. Retenue par état : `inside` est appelé sans cesse.
+let etatVu = null,
+  carteVue = null;
+const carteDuel = () => {
+  if (!s?.carte || s.mission) return null;
+  if (s !== etatVu) {
+    carteVue = carteDe(s.carte);
+    etatVu = s;
+  }
+  return carteVue;
+};
+const bord = () => (s?.mission ? 0 : (carteDuel()?.bord ?? s?.bord) | 0);
+const largeurCarte = () => s?.mission?.carte.w ?? carteDuel()?.taille ?? N - 2 * bord(),
+  hauteurCarte = () => s?.mission?.carte.h ?? carteDuel()?.taille ?? N - 2 * bord();
 // nom d'une case tel qu'il est écrit autour du plateau
 // colonnes A à Z, puis AA, AB… sur une très grande carte
 const lettreColonne = i => (i > 25 ? 'A' : '') + String.fromCharCode(65 + (i % 26));
@@ -140,10 +152,120 @@ const vehicles = [
   }
 ];
 const vehicleCells = vehicles.flatMap(v => v.cells);
-const vehiculesCarte = () => s?.mission?.carte.vehicules ?? vehicles;
+const vehiculesCarte = () => s?.mission?.carte.vehicules ?? carteDuel()?.vehicules ?? vehicles;
 const baseCrates = [...['0,3', '6,1', '9,1', '16,2', '5,9', '15,10', '10,14', '0,16'], ...vehicleCells];
+// CARTES D'ESSAI DE L'ESCARMOUCHE (25 décembre). Une carte est un carré de `taille` cases posé dans la grille 17 × 17, à
+//  partir de la case (bord, bord) : les cases gardent des coordonnées de 0 à 16, comme sur le petit plateau.
+//  { nom, taille, bord, segments, caisses, vehicules, sites: { A, B }, zones: { attack, defense }, mallette }
+//  Le cerveau Rust les lit ici, à la compilation (cerveau/js/regles-rust.cjs) : l'ordre des clés est leur numéro.
+//  Règles de dessin : docs/DECISIONS.md. Contrôle : cerveau/js/test-cartes.cjs.
+const VEHICULES = { camion: [3, 1, 'truck.svg', 'Camionnette de livraison'], fourgon: [3, 1, 'van.svg', 'Fourgon de maintenance'], voiture: [1, 2, 'car.svg', 'Voiture de service'] };
+// les plans sont écrits à partir de 0 ; ils sont décalés ici
+function carteEssai(nom, taille, bord, { murs, caisses, vehicules = [], A, B, attaque, defense, mallette }) {
+  const z = ([x, y, w, h], site) => ({ x: x + bord, y: y + bord, w, h, ...(site ? { site } : {}) });
+  return {
+    nom, taille, bord,
+    segments: murs.map(m => m.map(v => v + bord)),
+    vehicules: vehicules.map(([genre, x, y]) => {
+      const [w, h, asset, name] = VEHICULES[genre];
+      return { x: x + bord, y: y + bord, w, h, asset, name, cells: Array.from({ length: w * h }, (_, i) => key(x + bord + (i % w), y + bord + ((i / w) | 0))) };
+    }),
+    caisses: caisses.map(k => key(...k.split(',').map(v => +v + bord))),
+    sites: { A: z(A), B: z(B) },
+    zones: { attack: attaque.map(l => z(l, l[4])), defense: defense.map(l => z(l, l[4])) },
+    mallette: { x: mallette[0] + bord, y: mallette[1] + bord }
+  };
+}
+const CARTES = {
+  carrefour12: carteEssai('Le Carrefour', 12, 2, {
+    murs: [[4, 4, 7, 4], [5, 8, 8, 8], [8, 4, 8, 7], [4, 5, 4, 8], [10, 6, 12, 6], [0, 6, 2, 6], [6, 7, 6, 9], [6, 3, 6, 5], [4, 2, 6, 2], [6, 10, 8, 10]],
+    caisses: ['2,0', '7,0', '2,1', '7,1', '3,2', '4,2', '8,4', '9,4', '10,4', '1,7', '2,7', '3,7', '7,9', '8,9', '4,10', '9,10', '4,11', '9,11'],
+    vehicules: [], A: [8, 1, 3, 3], B: [1, 8, 3, 3], mallette: [5, 5],
+    attaque: [[0, 3, 2, 3, 'B'], [10, 6, 2, 3, 'A']], defense: [[3, 0, 3, 2, 'A'], [6, 10, 3, 2, 'B']]
+  }),
+  carrefour10: carteEssai('Le Carrefour', 10, 3, {
+    murs: [[3, 3, 6, 3], [4, 7, 7, 7], [7, 3, 7, 6], [3, 4, 3, 7], [2, 2, 5, 2], [5, 8, 8, 8], [8, 5, 10, 5], [0, 5, 2, 5], [3, 4, 5, 4], [5, 6, 7, 6], [6, 1, 6, 4], [4, 6, 4, 9]],
+    caisses: ['1,0', '7,0', '1,1', '7,3', '8,3', '1,6', '2,6', '8,8', '2,9', '8,9'],
+    vehicules: [], A: [7, 1, 2, 2], B: [1, 7, 2, 2], mallette: [4, 4],
+    attaque: [[0, 2, 2, 3, 'B'], [8, 5, 2, 3, 'A']], defense: [[2, 0, 3, 2, 'A'], [5, 8, 3, 2, 'B']]
+  }),
+  voies12: carteEssai('Les Trois Voies', 12, 2, {
+    murs: [[4, 4, 4, 6], [8, 4, 8, 6], [4, 7, 4, 9], [8, 7, 8, 9], [5, 10, 5, 12], [7, 10, 7, 12], [3, 6, 3, 7], [9, 6, 9, 7], [1, 9, 3, 9], [9, 9, 11, 9], [3, 7, 3, 10], [9, 7, 9, 10], [6, 7, 8, 7], [4, 7, 6, 7]],
+    caisses: ['2,0', '9,0', '2,1', '9,1', '4,2', '5,2', '6,2', '7,2', '5,3', '6,3', '3,5', '8,5', '0,7', '1,7', '4,7', '7,7', '10,7', '11,7'],
+    vehicules: [], A: [9, 4, 2, 3], B: [1, 4, 2, 3], mallette: [5, 5],
+    attaque: [[1, 10, 3, 2, 'B'], [8, 10, 3, 2, 'A']], defense: [[3, 0, 3, 2, 'B'], [6, 0, 3, 2, 'A']]
+  }),
+  voies10: carteEssai('Les Trois Voies', 10, 3, {
+    murs: [[3, 3, 3, 5], [7, 3, 7, 5], [3, 6, 3, 8], [7, 6, 7, 8], [5, 0, 5, 3], [5, 2, 8, 2], [2, 2, 5, 2], [1, 5, 2, 5], [8, 5, 9, 5]],
+    caisses: ['0,0', '9,0', '2,3', '3,3', '6,3', '7,3', '4,5', '5,5', '0,7', '9,7', '4,8', '5,8', '4,9', '5,9'],
+    vehicules: [], A: [8, 3, 2, 2], B: [0, 3, 2, 2], mallette: [4, 4],
+    attaque: [[0, 8, 3, 2, 'B'], [7, 8, 3, 2, 'A']], defense: [[2, 0, 3, 2, 'B'], [5, 0, 3, 2, 'A']]
+  })
+};
+// TERRAINS DES JOUEURS (25 décembre) : l'éditeur (site/public/terrain.js) produit un plan écrit comme ceux de CARTES,
+//  { nom, taille, murs, caisses, vehicules, A, B, attaque: [z, z], defense: [z, z], mallette }, gardé en texte JSON dans
+//  `s.carte`. Il est entièrement contrôlé ici, page et serveur : un plan mal formé ou injouable est refusé.
+const BORDS = { 17: 0, 15: 1, 12: 2, 10: 3 };
+const PIECES = [['A', p => p.A, 'Le site A'], ['B', p => p.B, 'Le site B'], ['attaque0', p => p.attaque[0], 'Un départ de l’attaque'], ['attaque1', p => p.attaque[1], 'Un départ de l’attaque'], ['defense0', p => p.defense[0], 'Un départ de la défense'], ['defense1', p => p.defense[1], 'Un départ de la défense'], ['mallette', p => [...p.mallette, 1, 1], 'La mallette']];
+function terrainLisible(p) {
+  const n = p?.taille, ent = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, liste = (l, max, f) => Array.isArray(l) && l.length <= max && l.every(f);
+  if (!Object.hasOwn(BORDS, n) || typeof p.nom !== 'string' || !p.nom.trim() || p.nom.length > 24) return false;
+  const rect = (z, min, max) => Array.isArray(z) && z.length === 4 && ent(z[0], 0, n - 1) && ent(z[1], 0, n - 1) && ent(z[2], 1, 4) && ent(z[3], 1, 4) && z[0] + z[2] <= n && z[1] + z[3] <= n && z[2] * z[3] >= min && z[2] * z[3] <= max;
+  return rect(p.A, 4, 9) && rect(p.B, 4, 9) && [p.attaque, p.defense].every(l => Array.isArray(l) && l.length === 2 && l.every(z => rect(z, 5, 8))) &&
+    Array.isArray(p.mallette) && p.mallette.length === 2 && p.mallette.every(v => ent(v, 0, n - 1)) &&
+    liste(p.murs, 300, m => Array.isArray(m) && m.length === 4 && m.every(v => ent(v, 0, n)) && ((m[0] === m[2] && m[1] < m[3] && m[0] > 0 && m[0] < n) || (m[1] === m[3] && m[0] < m[2] && m[1] > 0 && m[1] < n))) &&
+    liste(p.caisses, n * n, k => typeof k === 'string' && /^\d\d?,\d\d?$/.test(k) && k.split(',').every(v => String(+v) === v && +v < n)) && new Set(p.caisses).size === p.caisses.length &&
+    liste(p.vehicules, 12, v => Array.isArray(v) && v.length === 3 && Object.hasOwn(VEHICULES, v[0]) && ent(v[1], 0, n - VEHICULES[v[0]][0]) && ent(v[2], 0, n - VEHICULES[v[0]][1]));
+}
+const casesDe = ([x, y, w, h]) => Array.from({ length: w * h }, (_, i) => [x + (i % w), y + ((i / w) | 0)]);
+const casesVehicule = ([genre, x, y]) => casesDe([x, y, ...VEHICULES[genre].slice(0, 2)]);
+// nombre de pas depuis des cases d'un plan (rien n'est encore joué : pas d'état `s` ici)
+function pasTerrain(p, depart) {
+  const n = p.taille, plein = new Set([...p.caisses, ...p.vehicules.flatMap(casesVehicule).map(c => key(...c))]), murs = new Set(mursDepuis(p.murs)), d = new Map(), file = [];
+  const ajoute = (x, y, v) => { if (x >= 0 && y >= 0 && x < n && y < n && !plein.has(key(x, y)) && !d.has(key(x, y))) { d.set(key(x, y), v); file.push([x, y]); } };
+  for (const c of depart) ajoute(...c, 0);
+  for (const [x, y] of file) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!murs.has(edge(x, y, x + a, y + b))) ajoute(x + a, y + b, d.get(key(x, y)) + 1);
+  return d;
+}
+// ce qui empêche de jouer un terrain, en phrases pour le joueur ; liste vide : on peut jouer
+function problemesTerrain(p) {
+  if (!terrainLisible(p)) return ['Ce terrain est illisible.'];
+  const out = [], pris = new Map(), pieces = PIECES.map(([, f, nom]) => [nom, casesDe(f(p)).map(c => key(...c))]);
+  const vehicules = p.vehicules.flatMap(casesVehicule).map(c => key(...c)), obstacles = new Set([...p.caisses, ...vehicules]);
+  if (obstacles.size < p.caisses.length + vehicules.length) out.push('Un véhicule est posé sur un autre obstacle.');
+  for (const [nom, cases] of pieces) {
+    if (cases.some(k => obstacles.has(k))) out.push(nom + ' est sur un obstacle.');
+    const autre = cases.map(k => pris.get(k)).find(Boolean);
+    if (autre) out.push(`${nom} chevauche ${autre[0].toLowerCase() + autre.slice(1)}.`);
+    for (const k of cases) pris.set(k, nom);
+  }
+  if (out.length) return [...new Set(out)];
+  const d = pasTerrain(p, [p.mallette]);
+  for (const [nom, cases] of pieces) if (cases.some(k => !d.has(k))) out.push(`${nom} est coupé${nom === 'La mallette' ? 'e' : ''} du reste du terrain.`);
+  return [...new Set(out)];
+}
+const terrainsConnus = new Map();
+function carteDe(c) {
+  if (typeof c !== 'string') return null;
+  if (Object.hasOwn(CARTES, c)) return CARTES[c];
+  if (c[0] !== '{' || c.length > 9000) return null;
+  if (!terrainsConnus.has(c)) {
+    let p = null;
+    try { p = JSON.parse(c); } catch {}
+    if (terrainsConnus.size > 60) terrainsConnus.clear();
+    terrainsConnus.set(c, p && !problemesTerrain(p).length ? carteJoueur(p) : null);
+  }
+  return terrainsConnus.get(c);
+}
+// chaque camp a un départ tourné vers A et un vers B : on prend la répartition la plus courte
+function carteJoueur(p) {
+  const milieu = z => [z[0] + z[2] / 2, z[1] + z[3] / 2], ecart = (a, b) => Math.abs(milieu(a)[0] - milieu(b)[0]) + Math.abs(milieu(a)[1] - milieu(b)[1]);
+  const vers = ([u, v]) => (ecart(u, p.A) + ecart(v, p.B) <= ecart(u, p.B) + ecart(v, p.A) ? [[...u, 'A'], [...v, 'B']] : [[...u, 'B'], [...v, 'A']]);
+  return carteEssai(p.nom.trim(), p.taille, BORDS[p.taille], { ...p, attaque: vers(p.attaque), defense: vers(p.defense) });
+}
+const caissesDepart = c => (c ? [...c.caisses, ...c.vehicules.flatMap(v => v.cells)] : baseCrates.filter(k => inside(...k.split(',').map(Number))));
 const site = (x, y) =>
-  s?.mission ? '' : x >= 13 && x <= 15 && y >= 3 && y <= 5 ? 'A' : x >= 1 && x <= 3 && y >= 12 && y <= 14 ? 'B' : '';
+  s?.mission ? '' : carteDuel() ? (inZone(carteDuel().sites.A, x, y) ? 'A' : inZone(carteDuel().sites.B, x, y) ? 'B' : '') : x >= 13 && x <= 15 && y >= 3 && y <= 5 ? 'A' : x >= 1 && x <= 3 && y >= 12 && y <= 14 ? 'B' : '';
 // Sur le petit plateau, les deux zones qui touchaient le bord glissent d'une case : toujours 16 cases par camp.
 const zonesDepart = b => ({
   'attack': [
@@ -157,9 +279,18 @@ const zonesDepart = b => ({
 });
 const zonesParBord = [zonesDepart(0), zonesDepart(1)];
 const deployZones = {
-  get attack() { return zonesParBord[bord()].attack; },
-  get defense() { return zonesParBord[bord()].defense; }
+  get attack() { return (carteDuel()?.zones ?? zonesParBord[bord()]).attack; },
+  get defense() { return (carteDuel()?.zones ?? zonesParBord[bord()]).defense; }
 };
+// cases d'un site de bombe ('A', 'B', ou les deux), pour les IA de la page
+const casesSitesConnues = new Map();
+function casesSites(k = '') {
+  const cle = (s?.mission ? 'mission' : s?.carte || '') + k;
+  if (casesSitesConnues.size > 200) casesSitesConnues.clear();
+  if (!casesSitesConnues.has(cle))
+    casesSitesConnues.set(cle, Array.from({ length: N * N }, (_, i) => ({ x: i % N, y: Math.floor(i / N) })).filter(p => (k ? site(p.x, p.y) === k : site(p.x, p.y))));
+  return casesSitesConnues.get(cle);
+}
 const inZone = (z, x, y) => x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h;
 const spawn = (attack, x, y) =>
   s?.mission
@@ -406,7 +537,11 @@ function pay(t, n) {
   ledger()[t].shop += n;
   s.money[t] -= n;
 }
-const CASH = { x: 9, y: 7, reward: 500, cost: 2 };
+const CASH = {
+  get x() { return carteDuel()?.mallette.x ?? 9; },
+  get y() { return carteDuel()?.mallette.y ?? 7; },
+  reward: 500, cost: 2
+};
 const ARMURES = { 'Légère': 100, 'Lourde': 250 };
 let inspectedGround = null;
 let moving = false;
@@ -527,7 +662,7 @@ function modePartie(o) {
   if (!o || typeof o !== 'object') return null;
   const rythme = Object.hasOwn(RYTHMES, o.rythme) ? o.rythme : 'lent',
     realiste = o.realiste === true,
-    petit = o.taille === 15 ? { taille: 15 } : null;
+    petit = carteDe(o.carte) ? { carte: o.carte } : o.taille === 15 ? { taille: 15 } : null;
   if (o.mode !== 'tours') return rythme === 'lent' && !realiste && !petit ? null : { mode: 'chrono', rythme, realiste, ...petit };
   const d = RYTHMES[rythme].tours,
     n = v => (Number.isInteger(+v) && +v >= 1 && +v <= 99 && v !== '' && v !== null && v !== undefined ? +v : d);
@@ -549,7 +684,7 @@ function fresh(ai = true, options) {
       : optionsPartie
         ? modePartie(optionsPartie)
         : s
-          ? modePartie({ mode: s.mode, ...s.toursMax, rythme: s.rythme, realiste: s.realiste, taille: s.bord ? 15 : 17 })
+          ? modePartie({ mode: s.mode, ...s.toursMax, rythme: s.rythme, realiste: s.realiste, taille: s.bord ? 15 : 17, carte: s.carte })
           : null;
   moving = false;
   epoch++;
@@ -585,6 +720,7 @@ function fresh(ai = true, options) {
   if (choix && choix.rythme !== 'lent') s.rythme = choix.rythme;
   if (choix?.realiste) s.realiste = true;
   if (choix?.taille === 15) s.bord = 1;
+  if (choix?.carte) s.carte = choix.carte;
   for (const t of teams)
     for (let i = 1; i <= 5; i++)
       s.units.push({
@@ -623,8 +759,8 @@ function prepareRound(first = false) {
   s.stage = 'shop';
   s.shopTeam = 'J';
   s.roundWinner = null;
-  s.walls = [...baseWalls];
-  s.crates = baseCrates.filter(k => inside(...k.split(',').map(Number)));
+  s.walls = carteDuel() ? mursDepuis(carteDuel().segments) : [...baseWalls];
+  s.crates = caissesDepart(carteDuel());
   s.effects = [];
   s.pending = [];
   s.drops = [];

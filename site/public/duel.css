@@ -90,6 +90,35 @@ body.duel>header{display:none}
 .duel #app .versionBar button{background:none;text-decoration:underline;font-weight:400;font-size:var(--t1);padding:0 6px}
 .duel #app .versionBar button.ready{background:var(--jaune);text-decoration:none;font-weight:700}
 
+/* ---------- mes terrains : le choix dans le menu, puis l'éditeur (terrain.js) ---------- */
+.duel #app .mesTerrains .segs{flex-wrap:wrap}
+.duel #app .mesTerrains .segs button{flex:1 1 30%}
+.duel #app .mesTerrains p:empty{display:none}
+:where(.duel #app) .actionsTerrain,:where(.duel #app) .gestionTerrain{display:flex;flex-wrap:wrap;gap:6px}
+:where(.duel #app) .atelier{min-height:100dvh;padding:0 0 24px}
+:where(.duel #app) .barreTerrain{display:flex;align-items:center;gap:10px;padding:8px}
+.duel #app .barreTerrain h1{flex:1;min-width:0;font-size:var(--t3);text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:where(.duel #app) .corpsTerrain{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(300px,1fr);gap:clamp(12px,3vw,40px);max-width:1180px;margin:auto;padding:0 8px;align-items:start}
+:where(.duel #app) .corpsTerrain figure{margin:0 auto;width:min(100%,calc(100dvh - 76px));touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
+:where(.duel #app) .corpsTerrain .menuMap{width:100%;margin:0;border:0;border-radius:0}
+.duel #app .chantier *{pointer-events:none;-webkit-user-drag:none}
+:where(.duel #app) .chantier .miniZone{z-index:3;font:400 16px var(--titre);letter-spacing:0;text-shadow:none;color:var(--encre);border:0;overflow:visible}
+:where(.duel #app) .chantier .miniZone.attack{background:#ffcf5acc}:where(.duel #app) .chantier .miniZone.defense{background:#fffc}
+:where(.duel #app) .chantier .piece{position:absolute;z-index:9;box-shadow:inset 0 0 0 3px var(--blanc),0 0 0 1px var(--encre)}
+:where(.duel #app) .chantier .trait{position:absolute;z-index:10;height:8px;margin-top:-4px;background:var(--jaune);box-shadow:0 0 0 1px var(--encre)}
+:where(.duel #app) .chantier .trait.debout{width:8px;height:auto;margin:0 0 0 -4px}
+:where(.duel #app) .atelier .reglages{gap:14px}
+:where(.duel #app) .atelier .outils{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
+.duel #app .atelier .outils button{padding-inline:4px}
+.duel #app .atelier .outils button[aria-pressed=true]{background:var(--encre);color:var(--blanc)}
+.duel #app .atelier .aideOutil{min-height:2.8em}
+.duel #app .atelier .etatTerrain{min-height:4.2em}
+.duel #app .atelier .segs button{padding-inline:4px}
+@media(max-width:760px) and (orientation:portrait){
+ :where(.duel #app) .corpsTerrain{grid-template-columns:minmax(0,1fr);gap:8px}
+ :where(.duel #app) .atelier .reglages{gap:8px}
+}
+
 /* ---------- plein écran : passage de main, attente ---------- */
 :where(.duel #app) .affiche{min-height:calc(100dvh - 76px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;text-align:center}
 .duel #app .affiche h1{font-size:clamp(38px,7vw,88px);text-shadow:.05em .05em 0 var(--encre)}

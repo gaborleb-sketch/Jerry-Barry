@@ -38,11 +38,11 @@ fn signature_pieges(s: &State) -> u64 {
   for o in &s.pieges { h = h.wrapping_mul(1_000_003).wrapping_add((idx(o.x, o.y) as u64) * 2 + o.mine as u64 + 1) }
   h
 }
-thread_local! { static ROUTES: RefCell<HashMap<([u64; 5], u64, u16), std::rc::Rc<[u8; 289]>>> = RefCell::new(HashMap::new()); }
+thread_local! { static ROUTES: RefCell<HashMap<([u64; 5], u64, u32), std::rc::Rc<[u8; 289]>>> = RefCell::new(HashMap::new()); }
 fn route_avec(s: &State, goal: u16, pieges: bool) -> std::rc::Rc<[u8; 289]> {
   ROUTES.with(|r| {
     let mut r = r.borrow_mut();
-    let cle = (s.crates.0, if pieges { signature_pieges(s) } else { u64::MAX }, goal);
+    let cle = (s.crates.0, if pieges { signature_pieges(s) } else { u64::MAX }, goal as u32 + 2000 * numero_carte() as u32);
     if let Some(m) = r.get(&cle) { return m.clone() }
     if r.len() > 4000 { r.clear() }
     let goals: Vec<usize> = if goal >= 1000 { (0..289).filter(|&i| site((i % 17) as i32, (i / 17) as i32) == SITES[(goal - 1000) as usize]).collect() } else { vec![goal as usize] };

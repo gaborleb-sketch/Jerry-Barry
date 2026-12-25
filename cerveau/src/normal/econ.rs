@@ -147,7 +147,7 @@ pub fn shop(s: &State, me: u8, sty: &Style) -> (Vec<(usize, u8)>, String) {
 pub fn deploy(s: &State, me: u8, plan: &mut Plan, seed: u64, memory: &[f32; 2]) -> Vec<(usize, usize, i32)> {
   let attack = me == s.attack;
   let maps = [route(s, 1000), route(s, 1001)];
-  let zones = if attack { &ZONES_ATT } else { &ZONES_DEF };
+  let zones = zones(attack);
   let mut rng = seed;
   let mut rand = || { rng ^= rng << 13; rng ^= rng >> 7; rng ^= rng << 17; (rng % 1000) as f32 / 1000.0 };
   let cells = |z: usize| -> Vec<usize> { (0..289).filter(|&c| in_zone(&zones[z], (c % 17) as i32, (c / 17) as i32) && !s.solid((c % 17) as i32, (c / 17) as i32)).collect() };

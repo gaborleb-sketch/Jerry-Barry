@@ -458,11 +458,12 @@ const QG = (() => {
   return { menu: menuCampagne, sauver, habiller, quitterCombat, texteNouveau, cadre, lancer, bouton, euros, pluriel, ouvrir, poser, entrerCombat, nettoyerCombat, entete, dire: x => void (avis = x || ''), get campagne() { return c; } };
 })();
 
-// sol d'une carte de mission : dalles, sans image à charger
-function solMission({ w, h: haut }) {
+// sol d'une carte de mission : dalles, sans image à charger. `sites` (cartes de l'escarmouche) : les lettres A et B peintes comme au Hangar
+function solMission({ w, h: haut, sites = {}, bord: b = 0 }) {
   const L = w * 100,
     H = haut * 100,
-    svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${L} ${H}"><defs><linearGradient id="a" x2="1" y2="1"><stop stop-color="#9a9b91"/><stop offset="1" stop-color="#777e7a"/></linearGradient><pattern id="d" width="300" height="200" patternUnits="userSpaceOnUse"><path d="M0 0H300V200H0Z" fill="none" stroke="#333d3a" stroke-width="3" opacity=".3"/><path d="M4 4H296" stroke="#ddd9c6" opacity=".35"/></pattern><radialGradient id="l"><stop stop-color="#ffe3a2" stop-opacity=".3"/><stop offset="1" stop-color="#ffe3a2" stop-opacity="0"/></radialGradient></defs><rect width="${L}" height="${H}" fill="url(#a)"/><rect width="${L}" height="${H}" fill="url(#d)"/>${[0.2, 0.5, 0.8].map(x => `<circle cx="${L * x}" cy="${H / 2}" r="${H * 0.45}" fill="url(#l)"/>`).join('')}</svg>`;
+    peints = Object.entries(sites).map(([nom, z]) => { const x = (z.x - b + z.w / 2) * 100, y = (z.y - b + z.h / 2) * 100, r = Math.min(95, z.w * 40); return `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#ac3e2c" stroke-width="12" opacity=".85"/><text x="${x}" y="${y + r * 0.48}" fill="#a73728" font-family="Arial,sans-serif" font-size="${r * 1.42}" font-weight="900" text-anchor="middle" opacity=".9">${nom}</text>`; }).join(''),
+    svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${L} ${H}"><defs><linearGradient id="a" x2="1" y2="1"><stop stop-color="#9a9b91"/><stop offset="1" stop-color="#777e7a"/></linearGradient><pattern id="d" width="300" height="200" patternUnits="userSpaceOnUse"><path d="M0 0H300V200H0Z" fill="none" stroke="#333d3a" stroke-width="3" opacity=".3"/><path d="M4 4H296" stroke="#ddd9c6" opacity=".35"/></pattern><radialGradient id="l"><stop stop-color="#ffe3a2" stop-opacity=".3"/><stop offset="1" stop-color="#ffe3a2" stop-opacity="0"/></radialGradient></defs><rect width="${L}" height="${H}" fill="url(#a)"/><rect width="${L}" height="${H}" fill="url(#d)"/>${[0.2, 0.5, 0.8].map(x => `<circle cx="${L * x}" cy="${H / 2}" r="${H * 0.45}" fill="url(#l)"/>`).join('')}${peints}</svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 

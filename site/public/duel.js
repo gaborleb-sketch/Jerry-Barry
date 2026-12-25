@@ -281,7 +281,7 @@ const Duel = (() => {
             montrer(k);
           }), details),
           modeJeu, depart),
-        n('figure', plan, n('figcaption', n('b', 'Hangar 17'), ' Deux sites où poser la bombe, et une mallette de 500 € au milieu.'))),
+        n('figure', plan, n('figcaption', n('b', legendeCarte()[0]), legendeCarte()[1]))),
       version));
   }
 

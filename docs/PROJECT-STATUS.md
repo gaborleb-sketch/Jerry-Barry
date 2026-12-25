@@ -4,6 +4,15 @@ Mis à jour le 25 décembre 2026.
 
 ## Maintenant
 
+- **Mes terrains, l'éditeur de carte (25 décembre, branche `claude/camera`, page d'essai, pas publié)** : menu de l'escarmouche, « Carte », « Mes terrains ». Murs, caisses, véhicules, sites, départs et mallette se posent au doigt ou à la souris, en 10, 12, 15 ou 17 cases. On joue dessus contre Barry (trois niveaux), à deux sur l'écran ou en ligne.
+  - Écran : `site/public/terrain.js`. Les terrains restent dans le navigateur (`jb-terrains`) : ils ne passent pas d'un appareil à l'autre.
+  - Règles : « TERRAINS DES JOUEURS » dans `site/regles/regles.js`. `s.carte` contient alors le plan entier en texte JSON ; `problemesTerrain` le contrôle, page et serveur, et un plan injouable est refusé.
+  - Cerveau Rust : le plan voyage avec chaque état (`ser` dans `cerveau/js/common.cjs`, `terrain` dans `engine.rs`).
+- **Cartes d'essai du 1 contre 1 (25 décembre, branche `claude/camera`, page d'essai, pas publié)** : réglage « Carte » de l'escarmouche, le Carrefour et les Trois Voies, en 12 × 12 et en 10 × 10. Règles inchangées. Le Hangar reste la carte par défaut.
+  - Données : `CARTES` dans `site/regles/regles.js` ; `s.carte` = la clé, absent = le Hangar. Le cerveau Rust les reçoit à la compilation, leur ordre est leur numéro : ajouter une carte à la fin.
+  - Contrôles : `cerveau/js/test-cartes.cjs` (dessin et terrains des joueurs), `cerveau/js/verifier.cjs` (moteur Rust identique sur chaque carte).
+  - Équilibre mesuré avec le bot contre lui-même, réflexion réduite : manches gagnées par l'attaque, Carrefour 58 % (12) et 65 % (10), Trois Voies 55 % (12) et 52 % (10), Hangar 17 64 %. Petites séries de 31 à 45 manches, donc à 8 points près environ.
+  - Reste à faire : essai sur un vrai téléphone, avis de Gabin sur les deux plans et les deux tailles.
 - **Bâtiment en salles (25 décembre, branche `claude/camera`, page d'essai, pas publié)** : menu de campagne, « Bâtiment en salles de 12 × 12 (essai) » et « de 10 × 10 (essai) ». Le même bâtiment de 6 salles dans les deux tailles, 17 gardes, une bombe à poser dans la salle des serveurs, un point d'intérêt au centre de chaque autre salle gardée. Rien n'est enregistré.
   - Bombe de mission : bloc « BOMBE » de `site/regles/regles.js` (point `genre: 'bombe'` avec un `site`, `mission.vagues`, condition `bombe explosée`). Elle saute au 3e tour, ou dès qu'il ne reste personne pour la désamorcer. Elle est désamorcée si un garde est à côté sans aucun agent au début du tour du joueur.
   - Points d'intérêt, dans `campagne/rpg.js` (`interagir`) : `gilets`, `soins`, `alarme` (un groupe de renforts au lieu de trois), `coffre`.

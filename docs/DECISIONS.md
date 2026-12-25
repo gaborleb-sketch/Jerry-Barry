@@ -225,3 +225,12 @@ La rubrique Équipements regroupe visuellement les armures, les accessoires et l
 - **Le site de la bombe a deux portes, plus un accès réservé aux renforts.** Il est dessiné au sol.
 - **Poser la bombe ne finit pas la mission :** l'attaquant devient défenseur pendant 3 tours. Les renforts entrent par la porte la plus éloignée de l'équipe.
 - **Le détour rapporte :** le hall est court mais le plus gardé ; l'autre chemin donne gilets, soins et alarme coupée.
+
+## 25 décembre 2026 — Cartes d'essai du 1 contre 1 et éditeur de terrain (en test)
+
+- **Demande de Gabin :** avant de refaire les cartes de l'histoire, des cartes d'essai pour le 1 contre 1 contre le bot ; puis pouvoir construire son propre terrain.
+- **Deux plans, deux tailles :** le Carrefour (les sites en vis-à-vis, le centre entre les deux) et les Trois Voies (l'attaque d'un côté, la défense de l'autre, trois couloirs). Le Hangar ne change pas.
+- **L'équilibre se mesure :** le bot joue contre lui-même. Une première version donnait 23 à 36 % des manches à l'attaque, parce que la défense partait à une case des sites. En la reculant à 3 ou 4 pas, on arrive entre 52 et 65 %.
+- **Repères retenus :** attaque à 5 à 7 pas de son site, défense à 3 ou 4, au moins 6 pas entre les camps, et les départs ne se voient pas.
+- **Un terrain de joueur est libre mais jouable :** sites, départs et mallette existent toujours, on ne fait que les déplacer. Rien ne se chevauche et tout est accessible, sinon la partie ne se lance pas. Le reste (équilibre, lignes de vue) est laissé au joueur, l'éditeur donne seulement les distances.
+- **Barry reçoit le plan entier** à chaque tour au lieu d'être entraîné sur une carte : il calcule ses chemins sur le terrain qu'on lui donne.

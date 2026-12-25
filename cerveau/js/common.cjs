@@ -21,7 +21,12 @@ module.exports=E=>{
   const pg=s.pieges||[];o.push(pg.length);for(const q of pg)o.push(q.k==='Mine'?1:0,q.x,q.y,T(q.owner),+!!q.arme,uix(q.source));
   const po=(s.posees||[]).map(k=>{let [x,y]=k.split(',').map(Number);return y*17+x}).sort((a,b)=>a-b);o.push(po.length,...po);
   for(const u of s.units)o.push(u.dope||0,u.dopeHp||0,u.tase?1:0,+!!u.taseMove);
-  if(s.realiste===true)o.push(1); // mode réaliste (15 décembre)
+  // mode réaliste (15 décembre), puis numéro de la carte d'essai (25 décembre) : absents quand ils valent 0
+  // terrain dessiné par un joueur : -1, le nombre de valeurs, puis tout le plan (lu par `terrain` dans engine.rs)
+  const carte=s.carte?Object.keys(E.CARTES).indexOf(s.carte)+1||-1:0;if(s.realiste===true||carte)o.push(+(s.realiste===true));if(carte)o.push(carte);
+  if(carte<0){const c=E.carteDe(s.carte),z=l=>[l.x,l.y,l.w,l.h],lettre=l=>l==='A'?65:66,xy=l=>l.flatMap(k=>k.split(',').map(Number));
+   const v=[c.bord,c.bord+c.taille,c.mallette.x,c.mallette.y,...[...c.zones.attack,...c.zones.defense].flatMap(l=>[...z(l),lettre(l.site)]),...z(c.sites.A),...z(c.sites.B),
+    c.vehicules.length,...c.vehicules.flatMap(q=>[q.cells.length,...xy(q.cells)]),c.segments.length,...c.segments.flat(),c.caisses.length,...xy(c.caisses)];o.push(v.length,...v)}
   return o.join(' ')
  }
  function actText(s,a){

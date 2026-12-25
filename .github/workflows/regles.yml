@@ -47,8 +47,10 @@ jobs:
         run: cargo build --release
       - name: Tests des règles du cerveau
         run: node js/regles.cjs
-      - name: Moteur Rust identique aux règles du jeu
+      - name: Moteur Rust identique aux règles du jeu (Hangar et cartes d'essai)
         run: node js/verifier.cjs
+      - name: Cartes d'essai de l'escarmouche (dessin, distances, départs, sites)
+        run: node js/test-cartes.cjs
       - name: Objets (série 1) - scénarios et moteur Rust identique avec objets
         run: node js/test-objets.cjs
       - name: Rythme et tir réaliste - scénarios et moteur Rust identique en tir réaliste

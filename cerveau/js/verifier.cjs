@@ -5,11 +5,15 @@ const exe=path.join(__dirname,'..','target','release','cerveau'+(process.platfor
 const E=require('./engine.cjs');
 const parties=+process.argv[2]||60,graines=(process.argv[3]||'7,11').split(',').map(Number);
 let ecart=false;
-for(const g of graines){
- const f=path.join(os.tmpdir(),`jb-verif-${g}.txt`);
- execFileSync(process.execPath,[path.join(__dirname,'gen.cjs'),2,E.W.Roquettes.p,parties,g,f],{maxBuffer:1e9});
+// chaque graine sur le Hangar, puis la première, plus courte, sur chaque carte d'essai (JB_CARTE est lu par le moteur)
+const series=[...graines.map(g=>[g,'',parties]),...Object.keys(E.CARTES).map(c=>[graines[0],c,Math.ceil(parties/4)]),
+ // et sur un terrain dessiné par un joueur, envoyé en entier avec chaque état
+ [graines[0],JSON.stringify({nom:'Essai',taille:15,murs:[[4,4,8,4],[8,4,8,9],[3,9,3,12]],caisses:['5,6','9,3','2,8'],vehicules:[['camion',4,7],['voiture',10,8]],A:[11,2,3,3],B:[1,2,2,2],attaque:[[1,13,3,2],[10,12,2,3]],defense:[[4,0,3,2],[8,0,2,3]],mallette:[7,6]}),Math.ceil(parties/4)]];
+for(const [g,carte,parties] of series){
+ const f=path.join(os.tmpdir(),`jb-verif-${g}${carte[0]==='{'?'terrain':carte}.txt`);
+ execFileSync(process.execPath,[path.join(__dirname,'gen.cjs'),2,E.W.Roquettes.p,parties,g,f],{maxBuffer:1e9,env:{...process.env,JB_CARTE:carte}});
  const r=execFileSync(exe,['verif',f]).toString();
- process.stdout.write(`Graine ${g} : `+r);
+ process.stdout.write(`Graine ${g}${carte[0]==='{'?' terrain de joueur':carte&&' '+carte} : `+r);
  const m=r.match(/choix différents (\d+) · résultats différents (\d+)/);
  if(!m||+m[1]||+m[2])ecart=true;
 }
