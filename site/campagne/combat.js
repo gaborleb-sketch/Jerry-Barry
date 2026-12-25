@@ -190,7 +190,7 @@ const CombatRpg = (() => {
     const ap = app.querySelector('.turnPanel .ap'),
       u = current();
     if (ap && u?.pa > 0 && u.t === s.turn) for (let i = 0; i < u.pa; i++) ap.append(el('b', '', 'on perso'));
-    for (const b of app.querySelectorAll('.inventory section button')) {
+    for (const b of app.querySelectorAll('.inventory section:not(.floorList) button')) {
       const id = b.querySelector('b')?.textContent,
         v = unit(id);
       if (!v) continue;
