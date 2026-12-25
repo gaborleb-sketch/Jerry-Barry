@@ -66,14 +66,14 @@ const Salles = (() => {
   const DECORS = {
     operations: '<path d="M30 20h140v52H30Z" fill="#18303d"/><path d="M40 60l22-18 20 9 26-24 24 14 28-12" stroke="#ffcf5a" stroke-width="3" fill="none"/><circle cx="108" cy="27" r="5" fill="#ff786f"/><circle cx="62" cy="42" r="4" fill="#55caff"/><path d="M60 100h80l8 12H52Z" fill="#4a3a2a"/>',
     caserne: '<g fill="#5a4632"><path d="M14 54h54v6H14ZM14 88h54v6H14ZM132 54h54v6h-54ZM132 88h54v6h-54Z"/></g><g fill="#8fa3ae"><path d="M16 46h50v8H16ZM16 80h50v8H16ZM134 46h50v8h-50ZM134 80h50v8h-50Z"/></g><g stroke="#33454f" stroke-width="4"><path d="M14 40v72M68 40v72M132 40v72M186 40v72"/></g>',
-    recrutement: '<path d="M66 12h68v88H66Z" fill="#8d2f46"/><path d="M74 22h52v44H74Z" fill="#12242f"/><path d="M100 22v16M92 46l8-8 8 8" stroke="#e8eef1" stroke-width="3" fill="none"/><circle cx="84" cy="60" r="6" fill="#aeb6c1"/><circle cx="98" cy="60" r="6" fill="#4da3ff"/><circle cx="112" cy="60" r="6" fill="#b57bff"/><path d="M76 76h22v12H76Z" fill="#12242f"/><circle cx="114" cy="80" r="5" fill="#ffcf5a"/>',
+    recrutement: '<path d="M66 12h68v88H66Z" fill="#8d2f46"/><path d="M74 22h52v44H74Z" fill="#12242f"/><path d="M100 22v16M92 46l8-8 8 8" stroke="#e8eef1" stroke-width="3" fill="none"/><circle cx="84" cy="60" r="6" fill="#aeb6c1"/><circle cx="98" cy="60" r="6" fill="#4da3ff"/><circle cx="112" cy="60" r="6" fill="#ff786f"/><path d="M76 76h22v12H76Z" fill="#12242f"/><circle cx="114" cy="80" r="5" fill="#ffcf5a"/>',
     armurerie: '<path d="M18 18h164v62H18Z" fill="#22343f"/><g stroke="#94adc1" stroke-width="5" stroke-linecap="round"><path d="M30 32h44M30 48h32M30 64h50M104 32h52M112 48h42M104 64h34"/></g><g fill="#6d4a2c"><path d="M40 90h34v22H40ZM126 86h40v26h-40Z"/></g>',
     infirmerie: '<path d="M20 74h70v8H20Z" fill="#dfe8ec"/><path d="M20 66h20v8H20Z" fill="#fff"/><path d="M24 82v28M86 82v28" stroke="#8fa3ae" stroke-width="4"/><path d="M128 20h40v40h-40Z" fill="#f4f7f8"/><path d="M148 27v26M135 40h26" stroke="#e0453d" stroke-width="8"/><path d="M104 30v80M98 34h14" stroke="#8fa3ae" stroke-width="3"/>',
     entrainement: '<path d="M36 24v26" stroke="#8fa3ae" stroke-width="3"/><path d="M26 50h20v44H26Z" fill="#a33b32"/><circle cx="160" cy="52" r="22" fill="#f1eadb"/><circle cx="160" cy="52" r="14" fill="#ff786f"/><circle cx="160" cy="52" r="6" fill="#f1eadb"/><path d="M160 74v38" stroke="#5a4632" stroke-width="5"/><path d="M84 108h44" stroke="#8fa3ae" stroke-width="4"/><path d="M80 98h8v18h-8ZM124 98h8v18h-8Z" fill="#33454f"/>',
     clinique: '<path d="M46 78h100v10H46Z" fill="#9fb6c1"/><path d="M60 88v24M132 88v24" stroke="#5d7480" stroke-width="5"/><path d="M96 10v18l22 12 8 20" stroke="#71efe0" stroke-width="5" fill="none"/><circle cx="126" cy="62" r="5" fill="#ff4a3d"/><path d="M16 26h34v26H16Z" fill="#0f2a2d"/><path d="M19 40h8l4-8 5 14 4-6h7" stroke="#71efe0" stroke-width="2" fill="none"/>',
     atelier: '<path d="M20 80h160v9H20Z" fill="#6d4a2c"/><path d="M30 89v24M170 89v24" stroke="#4a3220" stroke-width="7"/><path d="M34 28l18 18M52 28l-18 18" stroke="#94adc1" stroke-width="6" stroke-linecap="round"/><path d="M130 62h30v18h-30Z" fill="#4a5a64"/><path d="M124 62h42" stroke="#94adc1" stroke-width="5"/><circle cx="92" cy="70" r="9" fill="none" stroke="#ffcf5a" stroke-width="5"/>',
     memorial: '<g fill="#7d8a92"><path d="M30 112V66q0-16 15-16t15 16v46ZM86 112V58q0-18 16-18t16 18v54ZM144 112V70q0-14 13-14t13 14v42Z"/></g><path d="M95 62h14M102 55v24" stroke="#42515a" stroke-width="4"/><path d="M122 104v-12" stroke="#f1eadb" stroke-width="5"/><path d="M122 90q-4-6 0-11q4 5 0 11Z" fill="#ffcf5a"/>',
-    detente: '<path d="M22 34h38v76H22Z" fill="#5b3d8c"/><path d="M28 42h26v22H28Z" fill="#0f2a2d"/><circle cx="35" cy="54" r="3" fill="#ffcf5a"/><path d="M40 54h10" stroke="#ff786f" stroke-width="3"/><circle cx="36" cy="75" r="4" fill="#ff786f"/><path d="M112 82h64v20h-64ZM106 70h12v32h-12ZM170 70h12v32h-12Z" fill="#7a4b33"/><path d="M84 88h14v14H84Z" fill="#f1eadb"/><path d="M98 91q8 0 4 7h-4" stroke="#f1eadb" stroke-width="3" fill="none"/>'
+    detente: '<path d="M22 34h38v76H22Z" fill="#1567a5"/><path d="M28 42h26v22H28Z" fill="#0f2a2d"/><circle cx="35" cy="54" r="3" fill="#ffcf5a"/><path d="M40 54h10" stroke="#ff786f" stroke-width="3"/><circle cx="36" cy="75" r="4" fill="#ff786f"/><path d="M112 82h64v20h-64ZM106 70h12v32h-12ZM170 70h12v32h-12Z" fill="#7a4b33"/><path d="M84 88h14v14H84Z" fill="#f1eadb"/><path d="M98 91q8 0 4 7h-4" stroke="#f1eadb" stroke-width="3" fill="none"/>'
   };
   const LISTE = [
     ['operations', 'Opérations', () => operations()], ['recrutement', 'Recrut-O-Matic', () => recrutement()], ['caserne', 'Caserne', () => caserne()],
@@ -122,22 +122,23 @@ const Salles = (() => {
     });
     const evt = EVENEMENTS_QG.find(e => e.id === x.evenement);
     const dispo = x.agents.filter(C.disponible).length;
+    const attendre = classe => bouton('Attendre une semaine', () => { const n = C.attendre(x); faire(n, 'Une semaine passe. ' + (n?.join(' ') || 'Rien à signaler.'), base); }, classe);
     cadre(
       'La base',
       h(
         'main.base',
-        CONSIGNES[x.etape] && h('div.consigne', h('b', CONSIGNES[x.etape][0]), h('p', CONSIGNES[x.etape][1])),
+        CONSIGNES[x.etape] && dispo > 0 && h('div.consigne', h('b', CONSIGNES[x.etape][0]), h('p', CONSIGNES[x.etape][1])),
         evt && h('div.consigne.evenement', h('b', evt.titre), h('p', evt.texte), h('div', ...evt.choix.map((ch, i) => {
           const b = bouton('', () => faire(C.repondreEvenement(x, i), ch.nom + '. ' + consequences(ch.faire), base), '', x.budget + (ch.faire.argent || 0) < 0);
           b.append(h('b', ch.nom), h('small', consequences(ch.faire)));
           return b;
         }))),
-        C.secoursOuvert(x) && h('div.consigne', h('b', 'La cellule est à court'), h('p', 'Plus assez d’argent pour recruter. La direction envoie un volontaire, gratuitement, tant que tu as moins de trois agents.'), h('div', bouton('Accueillir le volontaire', () => { const a = C.secours(x); faire(a, a && Agents.nomComplet(a) + ' rejoint la cellule.', base); }, 'principal'))),
+        C.secoursOuvert(x) && h('div.consigne', h('b', 'La cellule est à court'), h('p', 'La direction envoie un volontaire, gratuitement, tant que tu as moins de trois agents.'), h('div', bouton('Accueillir le volontaire', () => { const a = C.secours(x); faire(a, a && Agents.nomComplet(a) + ' rejoint la cellule.', base); }, 'principal'))),
+        !dispo && C.attentePossible(x) && h('div.consigne', h('b', 'Personne n’est en état de partir'), h('p', 'Laisse passer du temps : chaque semaine rapproche tes agents de la guérison.'), h('div', attendre('principal'))),
         h('div.coupe', ...salles),
         h(
           'div.piedBase',
-          h('div', h('h2', 'Le temps'), h('p.note', dispo ? 'Chaque mission fait passer une semaine : soins, repos et entraînement avancent.' : 'Tous tes agents sont indisponibles. Attends qu’ils se remettent.'),
-            x.etape === 'libre' && bouton('Attendre une semaine', () => { const n = C.attendre(x); faire(n, 'Une semaine passe. ' + (n?.join(' ') || 'Rien à signaler.'), base); }, dispo ? '' : 'principal')),
+          h('div', h('h2', 'Le temps'), h('p.note', 'Chaque mission fait passer une semaine : soins, repos et entraînement avancent.'), dispo && C.attentePossible(x) && attendre()),
           r && h('div.dernier.' + (r.victoire ? 'gagne' : 'perdu'), h('h2', 'Dernier rapport'), h('b', r.victoire ? 'Mission réussie' : 'Mission échouée'), h('p', `${r.mission}, ${pluriel(r.tours, 'tour')}. ${r.gain ? euros(r.gain) + ' gagnés. ' : ''}${r.pertes.length ? pluriel(r.pertes.length, 'agent') + ' perdu(s).' : 'Aucune perte.'}`)),
           h('div', h('h2', 'Règles de la campagne'), h('p.note', Equilibrage.PREREGLAGES[x.preset].nom + (x.parametres.ironman ? ', verrouillées par l’Ironman.' : ', modifiables à tout moment.')), bouton(x.parametres.ironman ? 'Voir les règles' : 'Règles et réglages', () => Laboratoire.reglages(x, base)))
         )
@@ -164,7 +165,7 @@ const Salles = (() => {
       const q = C.mission(x, i),
         b = bouton('', () => { missionChoisie = i; QG.dire(''); operations(); }, 'mission d' + (q.difficulte ?? 0));
       b.setAttribute('aria-pressed', i === id);
-      b.append(h('small', q.type ? `${Missions.TYPES[q.type].nom} · ${Missions.DIFF[q.difficulte].nom}` : 'Introduction'), h('b', q.nom), h('span', `${total(q)} ennemis · ${euros(q.recompense)}`));
+      b.append(h('b', q.nom), h('span', q.type ? `${Missions.TYPES[q.type].nom}, ${Missions.DIFF[q.difficulte].nom.toLowerCase()}` : 'Introduction'), h('span', `${total(q)} ennemis, prime de ${euros(q.recompense)}`));
       return b;
     });
     const compte = {};
@@ -172,7 +173,7 @@ const Salles = (() => {
     const alertes = avertissements(m, esc);
     const fiche = h(
       'section.ordre',
-      h('div.ordreTete', h('small', m.carte.nom + `, ${m.carte.w} × ${m.carte.h}`), h('h2', m.nom), h('p', m.objectif || 'Éliminer tous les ennemis.')),
+      h('div.ordreTete', h('h2', m.nom), h('p', m.objectif || 'Éliminer tous les ennemis.')),
       apercuCarte(m),
       h('dl', h('div', h('dt', 'Prime'), h('dd', euros(m.recompense))), h('div', h('dt', 'Ennemis'), h('dd', String(m.ennemis.length))), h('div', h('dt', 'Ordres ennemis'), h('dd', `${m.ordres || 2} par tour`)), h('div', h('dt', 'Renforts'), h('dd', m.renforts.length ? m.renforts.map(v => `${v.unites.length} au tour ${v.tour}`).join(', ') : 'Aucun'))),
       m.secondaires?.length > 0 && h('div', h('h3', 'Objectifs secondaires'), h('ul', ...m.secondaires.map(q => h('li', `${Missions.SECONDAIRES[q].nom(m)} (+${euros(Missions.PRIMES_SEC[q])}, +${k().xp.secondaire} XP)`)))),
@@ -186,7 +187,7 @@ const Salles = (() => {
       const dedans = x.escouade.includes(a.id),
         b = bouton('', () => faire(C.basculerEscouade(x, a.id), '', operations), 'recrueEscouade ' + a.rarete, !dedans && (!C.disponible(a) || esc.length >= max));
       b.setAttribute('aria-pressed', dedans);
-      b.append(portrait(a), h('span', h('b', Agents.nomCourt(a)), h('small', `Niv. ${a.niveau} · ${a.w}${a.armor ? ' · armure ' + a.armor : ''}`), h('small', C.disponible(a) ? (o().stress ? 'Stress ' + a.stress : 'Prêt') : texteEtat(a))));
+      b.append(portrait(a), h('span', h('b', Agents.nomCourt(a)), h('small', 'Niv. ' + a.niveau), h('small', a.w + (a.armor ? ', armure ' + a.armor : '')), h('small', C.disponible(a) ? (o().stress ? 'Stress ' + a.stress : 'Prêt') : texteEtat(a))));
       return b;
     };
     cadre('Opérations', h('main.operations', h('section', h('h2', 'Missions', x.etape === 'libre' && h('small', 'Renouvelées après chaque mission')), h('div.missions', ...tableau)), fiche,
@@ -229,8 +230,8 @@ const Salles = (() => {
       const comp = comparer.includes(a.id);
       const b = bouton(comp ? 'Retirer' : 'Comparer', () => { comparer = comp ? comparer.filter(i => i !== a.id) : [...comparer, a.id].slice(-2); caserne(); });
       b.setAttribute('aria-pressed', comp);
-      return h('article.agent.' + a.rarete, h('div.portrait', portrait(a)), h('div.agentTexte', h('b', Agents.nomComplet(a)), h('span', `Niv. ${a.niveau} · ${a.w}`, ' · ', texteEtat(a)), h('small', a.traits.map(t => TRAITS[t].nom).join(', ') || 'Aucun trait')),
-        h('div.agentActions', bouton('Fiche', () => { choisi = a.id; onglet = 'profil'; fiche(); }, 'principal'), b));
+      return h('article.agent.' + a.rarete, h('div.portrait', portrait(a)), h('div.agentTexte', h('b', Agents.nomComplet(a)), h('span', `Niv. ${a.niveau}, ${a.w}. ${texteEtat(a)}.`), h('small', a.traits.map(t => TRAITS[t].nom).join(', ') || 'Aucun trait')),
+        h('div.agentActions', bouton('Fiche', () => { choisi = a.id; onglet = 'profil'; fiche(); }), b));
     };
     const champ = document.createElement('input');
     champ.type = 'search';
@@ -262,12 +263,12 @@ const Salles = (() => {
     const p = Agents.points(a, k(), o()),
       titres = Agents.titres(a);
     const nom = h('h2', Agents.nomComplet(a));
-    return h('section.identite.' + a.rarete, h('div.portrait', portrait(a)), h('div', nom, h('p', pastille(a), ` ${a.matricule || 'Candidat'}`, a.id && ` · ${texteEtat(a)}`),
-      h('p', h('b', 'Niveau ' + a.niveau), a.niveau < k().niveaux.max ? ` · ${a.xp} / ${Agents.xpPour(a.niveau, k())} XP` : ' · maximum'), jauge(a.xp, a.niveau < k().niveaux.max ? Agents.xpPour(a.niveau, k()) : 0, '.xpJauge'),
-      (p.aptitudes > 0 || p.plus > 0) && h('p.points', [o().aptitudes && p.aptitudes > 0 && pluriel(p.aptitudes, 'point') + ' d’aptitude', o().ameliorations && p.plus > 0 && pluriel(p.plus, 'point') + ' d’amélioration'].filter(Boolean).join(' · ')),
+    return h('section.identite.' + a.rarete, h('div.portrait', portrait(a)), h('div', nom, h('p', pastille(a), a.id && ` ${texteEtat(a)}, matricule ${a.matricule}.`),
+      h('p', h('b', 'Niveau ' + a.niveau), a.niveau < k().niveaux.max ? `, ${a.xp} sur ${Agents.xpPour(a.niveau, k())} XP` : ' au maximum'), jauge(a.xp, a.niveau < k().niveaux.max ? Agents.xpPour(a.niveau, k()) : 0, '.xpJauge'),
+      (p.aptitudes > 0 || p.plus > 0) && h('p.points', [o().aptitudes && p.aptitudes > 0 && pluriel(p.aptitudes, 'point') + ' d’aptitude', o().ameliorations && p.plus > 0 && pluriel(p.plus, 'point') + ' d’amélioration'].filter(Boolean).join(' et ') + ' à dépenser'),
       stressDe(a), titres.length > 0 && h('p.titres', ...titres.map(t => h('span', t))),
-      ici && h('div.agentActions', bouton('Changer le surnom', () => { const t = prompt('Surnom affiché en premier (vide pour l’enlever)', a.surnom); if (t !== null) faire(C.surnommer(c(), a.id, t), 'Surnom changé.', ici); }),
-        bouton('Renvoyer', () => { if (confirm(`Renvoyer ${Agents.nomComplet(a)} pour de bon ? Son matériel revient au stock, ses implants sont perdus. Aucun remboursement.`)) { const n = Agents.nomComplet(a); faire(C.renvoyer(c(), a.id), n + ' quitte la cellule.', caserne); } }, 'danger', c().agents.length <= 1))));
+      ici && h('div.agentActions', bouton('Changer le surnom', () => Duel.saisir('Changer le surnom', 'Il s’affiche en premier. Laisse vide pour l’enlever.', a.surnom || '', 'Valider', t => faire(C.surnommer(c(), a.id, t), 'Surnom changé.', ici))),
+        bouton('Renvoyer', () => Duel.demander(`Renvoyer ${Agents.nomCourt(a)} ?`, 'C’est définitif et sans remboursement. Son matériel revient au stock, ses implants sont perdus.', 'Renvoyer', () => { const n = Agents.nomComplet(a); faire(C.renvoyer(c(), a.id), n + ' quitte la cellule.', caserne); }), 'discret', c().agents.length <= 1))));
   }
   function statsAgent(a) {
     return h('div.stats', ...statsVisibles().map(([s, nom]) => {
@@ -343,8 +344,8 @@ const Salles = (() => {
         const refus = C.refus(a, p),
           v = C.prixVente(x, p),
           b = bouton('', () => faire(C.equiper(x, a.id, i), `${C.nomPiece(p)} : pour ${Agents.nomCourt(a)}.`, ici), '', !!refus);
-        b.append(image(p.k), h('span', C.nomPiece(p), h('small', refus || (p.usure ? 'Abîmée · ' : '') + 'Donner à ' + Agents.nomCourt(a))));
-        return h('div', b, bouton('Vendre ' + euros(v), () => { if (!p.mod || confirm(`Vendre ${C.nomPiece(p)} pour ${euros(v)} ?`)) faire(C.vendre(x, i), `${C.nomPiece(p)} vendu.`, ici); }), texteModif(p.mod));
+        b.append(image(p.k), h('span', C.nomPiece(p), h('small', refus || (p.usure ? 'Abîmée. ' : '') + 'Donner à ' + Agents.nomCourt(a))));
+        return h('div', b, bouton('Vendre ' + euros(v), () => { const vendre = () => faire(C.vendre(x, i), `${C.nomPiece(p)} vendu.`, ici); p.mod ? Duel.demander(`Vendre ${C.nomPiece(p)} ?`, `Tu en tires ${euros(v)}. La modification part avec.`, 'Vendre', vendre) : vendre(); }, 'discret'), texteModif(p.mod));
       })));
   }
   function armurerie() {
@@ -358,7 +359,7 @@ const Salles = (() => {
         cher = x.budget < q.prix,
         versStock = !!refus;
       const b = bouton('', () => faire(C.acheter(x, q.k, a.id), `${C.nomPiece(q)} acheté, ${versStock ? 'rangé au stock' : 'donné à ' + Agents.nomCourt(a)}.`, armurerie), 'article', cher);
-      b.append(image(q.k), h('b', C.nomPiece({ k: q.k })), h('span', w ? `${q.k === 'Minigun' ? '1 à 3' : q.k === 'Assaut' ? '1 ou 3' : w.d} ${w.d === 1 ? 'dégât' : 'dégâts'} · portée ${w.r} · déplacement ${w.m}${w.reload ? ' · à recharger' : ''}` : AIDE_EQUIPEMENT[q.k] || ''), h('strong', euros(q.prix)), refus || cher ? h('small', cher ? 'Budget insuffisant' : 'Ira au stock') : '');
+      b.append(image(q.k), h('b', C.nomPiece({ k: q.k })), h('span', w ? `${q.k === 'Minigun' ? '1 à 3' : q.k === 'Assaut' ? '1 ou 3' : w.d} ${w.d === 1 && !['Minigun', 'Assaut'].includes(q.k) ? 'dégât' : 'dégâts'}, portée ${w.r}, déplacement ${w.m}${w.reload ? ', à recharger' : ''}` : AIDE_EQUIPEMENT[q.k] || ''), h('strong', euros(q.prix)), refus || cher ? h('small', cher ? 'Budget insuffisant' : 'Ira au stock') : '');
       return b;
     };
     cadre('Armurerie', h('main.armurerie', h('div', choixAgent(armurerie), vestiaire(a, armurerie), stockPour(a, armurerie)), h('section.magasin', segments([['arme', 'Armes'], ['armure', 'Armures'], ['objet', 'Accessoires']], rayon, r => { rayon = r; QG.dire(''); armurerie(); }), h('p.note', `Les achats vont à ${Agents.nomCourt(a)}. L’ancien matériel retourne au stock.`), h('div.articles', ...C.catalogue(x).filter(q => q.genre === rayon).map(article)))));
@@ -370,12 +371,12 @@ const Salles = (() => {
       a = courant();
     choisi = a.id;
     const reparations = [...x.agents.filter(q => C.usureAgent(q)).map(q => [Agents.nomCourt(q) + ', armure ' + q.armure.toLowerCase(), C.usureAgent(q), q.id]), ...x.stock.map((p, i) => [C.nomPiece(p) + ' (stock)', p.usure, i]).filter(l => l[1])];
-    cadre('Atelier', h('main.liste.large', o().reparations && h('section', h('h2', 'Réparations'), reparations.length ? h('div.lignes', ...reparations.map(([n, u, id]) => h('div', h('span', `${n} : ${pluriel(u, 'point')} à refaire`), bouton('Réparer · ' + euros(C.prixReparation(x, u)), () => faire(C.reparer(x, id), 'Comme neuve, ou presque.', atelier), 'principal', x.budget < C.prixReparation(x, u))))) : h('p.vide', 'Tout est en état.')),
+    cadre('Atelier', h('main.liste.large', o().reparations && h('section', h('h2', 'Réparations'), reparations.length ? h('div.lignes', ...reparations.map(([n, u, id]) => h('div', h('span', `${n} : ${pluriel(u, 'point')} à refaire`), bouton('Réparer, ' + euros(C.prixReparation(x, u)), () => faire(C.reparer(x, id), 'Comme neuve, ou presque.', atelier), '', x.budget < C.prixReparation(x, u))))) : h('p.vide', 'Tout est en état.')),
       o().atelier && h('section', h('h2', 'Modifier l’équipement', h('small', 'Un avantage, une contrepartie')), choixAgent(atelier, q => q.w), vestiaire(a, atelier), h('p.note', 'Une seule modification par arme et par armure. En monter une nouvelle détruit l’ancienne.'),
         h('div.effets', ...Object.values(MODIFS).filter(m => !m.unique).map(m => {
           const r = C.refusModif(x, a, m.id),
             e = carteEffet(m, (m.pour.some(q => q in ARMURES) ? 'Armure ' : '') + m.pour.join(', '));
-          e.append(bouton(r || 'Monter · ' + euros(m.prix), () => faire(C.modifier(x, a.id, m.id), m.nom + ' monté.', atelier), r ? '' : 'principal', !!r));
+          e.append(bouton(r || 'Monter, ' + euros(m.prix), () => faire(C.modifier(x, a.id, m.id), m.nom + ' monté.', atelier), '', !!r));
           return e;
         })))));
   }
@@ -387,34 +388,34 @@ const Salles = (() => {
     const carte = d => {
       const pris = a.aptitudes.includes(d.id),
         r = Agents.refusAptitude(a, d.id, k(), o()),
-        e = carteEffet(d, `${d.actif ? 'Active' : 'Passive'} · ${pluriel(d.cout, 'point')} · niveau ${Agents.niveauPalier(a, d.palier, k(), o())}`, pris ? '.pris' : r ? '.ferme' : '.ouvert');
+        e = carteEffet(d, `${d.actif ? 'Active' : 'Passive'}, ${pluriel(d.cout, 'point')}`, pris ? '.pris' : r ? '.ferme' : '.ouvert');
       if (d.prerequis.length) e.classList.add('suite');
       if (pris && d.actif) {
         const b = bouton(a.actives.includes(d.id) ? 'Équipée' : 'Équiper', () => faire(C.basculerActive(x, a.id, d.id), '', ici));
         b.setAttribute('aria-pressed', a.actives.includes(d.id));
         e.append(b);
       } else if (pris) e.append(h('small.acquise', 'Apprise'));
-      else e.append(bouton(r || 'Apprendre', () => faire(C.apprendre(x, a.id, d.id), d.nom + ' appris.', ici), r ? '' : 'principal', !!r));
+      else e.append(bouton(r || 'Apprendre', () => faire(C.apprendre(x, a.id, d.id), d.nom + ' appris.', ici), '', !!r));
       return e;
     };
     const NOMS = { basique: 'Basique', avancee: 'Avancée', experte: 'Experte', elite: 'Élite', ultime: 'Ultime' };
     const refusR = C.refusRecyclage(x, a);
     return h('section.arbre',
-      o().ameliorations && h('div', h('h2', 'Améliorations de fond', h('small', `${pluriel(p.plus, 'point')} · un tous les ${k().niveaux.tousLes} niveaux`)), h('div.plus', ...Object.keys(k().ameliorations).map(n => {
+      o().ameliorations && h('div', h('h2', 'Améliorations de fond', h('small', `${pluriel(p.plus, 'point')} à dépenser, un de plus tous les ${k().niveaux.tousLes} niveaux`)), h('div.plus', ...Object.keys(k().ameliorations).map(n => {
         const r = Agents.refusAmelioration(a, n, k(), o()),
           b = bouton('', () => faire(C.ameliorer(x, a.id, n), Rpg.NOMS_PLUS[n] + '.', ici), '', !!r);
-        b.append(h('b', Rpg.NOMS_PLUS[n]), h('small', `${a.plus[n] || 0} sur ${k().ameliorations[n].max} · ${(a.plus[n] || 0) >= k().ameliorations[n].max ? 'au maximum' : 'coûte ' + pluriel(k().ameliorations[n].cout, 'point')}`));
+        b.append(h('b', Rpg.NOMS_PLUS[n]), h('small', `${a.plus[n] || 0} sur ${k().ameliorations[n].max}, ${(a.plus[n] || 0) >= k().ameliorations[n].max ? 'au maximum' : 'coûte ' + pluriel(k().ameliorations[n].cout, 'point')}`));
         return b;
       }))),
-      o().aptitudes && h('div', h('h2', 'Aptitudes', h('small', `${pluriel(p.aptitudes, 'point')} · ${a.actives.length} active(s) sur ${Agents.maxActives(a, k(), o())}`)),
+      o().aptitudes && h('div', h('h2', 'Aptitudes', h('small', `${pluriel(p.aptitudes, 'point')} à dépenser, ${a.actives.length} active${a.actives.length > 1 ? 's' : ''} sur ${Agents.maxActives(a, k(), o())}`)),
         segments(Object.entries(FAMILLES), famille, f => { famille = f; ici(); }),
         h('div.paliers', ...PALIERS.map(q => { const l = Object.values(APTITUDES).filter(d => d.famille === famille && d.palier === q); return l.length ? h('div', h('h3', NOMS[q], h('small', 'niveau ' + Agents.niveauPalier(a, q, k(), o()))), ...l.map(carte)) : null; })),
-        h('p.recycler', bouton('Tout réapprendre · ' + euros(k().economie.recyclage), () => { if (confirm('Oublier toutes les aptitudes et récupérer les points ?')) faire(C.recycler(x, a.id), 'Points rendus.', ici); }, '', !!refusR), refusR && h('small', ' ' + refusR))));
+        h('p.recycler', bouton('Tout réapprendre, ' + euros(k().economie.recyclage), () => Duel.demander('Oublier toutes les aptitudes ?', `${Agents.nomCourt(a)} récupère tous ses points d’aptitude. Prix : ${euros(k().economie.recyclage)}.`, 'Tout oublier', () => faire(C.recycler(x, a.id), 'Points rendus.', ici)), '', !!refusR), refusR && h('small', ' ' + refusR))));
   }
   function entrainement() {
     const a = courant();
     choisi = a.id;
-    cadre('Entraînement', h('main.fiche', choixAgent(entrainement, q => { const p = Agents.points(q, k(), o()); return `Niv. ${q.niveau}` + (p.aptitudes + p.plus > 0 ? ` · ${p.aptitudes + p.plus} pt` : ''); }), arbre(a, entrainement)));
+    cadre('Entraînement', h('main.fiche', choixAgent(entrainement, q => { const p = Agents.points(q, k(), o()); return `Niv. ${q.niveau}` + (p.aptitudes + p.plus > 0 ? `, ${p.aptitudes + p.plus} pt` : ''); }), arbre(a, entrainement)));
   }
 
   // ---------- clinique ----------
@@ -444,9 +445,9 @@ const Salles = (() => {
           const pose = a.implants[place] === d.id,
             r = pose ? 'En place' : C.refusImplant(x, a, d.id, place),
             s = !pose && suivi(d),
-            e = carteEffet(d, `Capacité ${d.cap} · niveau ${d.niveau}`, pose ? '.pris' : r ? '.ferme' : '');
+            e = carteEffet(d, `Capacité ${d.cap}, niveau ${d.niveau}`, pose ? '.pris' : r ? '.ferme' : '');
           if (s) e.append(h('p.apres', s));
-          e.append(bouton(r || 'Installer · ' + euros(C.coutImplant(x, a, d.id, place)), () => { if (!actuel || confirm(`Remplacer ${actuel.nom} par ${d.nom} ? L’ancien est détruit.`)) faire(C.implanter(x, a.id, d.id, place), d.nom + ' installé.', ici); }, r ? '' : 'principal', !!r));
+          e.append(bouton(r || 'Installer, ' + euros(C.coutImplant(x, a, d.id, place)), () => { const poser = () => faire(C.implanter(x, a.id, d.id, place), d.nom + ' installé.', ici); actuel ? Duel.demander(`Remplacer ${actuel.nom} ?`, `${d.nom} prend sa place. L’ancien implant est détruit.`, 'Remplacer', poser) : poser(); }, '', !!r));
           return e;
         }))));
   }
@@ -460,7 +461,7 @@ const Salles = (() => {
   function infirmerie() {
     const x = c(),
       l = x.agents.filter(a => a.indispo || a.chirurgie);
-    cadre('Infirmerie', h('main.liste.large', h('p.note', `Blessé : ${pluriel(k().soins.blesse, 'mission')} de repos. Relevé après être tombé : ${pluriel(k().soins.grave, 'mission')}. Les missions des autres font passer le temps.`), l.length ? h('div.agents', ...l.map(a => h('article.agent', h('div.portrait', portrait(a)), h('div.agentTexte', h('b', Agents.nomComplet(a)), h('span', texteEtat(a))), h('div.agentActions', a.indispo > 0 && bouton('Soigner maintenant · ' + euros(C.prixSoin(x, a)), () => faire(C.soigner(x, a.id), Agents.nomCourt(a) + ' est sur pied.', infirmerie), 'principal', x.budget < C.prixSoin(x, a)))))) : h('p.vide', 'Tous les lits sont libres.'),
+    cadre('Infirmerie', h('main.liste.large', h('p.note', `Blessé : ${pluriel(k().soins.blesse, 'mission')} de repos. Relevé après être tombé : ${pluriel(k().soins.grave, 'mission')}. Les missions des autres font passer le temps.`), l.length ? h('div.agents', ...l.map(a => h('article.agent', h('div.portrait', portrait(a)), h('div.agentTexte', h('b', Agents.nomComplet(a)), h('span', texteEtat(a))), h('div.agentActions', a.indispo > 0 && bouton('Soigner, ' + euros(C.prixSoin(x, a)), () => faire(C.soigner(x, a.id), Agents.nomCourt(a) + ' est sur pied.', infirmerie), '', x.budget < C.prixSoin(x, a)))))) : h('p.vide', 'Tous les lits sont libres.'),
       x.etape === 'libre' && l.length > 0 && bouton('Attendre une semaine', () => { const n = C.attendre(x); faire(n, 'Une semaine passe. ' + n.join(' '), infirmerie); })));
   }
   function detente() {
@@ -482,7 +483,7 @@ const Salles = (() => {
     const prix = C.prixRecrue(x, a),
       plein = x.agents.length >= k().effectif.agentsMax;
     return h('article.candidat.' + a.rarete, h('div.portrait', portrait(a)), h('h3', Agents.nomComplet(a)), h('p', pastille(a), ` Niveau ${a.niveau}`), h('div.effets', ...a.traits.map(t => carteEffet(TRAITS[t], '', POL[TRAITS[t].pol])), !a.traits.length && h('p.note', 'Aucun trait particulier. Fiable, donc.')),
-      bouton(plein ? 'Caserne pleine' : `Engager · ${euros(prix)}`, () => { const n = C.recruter(x, a.cle); faire(n, n && Agents.nomComplet(n) + ' rejoint la cellule.', ici); }, 'principal', plein || x.budget < prix));
+      bouton(plein ? 'Caserne pleine' : `Engager, ${euros(prix)}`, () => { const n = C.recruter(x, a.cle); faire(n, n && Agents.nomComplet(n) + ' rejoint la cellule.', ici); }, '', plein || x.budget < prix));
   }
   function recrutement() {
     const x = c(),
@@ -519,7 +520,7 @@ const Salles = (() => {
     machine.querySelector('.pupitre').append(...[
       bouton(caches.length ? 'Actionner la pince' : 'Plus de capsule', tirer, 'principal grand', !caches.length),
       caches.length > 0 && bouton('Tout ouvrir sans animation', () => { for (const a of caches) C.reveler(x, a.cle); QG.sauver(); recrutement(); }),
-      o().aveugle && bouton('Tirage à l’aveugle · ' + euros(k().prixRecrues.aveugle), () => { if (!confirm('Payer d’avance pour un agent inconnu, engagé d’office ?')) return; const a = C.tirerAveugle(x); if (a) Sons.jouer(a.rarete); faire(a, a && `${Agents.nomComplet(a)} (${Agents.RARETES[a.rarete].nom.toLowerCase()}) rejoint la cellule.`, recrutement); }, '', x.budget < k().prixRecrues.aveugle || x.agents.length >= k().effectif.agentsMax)].filter(Boolean));
+      o().aveugle && bouton('Tirage à l’aveugle, ' + euros(k().prixRecrues.aveugle), () => Duel.demander('Tirer à l’aveugle ?', `Tu paies ${euros(k().prixRecrues.aveugle)} pour un agent inconnu, engagé d’office.`, 'Payer et tirer', () => { const a = C.tirerAveugle(x); if (a) Sons.jouer(a.rarete); faire(a, a && `${Agents.nomComplet(a)} (${Agents.RARETES[a.rarete].nom.toLowerCase()}) rejoint la cellule.`, recrutement); }), '', x.budget < k().prixRecrues.aveugle || x.agents.length >= k().effectif.agentsMax)].filter(Boolean));
     const total = Object.values(k().raretes).reduce((a, b) => a + b, 0);
     const cartes = vus.map(a => { const e = candidat(x, a, recrutement); e.dataset.cle = a.cle; return e; });
     cadre('Recrut-O-Matic', h('main.recrutement', machine, h('section', h('h2', 'Candidats', h('small', `${pluriel(x.agents.length, 'agent')} sur ${k().effectif.agentsMax}`)), h('p.note', `Regarder est gratuit, engager coûte une fois : pas de salaire. Nouveaux candidats dans ${pluriel(reste, 'mission')}.`), vus.length ? h('div.candidats', ...cartes) : h('p.vide', 'Ouvre une capsule pour voir qui est dedans.'), h('p.note', o().raretes ? 'Chances : ' + Agents.ORDRE.map(r => `${Agents.RARETES[r].nom.toLowerCase()} ${Math.round((k().raretes[r] / total) * 1000) / 10} %`).join(', ') + '. La rareté donne des traits, jamais de PV ni de dégâts d’office.' : ''))));
@@ -528,7 +529,7 @@ const Salles = (() => {
   // ---------- mémorial ----------
   function memorial() {
     const x = c();
-    cadre('Mémorial', h('main.liste.large', x.memorial.length ? h('div.tombes', ...[...x.memorial].reverse().map(m => h('article.tombe', h('div.portrait', portrait(m.agent)), h('h3', Agents.nomComplet(m.agent)), h('p', `${m.agent.matricule} · niveau ${m.agent.niveau} · ${pluriel(m.agent.stats.missions, 'mission')}`), h('p.epitaphe', m.epitaphe), h('small', `Semaine ${m.semaine}, ${m.mission}. Tombé face à : ${m.cause}.`), m.proches?.length > 0 && h('p.regrette', `Regretté par ${m.proches.join(', ')}.`), m.titres.length > 0 && h('p.titres', ...m.titres.map(t => h('span', t))), h('details', h('summary', 'Sa fiche'), ...[...m.agent.traits, ...m.agent.acquis].map(t => carteEffet(TRAITS[t])), h('ol.chrono', ...[...m.agent.historique].reverse().map(e => h('li', h('small', 'Semaine ' + e.s), e.t))))))) : h('p.vide', 'Le mur est vide. Continuez comme ça.')));
+    cadre('Mémorial', h('main.liste.large', x.memorial.length ? h('div.tombes', ...[...x.memorial].reverse().map(m => h('article.tombe', h('div.portrait', portrait(m.agent)), h('h3', Agents.nomComplet(m.agent)), h('p', `Niveau ${m.agent.niveau}, ${pluriel(m.agent.stats.missions, 'mission')}`), h('p.epitaphe', m.epitaphe), h('small', `Semaine ${m.semaine}, ${m.mission}. Tombé face à : ${m.cause}.`), m.proches?.length > 0 && h('p.regrette', `Regretté par ${m.proches.join(', ')}.`), m.titres.length > 0 && h('p.titres', ...m.titres.map(t => h('span', t))), h('details', h('summary', 'Sa fiche'), ...[...m.agent.traits, ...m.agent.acquis].map(t => carteEffet(TRAITS[t])), h('ol.chrono', ...[...m.agent.historique].reverse().map(e => h('li', h('small', 'Semaine ' + e.s), e.t))))))) : h('p.vide', 'Le mur est vide. Continuez comme ça.')));
   }
   return { base, operations, caserne, fiche, armurerie, atelier, entrainement, clinique, infirmerie, detente, recrutement, memorial, oublier, portrait, carteEffet, POL, segments, statsAgent, arbre, choisir: id => (choisi = id) };
 })();

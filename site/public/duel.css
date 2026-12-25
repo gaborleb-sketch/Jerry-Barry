@@ -524,3 +524,76 @@ body.mobile.gameScreen{height:100dvh;min-height:0;display:flex;flex-direction:co
 }
 @media (hover:none){.duel.gameScreen #app .boardShell{touch-action:none}}
 .mobile #app :is(.quiJoue,.geste) small{color:var(--blanc);opacity:1}
+
+/* ---------- missions de campagne : même écran, avec les noms, le stress et les objectifs ---------- */
+.duel #app.gameScreen .boardShell.carteMission{width:min(100%,calc(64dvh*var(--w)/var(--h)))}
+.duel #app .stress{display:block;width:100%;max-width:52px;height:5px;background:#0b131966;margin-top:3px}
+.duel #app .stress i{display:block;height:100%;width:var(--v);background:var(--blanc)}
+.duel #app .stress.haut i{background:var(--jaune)}
+.duel #app .score:has(.titreMission){grid-template-columns:1fr}
+.duel #app .titreMission{text-align:center;white-space:normal!important}
+.duel #app .conseil{background:var(--jaune);color:var(--encre);border-radius:0;padding:12px;margin:0;font-size:var(--t2);line-height:1.35}
+.duel #app .conseil>b{font:400 var(--t3)/1.1 var(--titre)}
+.duel #app .conseil p{margin:4px 0 10px}
+.duel #app .conseil div{display:flex;gap:4px;flex-wrap:wrap}
+.duel #app .conseil button{font-size:var(--t2);min-height:44px;padding:8px 14px;color:var(--encre)}
+.duel #app .conseil button.primary{background:var(--encre);color:var(--blanc)}
+.duel #app .infosAgent{font-size:var(--t1);line-height:1.4;margin:0;display:grid;gap:4px}
+.duel #app .infosAgent p{margin:0}
+.duel #app .infosAgent :is(.alerte,.lienCombat){color:inherit;border:0;padding:0}
+.duel #app .infosAgent .alerte{font-weight:700}
+.duel #app .barreStress{background:#0b131940;border-radius:0;margin:0;--s:var(--blanc);color:inherit}
+.duel #app .barreStress i{opacity:.35}
+.duel #app .barreStress[data-palier="3"]{--s:var(--jaune)}
+.duel #app .barreStress span{padding:4px 8px;font-size:var(--t1);font-weight:700;color:inherit}
+.duel #app .actions .boutonRpg{border:0;background:var(--blanc);color:var(--encre)}
+.duel #app .actions .boutonRpg:is(.secours,.objectif):not(:disabled){background:var(--jaune)}
+.duel #app .actions .boutonRpg.on{background:var(--encre);color:var(--blanc);outline:0}
+.duel #app .actions .boutonRpg small{opacity:1}
+.duel #app .ap .perso{background:var(--jaune)!important;outline:2px solid var(--encre);outline-offset:-5px}
+.duel #app .membre.aTerre{outline:0}
+@media (min-width:1050px) and (orientation:landscape){.duel #app .membre .stress{grid-column:3}}
+@media (orientation:landscape) and (min-width:760px){
+ .duel #app.gameScreen .boardShell.carteMission{width:min(100%,calc((100cqh - 20px)*var(--w)/var(--h) + 20px))}
+}
+.mobile #app.gameScreen .boardShell.carteMission{width:min(100cqw,calc((100cqh - 16px)*var(--w)/var(--h) + 20px))}
+.duelMission.mobile #app .membre .arme{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.duelMission.mobile #app .membre.mort .arme{white-space:normal}
+.mobile #app .feuille .infosAgent,.mobile #app .feuille .barreStress{color:var(--encre)}
+.mobile #app .feuille .barreStress{background:#e8eae9;--s:var(--encre)}
+.mobile #app .feuille .barreStress i{opacity:.25}
+.mobile #app .feuille .barreStress[data-palier="3"]{--s:var(--jaune)}
+.mobile #app .feuille .barreStress[data-palier="3"] i{opacity:1}
+.mobile #app .commande>.conseil{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+@media (orientation:landscape){
+ .mobile #app.gameScreen .boardPane:has(.carteMission){width:min(60vw,calc(100dvh*1.42 - 4px))}
+ .mobile #app.gameScreen:has(.carteMission) .barre{left:min(60vw,calc(100dvh*1.42 - 4px))}
+ .mobile #app .commande>.conseil{left:auto;width:calc(100vw - min(60vw,calc(100dvh*1.42 - 4px)))}
+}
+.mobile #app.gameScreen .boardPane.loupe{align-items:flex-start;justify-content:flex-start;overflow:hidden}
+.mobile #app.gameScreen .boardPane.loupe .boardShell{flex:none;max-width:none}
+.duel #app .vie b{font:700 14px/1 var(--texte)}
+.mobile #app .tuile.aptitude b{line-height:1.05;overflow-wrap:normal;hyphens:auto}
+.duelMission.mobile #app .zone .geste b{font-size:16px}
+.duelMission.mobile #app .zone .geste small{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.1}
+.duelMission #app .tour .ap{grid-column:1/-1}
+.duelMission #app .titreMission{font-size:19px}
+@media (max-height:600px) and (orientation:portrait){.duelMission.mobile #app .zone{height:50px}}
+@media (orientation:landscape){
+ .duelMission.mobile #app .tuiles{--tuile:45px}
+ .duelMission.mobile #app .tuile>svg{height:15px}
+ .duelMission.mobile #app .membre .actor{width:32px}
+ .duelMission.mobile #app .membre>b{font-size:14px}
+ .duelMission.mobile #app.gameScreen .commande{gap:4px}
+ .mobile #app .quiJoue h1{font-size:21px}
+}
+@media (max-width:380px){.mobile #app .quiJoue h1{font-size:21px}}
+.fenetre :is(input,textarea){width:100%;font:400 var(--t2)/1.4 var(--texte);color:var(--encre);background:#e8ebe9;border:0;border-radius:2px;padding:10px 12px;min-height:44px;margin-top:10px}
+.fenetre textarea{min-height:140px}
+.fenetre .lignes{white-space:pre-line;overflow-wrap:anywhere}
+@media (max-width:480px){.mobile.duelMission #app .quiJoue h1{font-size:21px}}
+.mobile #app .barre .ap:has(b:nth-child(4)) b{width:13px;height:16px}
+@media (orientation:landscape){.duelMission.mobile #app .quiJoue h1{font-size:19px}}
+/* sur ordinateur, finir le tour reste visible même quand l'agent a beaucoup d'aptitudes */
+.duelMission:not(.mobile) #app .commande>.cloture{position:sticky;bottom:-8px;z-index:4;padding:8px 0;background:var(--rouge)}
+.duelMission[data-camp=J]:not(.mobile) #app .commande>.cloture{background:var(--bleu)}

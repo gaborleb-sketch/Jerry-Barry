@@ -58,7 +58,7 @@ const Laboratoire = (() => {
   function cadre(...contenu) {
     Ecran.montrer(
       'qg labo campJ',
-      QG.entete('Laboratoire', 'Tout est permis, rien n’est enregistré', bouton('Quitter', QG.menu)),
+      QG.entete('Laboratoire', 'Tout est permis, rien n’est enregistré', bouton('Quitter', QG.menu, 'discret')),
       Salles.segments(VOLETS, volet, v => { volet = v; ouvrir(); }),
       ...contenu
     );
@@ -74,7 +74,7 @@ const Laboratoire = (() => {
       const r = Archetypes.construire(L, id);
       choisi = Campagne.inscrire(L, r.agent).id;
       if (L.escouade.length < Campagne.cfg(L).effectif.escouadeMax) L.escouade.push(choisi);
-      if (r.refus.length) alert('Non appliqué avec les réglages actuels :\n' + r.refus.join('\n'));
+      if (r.refus.length) Duel.informer('Agent créé, mais incomplet', 'Refusé par les réglages actuels :\n' + r.refus.join('\n'));
     });
     const hasard = rester(rarete => {
       choisi = Campagne.inscrire(L, Agents.generer(Agents.alea(L), { cfg: Campagne.cfg(L), o: L.options, rarete, faction: L.faction })).id;
@@ -88,7 +88,7 @@ const Laboratoire = (() => {
           h('h2', 'Tirer au hasard'),
           h('div.rangee', ...Agents.ORDRE.map(r => bouton(Agents.RARETES[r].nom, () => hasard(r), 'rarete ' + r, plein))),
           plein && h('p.note', 'Dix agents au plus. Retires-en un pour continuer.'),
-          h('p', bouton('Repartir de zéro', () => { if (confirm('Effacer les agents du laboratoire ?')) { neuf(); ouvrir(); } }), ' ', bouton('Ouvrir la base d’essai', () => { QG.dire(''); Salles.base(); }))),
+          h('p', bouton('Repartir de zéro', () => Duel.demander('Effacer les agents du laboratoire ?', 'Les cinq agents de départ reviennent.', 'Effacer', () => { neuf(); ouvrir(); })), ' ', bouton('Ouvrir la base d’essai', () => { QG.dire(''); Salles.base(); }))),
         h('section', h('h2', 'Agents d’essai', h('small', pluriel(L.agents.length, 'agent'))),
           h('div.choixAgent', ...L.agents.map(x => { const b = bouton('', () => { choisi = x.id; ouvrir(); }); b.setAttribute('aria-pressed', x.id === choisi); b.append(Salles.portrait(x, true), h('span', Agents.nomCourt(x), h('small', 'Niv. ' + x.niveau))); return b; })),
           a && editeur(a))
@@ -129,7 +129,7 @@ const Laboratoire = (() => {
       h('h3', 'Inspecteur', h('small', 'Touche une ligne pour voir d’où vient chaque point')), Salles.statsAgent(a),
       h('p.rangee', bouton('Fiche complète', () => { Salles.choisir(a.id); Salles.fiche(); }), bouton('Copier la construction', async () => {
         const texte = JSON.stringify({ rarete: a.rarete, niveau: a.niveau, traits: a.traits, aptitudes: a.aptitudes, plus: a.plus, implants: a.implants, w: a.w, wm: a.wm, armure: a.armure, am: a.am, inv: a.inv });
-        try { await navigator.clipboard.writeText(texte); alert('Copié.'); } catch { prompt('Construction :', texte); }
+        try { await navigator.clipboard.writeText(texte); Duel.informer('Construction copiée', 'Colle-la où tu veux.'); } catch { Duel.informer('Construction à copier', texte); }
       }), bouton('Retirer cet agent', rester(() => { L.agents = L.agents.filter(x => x !== a); L.escouade = L.escouade.filter(x => x !== a.id); }), 'danger', L.agents.length < 2)));
   }
 
@@ -173,7 +173,7 @@ const Laboratoire = (() => {
     }
   }
   function lancer() {
-    if (!L.escouade.length) return alert('Choisis au moins un agent dans l’onglet Combat.');
+    if (!L.escouade.length) return Duel.informer('Aucun agent choisi', 'Touche au moins un agent sous « Escouade ».');
     L.difficulte = essai.ia;
     L.tableau = [missionEssai()];
     photo = garder();
@@ -269,21 +269,21 @@ const Laboratoire = (() => {
     cadre(h('main.liste.large', h('h2', 'Simulateur de recrutement'), h('p.note', 'Tire des recrues avec les vraies règles et compare aux chances annoncées. Rien n’est ajouté à une campagne.'),
       h('div.rangee', ...[100, 1000, 10000].map(n => bouton(n.toLocaleString('fr-FR') + ' recrues', () => { simulation = simulerRecrues(n, (L.graine = (L.graine * 31 + n) | 0), k, L.options); recrues(); }, 'principal'))),
       t && h('div.simulation',
-        h('div', h('h3', 'Raretés'), ...Agents.ORDRE.map(r => { const b = h('div.barre.' + r, h('span', Agents.RARETES[r].nom), h('i'), h('b', pc(t.raretes[r], t.n)), h('small', `prévu ${pc(k.raretes[r], total)} · ${(t.nombre[r] / Math.max(1, t.raretes[r])).toFixed(2).replace('.', ',')} trait(s)`)); b.style.setProperty('--v', (t.raretes[r] / t.n) * 100 + '%'); return b; }),
+        h('div', h('h3', 'Raretés'), ...Agents.ORDRE.map(r => { const b = h('div.barre.' + r, h('span', Agents.RARETES[r].nom), h('i'), h('b', pc(t.raretes[r], t.n)), h('small', `prévu ${pc(k.raretes[r], total)}, ${(t.nombre[r] / Math.max(1, t.raretes[r])).toFixed(2).replace('.', ',')} trait(s)`)); b.style.setProperty('--v', (t.raretes[r] / t.n) * 100 + '%'); return b; }),
           h('p', `Traits positifs ${pc(t.pol['+'], t.pol['+'] + t.pol['-'] + t.pol['±'])}, négatifs ${pc(t.pol['-'], t.pol['+'] + t.pol['-'] + t.pol['±'])}, à double tranchant ${pc(t.pol['±'], t.pol['+'] + t.pol['-'] + t.pol['±'])}.`), h('p', `Sans aucun trait : ${pc(t.sans, t.n)}.`)),
         h('div', h('h3', 'Traits tirés', h('small', `${Object.keys(t.traits).length} différents`)), h('ol.frequents', ...Object.entries(t.traits).sort((a, b) => b[1] - a[1]).map(([id, n]) => h('li', h('span', TRAITS[id].nom), h('b', pc(n, t.n)))))))));
   }
 
   // ---------- catalogue ----------
   const TABLES = {
-    traits: ['Traits', TRAITS, x => x.famille + (x.rarete ? ' · ' + (Agents.RARETES[x.rarete]?.nom || x.rarete) : '')], aptitudes: ['Aptitudes', APTITUDES, x => `${FAMILLES[x.famille]} · ${x.palier} · ${x.actif ? 'active' : 'passive'}`],
-    implants: ['Implants', IMPLANTS, x => `${EMPLACEMENTS[x.place] || 'Bras'} · niveau ${x.niveau} · capacité ${x.cap}`], modifs: ['Objets et modifications', MODIFS, x => (x.unique ? 'Unique · ' : '') + x.pour.join(', ')], ennemis: ['Ennemis', ENNEMIS, x => (x.elite ? 'Élite' : 'Standard')]
+    traits: ['Traits', TRAITS, x => x.famille + (x.rarete ? ', ' + (Agents.RARETES[x.rarete]?.nom || x.rarete) : '')], aptitudes: ['Aptitudes', APTITUDES, x => `${FAMILLES[x.famille]}, ${x.palier}, ${x.actif ? 'active' : 'passive'}`],
+    implants: ['Implants', IMPLANTS, x => `${EMPLACEMENTS[x.place] || 'Bras'}, niveau ${x.niveau}, capacité ${x.cap}`], modifs: ['Objets et modifications', MODIFS, x => (x.unique ? 'Unique, ' : '') + x.pour.join(', ')], ennemis: ['Ennemis', ENNEMIS, x => (x.elite ? 'Élite' : 'Standard')]
   };
   function catalogue() {
     const [, table, sous] = TABLES[filtres.genre],
       zone = h('div.effets'),
       compte = h('small');
-    const familles = [...new Set(Object.values(table).map(x => sous(x).split(' · ')[0]))];
+    const familles = [...new Set(Object.values(table).map(x => sous(x).split(', ')[0]))];
     const remplir = () => {
       const l = Object.entries(table).map(([id, x]) => ({ id, ...x })).filter(x => (!filtres.famille || sous(x).startsWith(filtres.famille)) && (x.nom + ' ' + (filtres.genre === 'ennemis' ? x.role : Effets.texte(x).join(' '))).toLowerCase().includes(filtres.texte.toLowerCase()));
       compte.textContent = `${l.length} sur ${Object.keys(table).length}`;
@@ -326,7 +326,7 @@ const Laboratoire = (() => {
     const redessiner = () => { const y = Ecran.racine.scrollTop, ouverts = [...Ecran.racine.querySelectorAll('.groupe[open]')].map(e => e.dataset.g); QG.sauver(); (c.essai ? ouvrir : () => reglages(c, retour))(); for (const g of ouverts) Ecran.racine.querySelector(`.groupe[data-g="${g}"]`)?.setAttribute('open', ''); Ecran.racine.scrollTop = y; };
     function appliquer(nouveau) {
       const e = Equilibrage.valider(nouveau);
-      if (e.length) alert('Réglage refusé :\n' + e.join('\n'));
+      if (e.length) Duel.informer('Réglage refusé', e.join('\n'));
       else c.reglages = Equilibrage.differences(Equilibrage.DEFAUTS, Equilibrage.fusion(Equilibrage.DEFAUTS, nouveau));
       redessiner();
       return !e.length;
@@ -349,9 +349,9 @@ const Laboratoire = (() => {
       h('h2', 'Préréglages'), h('div.rangee', ...Object.entries(Equilibrage.PREREGLAGES).map(([k, p]) => { const b = bouton('', () => { c.preset = k; c.options = { ...p.options }; redessiner(); }, '', bloque); b.append(h('b', p.nom), h('small', p.detail)); b.setAttribute('aria-pressed', c.preset === k && JSON.stringify(c.options) === JSON.stringify({ ...p.options })); return b; })),
       h('h2', 'Systèmes'), h('div.options', ...Object.entries(Equilibrage.OPTIONS).map(([k, nom]) => { const l = document.createElement('label'); l.className = 'option'; const i = document.createElement('input'); Object.assign(i, { type: 'checkbox', checked: !!c.options[k], disabled: bloque }); i.onchange = () => { c.options[k] = i.checked; redessiner(); }; l.append(i, h('span', nom)); return l; })),
       h('h2', 'Valeurs', h('small', 'Un champ jaune a été changé')), ...Object.keys(GROUPES).map(g => { const d = document.createElement('details'); d.className = 'groupe'; d.dataset.g = g; d.append(h('summary', GROUPES[g], c.reglages[g] ? h('small', 'modifié') : ''), h('div.grille', ...champs(v[g], Equilibrage.DEFAUTS[g]))); return d; }),
-      h('p.rangee', bouton('Valeurs par défaut', () => { if (confirm('Remettre toutes les valeurs par défaut ?')) { c.reglages = {}; redessiner(); } }, '', bloque || !Object.keys(c.reglages).length),
-        bouton('Copier les réglages', async () => { const t = JSON.stringify({ jeu: 'jerry-barry', format: 1, preset: c.preset, options: c.options, reglages: c.reglages }); try { await navigator.clipboard.writeText(t); alert('Réglages copiés. Colle-les où tu veux.'); } catch { prompt('Réglages :', t); } }),
-        bouton('Importer des réglages', () => { const t = prompt('Colle ici des réglages copiés'); if (!t) return; let d; try { d = JSON.parse(t); } catch { return alert('Ce texte n’est pas un réglage valide.'); } if (d?.jeu !== 'jerry-barry' || typeof d.reglages !== 'object') return alert('Ce texte ne vient pas du jeu.'); if (appliquer(d.reglages)) { for (const k of Object.keys(Equilibrage.OPTIONS)) if (typeof d.options?.[k] === 'boolean') c.options[k] = d.options[k]; if (Object.hasOwn(Equilibrage.PREREGLAGES, d.preset)) c.preset = d.preset; redessiner(); } }, '', bloque)));
+      h('p.rangee', bouton('Valeurs par défaut', () => Duel.demander('Remettre les valeurs par défaut ?', 'Tous les champs modifiés seront perdus.', 'Remettre', () => { c.reglages = {}; redessiner(); }), '', bloque || !Object.keys(c.reglages).length),
+        bouton('Copier les réglages', async () => { const t = JSON.stringify({ jeu: 'jerry-barry', format: 1, preset: c.preset, options: c.options, reglages: c.reglages }); try { await navigator.clipboard.writeText(t); Duel.informer('Réglages copiés', 'Colle-les où tu veux.'); } catch { Duel.informer('Réglages à copier', t); } }),
+        bouton('Importer des réglages', () => Duel.saisir('Importer des réglages', 'Colle ici des réglages copiés.', '', 'Importer', t => { if (!t) return; let d; try { d = JSON.parse(t); } catch { return Duel.informer('Import impossible', 'Ce texte n’est pas un réglage valide.'); } if (d?.jeu !== 'jerry-barry' || typeof d.reglages !== 'object') return Duel.informer('Import impossible', 'Ce texte ne vient pas du jeu.'); if (appliquer(d.reglages)) { for (const k of Object.keys(Equilibrage.OPTIONS)) if (typeof d.options?.[k] === 'boolean') c.options[k] = d.options[k]; if (Object.hasOwn(Equilibrage.PREREGLAGES, d.preset)) c.preset = d.preset; redessiner(); } }, true), '', bloque)));
     if (c.essai) return cadre(contenu);
     QG.dire('');
     QG.cadre('Règles et réglages', contenu);

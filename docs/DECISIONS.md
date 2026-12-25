@@ -170,4 +170,14 @@ La rubrique Équipements regroupe visuellement les armures, les accessoires et l
 - **La glissade suit l'action choisie :** déplacement, ligne à surveiller (8 directions), côté du bouclier (4 directions), ennemi visé.
 - **L'agent joué en dernier est déjà choisi** au début du tour.
 - **Le moins utile est dans « Plus » :** donner, fiche de l'agent, camp adverse, objets au sol, journal, comptes, se rendre.
-- **Aucune règle du jeu ne change.** La campagne et la disposition sur ordinateur ne bougent pas.
+- **Aucune règle du jeu ne change.** La disposition sur ordinateur ne bouge pas.
+
+## 25 décembre 2026 — La même interface dans tous les modes (en test)
+
+- **Demande de Gabin :** l'interface de l'escarmouche partout, « vraiment tous » les modes, puis publication.
+- **Un seul écran de combat.** Les missions passent par `combat()` et `enPoche()` de `duel.js`, comme l'escarmouche. Ce qui change en mission : tour et ennemis restants à la place du score, objectif de la mission, noms des agents, stress, pas d'argent ni de chronomètre.
+- **Couleurs, un rôle chacune :** fond bleu ou rouge = camp qui joue (ou camp de la campagne), blanc = se touche, noir = choisi, jaune = geste attendu, béton = menus neutres. La rareté d'un agent se lit au nombre de losanges, pas à une couleur.
+- **Zoom** sur les cartes dont les cases sont trop petites pour le doigt (moins de 27 px). Vue entière pendant le tour adverse.
+- **Un appui de moins :** « Relever » et les objectifs agissent tout de suite quand une seule cible est possible.
+- **Fenêtres du jeu** à la place des fenêtres du navigateur dans la campagne et pour la ceinture explosive.
+- **Correction, introduction de la campagne :** si tous les agents sont blessés, on peut attendre une semaine ; s'il en manque, la direction envoie des volontaires. Avant, la campagne restait bloquée. Hors introduction, rien ne change.

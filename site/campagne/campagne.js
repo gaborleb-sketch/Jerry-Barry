@@ -91,7 +91,7 @@ const Campagne = (() => {
   const genre = k => (W[k] ? 'arme' : k in ARMURES ? 'armure' : 'objet');
   const NIVEAU_ARMURE = { 'Légère': 1, Lourde: 2 };
   const prixBase = k => W[k]?.p ?? ARMURES[k] ?? prixObjet(k);
-  const nomPiece = p => (p.mod && MODIFS[p.mod].unique ? MODIFS[p.mod].nom : (p.k in ARMURES ? 'Armure ' + p.k.toLowerCase() : nomObjet(p.k)) + (p.mod ? ' · ' + MODIFS[p.mod].nom : ''));
+  const nomPiece = p => (p.mod && MODIFS[p.mod].unique ? MODIFS[p.mod].nom : (p.k in ARMURES ? 'Armure ' + p.k.toLowerCase() : nomObjet(p.k)) + (p.mod ? `, ${MODIFS[p.mod].nom}` : ''));
   const piece = (k, mod, usure) => ({ k, ...(mod ? { mod } : {}), ...(usure > 0 ? { usure } : {}) });
   const meilleur = (c, stat) => Math.min(0, ...c.agents.map(a => Agents.valeur(a, stat, opt(c))));
   const prixAchat = (c, k) => Math.round((prixBase(k) * (100 + meilleur(c, 'achat'))) / 100);
@@ -246,7 +246,8 @@ const Campagne = (() => {
     return accueillir(c, tirer(c));
   }
   // recrues de secours : la direction complète une cellule ruinée jusqu'à son effectif de départ, jamais au-delà
-  const secoursOuvert = c => libre(c) && recrutementOuvert(c) && c.agents.length < cfg(c).effectif.depart && c.budget < Math.min(...c.candidats.map(x => prixRecrue(c, x)));
+  // pendant l'introduction, le recrutement est fermé : sans ces volontaires, perdre ses agents bloquerait la campagne
+  const secoursOuvert = c => libre(c) && c.agents.length < cfg(c).effectif.depart && (!recrutementOuvert(c) || c.budget < Math.min(...c.candidats.map(x => prixRecrue(c, x))));
   function secours(c) {
     if (!secoursOuvert(c)) return null;
     if (!c.agents.length) c.budget = Math.max(c.budget, cfg(c).economie.secoursBudget);
@@ -516,8 +517,10 @@ const Campagne = (() => {
     return notes;
   }
   // attendre : pour laisser guérir. Ni nouvelles recrues ni nouvelles missions, donc rien à gagner à insister.
+  // Pendant l'introduction, seulement quand tout le monde est blessé : sinon la campagne serait bloquée.
+  const attentePossible = c => libre(c) && c.agents.length > 0 && (c.etape === 'libre' || !c.agents.some(disponible));
   function attendre(c) {
-    if (!libre(c) || c.etape !== 'libre') return null;
+    if (!attentePossible(c)) return null;
     return passerSemaine(c);
   }
   function renouvelerTableau(c) {
@@ -802,7 +805,7 @@ const Campagne = (() => {
     VERSION, CLE, CLE_SECOURS, FACTIONS, DIFFICULTES, EFFECTIF, reglagesMission, cfg, creer, inscrire, agent, catalogue, genre, NIVEAU_ARMURE, nomPiece, prixVente, prixAchat, refus, acheter, equiper, ranger, vendre,
     usureAgent, prixReparation, reparer, refusModif, modifier, renouvelerCandidats, renouvelerTableau, prixRecrue, recruter, reveler, tirerAveugle, secoursOuvert, secours,
     renvoyer, surnommer, recrutementOuvert, armurerieOuverte, disponible, etat, basculerEscouade, apprendre, basculerActive, ameliorer, refusRecyclage, recycler, refusImplant,
-    coutImplant, repriseImplant, implanter, prixSoin, soigner, choisirActivite, lien, rapprocher, amis, liens, tousLiens, mentorDe, duo, evenementsPossibles, attendre, repondreEvenement, missionsOuvertes, mission, renseigne,
+    coutImplant, repriseImplant, implanter, prixSoin, soigner, choisirActivite, lien, rapprocher, amis, liens, tousLiens, mentorDe, duo, evenementsPossibles, attentePossible, attendre, repondreEvenement, missionsOuvertes, mission, renseigne,
     reglesRpg, uniteAgent, partir, bilanMission, conclure, migrer, magasin
   };
 })();

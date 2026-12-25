@@ -1,4 +1,4 @@
-// Interface de l'escarmouche (contre Barry, à deux, en ligne, spectateur). La campagne garde la sienne.
+// Interface commune à tous les combats : escarmouche (contre Barry, à deux, en ligne, spectateur) et missions de campagne.
 // Ce fichier n'affiche que l'état du jeu : les règles restent dans regles/regles.js et les boutons d'action
 // sont ceux que le jeu fournit, seulement rangés et renommés.
 // Principe : l'écran prend la couleur du camp qui joue. Jaune = le geste attendu, noir = ce qui est choisi, blanc = possible.
@@ -45,12 +45,15 @@ const Duel = (() => {
   function vie(v) {
     const e = n('span.vie');
     if (!(v.hp > 0)) return e;
-    for (let i = 0; i < pvMax(v); i++) {
+    // au-delà de 4 PV (campagne), un chiffre se lit mieux qu'une rangée de cœurs
+    const nombre = pvMax(v) > 4;
+    if (nombre) e.append(n('b', v.hp < pvMax(v) ? `${v.hp}/${pvMax(v)}` : String(v.hp)), trace('0 0 32 30', `<path d="${COEUR}"/>`));
+    else for (let i = 0; i < pvMax(v); i++) {
       const c = trace('0 0 32 30', `<path d="${COEUR}"/>`);
       if (i >= v.hp - (v.dopeHp || 0)) c.classList.add('vide');
       e.append(c);
     }
-    for (let i = 0; i < (v.dopeHp || 0); i++) {
+    if (!nombre) for (let i = 0; i < (v.dopeHp || 0); i++) {
       const c = trace('0 0 32 30', `<path d="${COEUR}"/>`);
       c.classList.add('bonus');
       e.append(c);
@@ -71,14 +74,25 @@ const Duel = (() => {
       return e;
     });
   }
+  const mission = () => (!net && !replayData && s?.mission) || null;
+  const nomDe = v => (mission() && v.nom) || court(v);
+  // stress d'un agent de campagne : jaune quand il est près de craquer
+  function stress(v) {
+    if (v.rpg?.stress === undefined || !mission()?.rpg?.o.stress) return '';
+    const e = n('span.stress' + (v.rpg.craque || CombatRpg.palier(v.rpg.stress) > 2 ? '.haut' : ''), n('i'));
+    e.style.setProperty('--v', Math.min(100, v.rpg.stress) + '%');
+    e.title = `Stress ${v.rpg.stress}`;
+    return e;
+  }
   // Le numéro reste visible partout : c'est lui qu'on lit sur le plateau.
   function agent(v) {
-    const mort = !alive(v);
+    const mort = !alive(v), etat = v.evacue ? 'Évacué' : v.aTerre ? `À terre, ${pluriel(v.aTerre.reste, 'tour')}` : 'Éliminé';
     return [
       Stick.create({ ...v, watch: null, inv: v.inv || [] }, false),
       n('b', court(v)),
-      n('span.arme', mort ? 'Éliminé' : arme(v)),
+      n('span.arme', mort ? etat : mission() ? v.nom || arme(v) : arme(v)),
       mort ? '' : vie(v),
+      mort ? '' : stress(v),
       mort ? '' : n('span.sac', objets(v))
     ];
   }
@@ -98,6 +112,21 @@ const Duel = (() => {
   function demander(titre, texte, action, f) {
     const d = fenetre(titre, n('p', texte));
     d.append(n('div.reponses', btn('Annuler', () => d.close()), btn(action, () => { d.close(); f(); }, false, 'primary')));
+  }
+  function informer(titre, texte) {
+    const d = fenetre(titre, n('p.lignes', texte));
+    d.append(n('div.reponses', btn('Fermer', () => d.close())));
+  }
+  // demande un texte ; `long` ouvre une zone de plusieurs lignes
+  function saisir(titre, texte, valeur, action, f, long = false) {
+    const champ = n(long ? 'textarea' : 'input'), aide = n('p', texte);
+    champ.value = valeur;
+    champ.setAttribute('aria-label', texte);
+    const d = fenetre(titre, aide, champ),
+      valider = () => { d.close(); f(champ.value); };
+    if (!long) champ.onkeydown = e => e.key === 'Enter' && valider();
+    d.append(n('div.reponses', btn('Annuler', () => d.close()), btn(action, valider, false, 'primary')));
+    champ.focus();
   }
   function regles() {
     const partie = (titre, ...lignes) => [n('h3', titre), n('ul', lignes.map(x => n('li', x)))];
@@ -133,6 +162,11 @@ const Duel = (() => {
         'Minigun : 1, puis 2, puis 3 dégâts. Il repart à 1 à la manche suivante.',
         'Double pistolet : 2 dégâts en surveillance.',
         'Lance-flammes : son feu ignore l’armure et reste 2 tours adverses.'),
+      ...partie('En campagne',
+        'L’objectif est écrit sous le plateau. Il n’y a ni manche ni chronomètre.',
+        'Un agent touché à mort tombe à terre. Amène un allié à côté de lui et touche « Relever » avant la fin du compte.',
+        'Le stress monte avec les coups et les pertes. À fond, l’agent craque et perd son tour.',
+        'Tu peux finir ton tour quand tu veux. Une action personnelle ne sert qu’à l’agent qui l’a gagnée.'),
       ...partie('Le temps',
         'Chronomètre : il ne baisse que pendant les tours du camp qui doit poser ou désamorcer.',
         'Compteur de tours : il baisse à la fin des tours de ce camp. Le temps de réflexion ne compte pas.')
@@ -147,23 +181,29 @@ const Duel = (() => {
         btn('Reprendre la partie', () => d.close(), false, 'primary'),
         btn('Règles', aller(regles)),
         btn('Nouveautés', aller(() => $('notesJB').showModal())),
-        net ? '' : btn('Regarder une partie enregistrée', aller(() => $('replayOpen').onclick()))),
+        net || mission() ? '' : btn('Regarder une partie enregistrée', aller(() => $('replayOpen').onclick()))),
       n('h3', 'Vitesse des effets'),
       choix('Vitesse des effets', [['0.5', 'Lente'], ['1', 'Normale'], ['2', 'Rapide']], $('fxRate').value, k => ($('fxRate').value = k)),
-      btn(net ? 'Quitter le salon' : 'Quitter la partie', aller(quitter), moving, 'discret')
+      btn(net ? 'Quitter le salon' : mission() ? 'Quitter la mission' : 'Quitter la partie', aller(quitter), moving, 'discret')
     );
   }
   function quitter() {
+    if (mission()) return demander('Quitter la mission ?', QG.campagne?.essai ? 'Ce combat d’essai n’est pas enregistré.' : 'Elle est enregistrée. Tu la reprendras depuis le menu de campagne.', 'Quitter la mission', QG.quitterCombat);
     if (net) return demander('Quitter le salon ?', 'Tu pourras y revenir depuis ce navigateur.', 'Quitter le salon', leaveNet);
     if (['matchEnd', 'menu'].includes(s?.stage)) return menu();
     demander('Quitter la partie ?', 'Elle reste enregistrée. Tu pourras la reprendre depuis le menu.', 'Quitter la partie', menu);
   }
 
+  // une mission en une ligne : tour, ennemis restants, renforts
+  function situation(m) {
+    const vagues = (m.renforts || []).map(r => r.tour);
+    return `Tour ${m.tour}, ${pluriel(live(m.ia).length, 'ennemi')}` + (vagues.length ? `, renforts au tour ${Math.max(Math.min(...vagues), m.tour + 1)}` : '');
+  }
   // ---------- barre commune : score, manche, menu ----------
   function barre(app) {
     app.querySelector('.topmsg')?.remove();
-    const score = n('div.score', n('b.J', 'Jerry ' + s.score.J), n('b.B', s.score.B + ' Barry'));
-    score.append(n('small', `Manche ${s.round}, ${names[s.attack]} attaque`));
+    const m = mission(), score = m ? n('div.score', n('b.titreMission', m.nom || 'Mission')) : n('div.score', n('b.J', 'Jerry ' + s.score.J), n('b.B', s.score.B + ' Barry'));
+    score.append(n('small', m ? situation(m) : `Manche ${s.round}, ${names[s.attack]} attaque`));
     const b = n('div.barre', btn('Menu', menuPartie, !!replayData, 'discret'), score);
     if (s.stage === 'play' && !net && !replayData) b.append(btn(paused ? 'Reprendre' : 'Pause', () => $('pause').onclick(), moving, paused ? 'primary' : 'discret'));
     app.prepend(b);
@@ -367,6 +407,7 @@ const Duel = (() => {
     texte.replaceWith(n('b', m[1]), detail ? n('small', detail) : '');
   }
   function but(t) {
+    if (mission()) return CombatRpg.objectif(mission());
     const adv = names[enemy(t)];
     if (s.bomb) return t === s.attack ? `La bombe est posée : empêche ${adv} de la désamorcer.` : 'Désamorce la bombe avec un kit.';
     return t === s.attack ? 'Pose la bombe en A ou en B.' : `Empêche ${adv} de poser la bombe.`;
@@ -374,12 +415,12 @@ const Duel = (() => {
   function ficheAgent(v) {
     const w = statsArme(v), svg = Stick.create({ ...v, watch: null }, false);
     const etats = [!v.loaded && 'Arme à recharger', v.w === 'Minigun' && !v.dog && `Prochain tir : ${Math.min(v.cad + 1, 3)} dégâts`, v.blind && `Aveuglé encore ${pluriel(v.blind, 'tour')}`].filter(Boolean);
-    return n('div.portraitAgent', svg, n('h3', court(v), n('span', arme(v))), vie(v), n('p', `Portée ${w.r}, déplacement ${mobility(v)}`), n('div.sac', objets(v, true)), etats.length ? n('p.etat', etats.join('. ')) : '');
+    return n('div.portraitAgent', svg, n('h3', nomDe(v), n('span', arme(v))), vie(v), n('p', `Portée ${w.r}, déplacement ${mobility(v)}`), n('div.sac', objets(v, true)), etats.length ? n('p.etat', etats.join('. ')) : '');
   }
   function equipe(t, boutons, unites, mienne) {
-    const sec = n('section.bande.camp' + t + (mienne ? '.mienne' : ''), n('h2', names[t], n('small', s.money[t] + ' €')));
+    const sec = n('section.bande.camp' + t + (mienne ? '.mienne' : ''), n('h2', names[t], n('small', mission() ? pluriel(live(t).length, t === mission().camp ? 'agent' : 'ennemi') : s.money[t] + ' €')));
     const liste = n('div.membres');
-    liste.style.setProperty('--n', Math.min(8, Math.max(5, unites.length)));
+    liste.style.setProperty('--n', Math.min(mission() ? 5 : 8, Math.max(5, unites.length)));
     boutons.forEach((b, i) => {
       const v = unites[i];
       if (!v) return;
@@ -396,7 +437,7 @@ const Duel = (() => {
     const plateau = app.querySelector('.layout');
     if (!plateau || plateau.dataset.duel) return;
     plateau.dataset.duel = '1';
-    const jeu = s.stage === 'play', t = jeu ? s.turn : s.shopTeam, moi = net?.team || (jeu && s.ai && !replayData ? 'J' : t),
+    const M = mission(), jeu = s.stage !== 'deploy', t = jeu ? s.turn : s.shopTeam, moi = M ? M.camp : net?.team || (jeu && s.ai && !replayData ? 'J' : t),
       cote = plateau.querySelector('aside'), prendre = sel => cote.querySelector(sel);
     const tour = prendre('.turnPanel'), action = prendre('.actionPanel'), fin = prendre('.endTurn'), rendre = prendre('.surrender'),
       retour = prendre('.undoAction'), journal = prendre('.journalPanel .log'), legende = prendre('.compactLegend .legend'), triche = app.querySelector('.tricheBox'),
@@ -412,11 +453,11 @@ const Duel = (() => {
     plateau.before(camps);
 
     // qui joue, avec quoi, pour quoi faire
-    const pense = jeu && !net && s.ai && t === 'B' && !replayData;
-    const etat = n('section.tour', n('h1', pense ? 'Barry réfléchit' : net && t === net.team ? 'À toi de jouer' : jeu ? `${names[t]} joue` : `${names[t]} se place`));
+    const finie = s.stage === 'missionEnd', pense = jeu && !finie && !net && !replayData && (M ? t === M.ia : s.ai && t === 'B');
+    const etat = n('section.tour', n('h1', finie ? (M.resultat?.victoire ? 'Mission réussie' : 'Mission échouée') : pense ? `${names[t]} réfléchit` : net && t === net.team ? 'À toi de jouer' : jeu ? `${names[t]} joue` : `${names[t]} se place`));
     if (jeu) {
       const pas = tour.querySelector('.ap');
-      pas.append(n('span', s.ap ? pluriel(s.ap, 'action') : 'Plus d’action'));
+      pas.append(n('span', (s.ap ? pluriel(s.ap, 'action') : 'Plus d’action') + (M && current()?.pa > 0 && t === moi ? ` et ${current().pa} pour lui seul` : '')));
       etat.append(pas, n('p', but(t)));
       const c = $('clock'), tc = $('turnclock');
       if (c) etat.append(n('div.temps', c, tc));
@@ -428,7 +469,7 @@ const Duel = (() => {
       }
       const marche = tour.querySelector('.walkCounter');
       if (marche) {
-        marche.querySelector('strong').textContent = `${s.walk.id} se déplace`;
+        marche.querySelector('strong').textContent = `${nomDe(unit(s.walk.id))} se déplace`;
         marche.querySelector('span').textContent = `encore ${pluriel(s.walk.left, 'case')}`;
         marche.querySelector('.walkDots').remove();
         const b = marche.querySelector('button');
@@ -437,7 +478,7 @@ const Duel = (() => {
         etat.append(marche);
       }
       if (paused && !net && !replayData) etat.append(n('p.etat', 'Partie en pause'));
-    } else etat.append(n('p', `Touche un agent, puis une case verte. ${names[enemy(t)]} ne voit rien.`), n('p', but(t)));
+    } else etat.append(n('p', `Touche un agent, puis une case verte.${M ? '' : ` ${names[enemy(t)]} ne voit rien.`}`), n('p', but(t)));
 
     // l'agent choisi et ce qu'il peut faire
     const u = current(), choisi = n('section.elu');
@@ -457,13 +498,15 @@ const Duel = (() => {
         if (mode === 'move') aide.textContent = canStartWalk(u) ? 'Touche une case vert vif. Orange : case surveillée.' : 'Cet agent ne peut plus se déplacer.';
         choisi.append(aide);
       }
-    } else if (jeu && !pense && !replayData) choisi.append(n('p.geste', 'Touche un de tes agents.'));
+    } else if (jeu && !pense && !finie && !replayData) choisi.append(n('p.geste', 'Touche un de tes agents.'));
 
     const suite = n('section.cloture');
     if (jeu) {
-      fin.className = 'terminer' + (fin.disabled ? '' : ' primary');
+      fin.className = 'terminer' + (fin.disabled || (M && s.ap > 0) ? '' : ' primary'); // en mission on peut finir à tout moment : jaune seulement quand il n'y a plus rien à jouer
       rendre.className = 'discret';
-      rendre.onclick = () => demander('Se rendre ?', `${names[s.turn]} perd la manche tout de suite. Ses agents en vie gardent leur équipement.`, 'Se rendre', () => (net ? sendNet({ op: 'surrender' }) : abandon(s.turn)));
+      if (M) rendre.textContent = 'Abandonner la mission';
+      if (M) rendre.onclick = () => demander('Abandonner la mission ?', s.units.some(v => v.aTerre && v.agent) ? 'Tes agents à terre seront perdus. Les autres rentrent, sans la prime.' : 'Tes agents encore debout rentrent avec leur équipement, sans la prime.', 'Abandonner', () => abandon(M.camp));
+      else rendre.onclick = () => demander('Se rendre ?', `${names[s.turn]} perd la manche tout de suite. Ses agents en vie gardent leur équipement.`, 'Se rendre', () => (net ? sendNet({ op: 'surrender' }) : abandon(s.turn)));
       suite.append(fin);
       if (retour) { retour.className = 'discret'; retour.textContent = 'Annuler l’action'; suite.append(retour); }
       suite.append(rendre);
@@ -475,18 +518,22 @@ const Duel = (() => {
 
     const plus = n('section.tiroirs');
     const e = unit(inspected);
-    if (jeu && alive(e) && e !== u) plus.append(n('h2', 'Adversaire observé'), ficheAgent(e));
+    if (jeu && alive(e) && e !== u) plus.append(n('h2', 'Adversaire observé'), ficheAgent(e), prendre('.enemyPanel .infosAgent') || '');
     if (sousPied && !sol) plus.append(sousPied);
     if (sol) {
       sol.querySelector('h3').textContent = 'Au sol';
       plus.append(sol);
     }
     if (jeu) {
-      const j = tiroir('journal', 'Journal'), c = tiroir('comptes', 'Comptes de la manche');
+      const j = tiroir('journal', 'Journal');
       journal.textContent = recit(journal.textContent);
       j.append(journal);
-      comptes(c);
-      plus.append(j, c);
+      plus.append(j);
+      if (!M) {
+        const c = tiroir('comptes', 'Comptes de la manche');
+        comptes(c);
+        plus.append(c);
+      }
     }
     if (legende) {
       const l = tiroir('legende', 'Couleurs du terrain');
@@ -498,9 +545,10 @@ const Duel = (() => {
       salon.querySelector('strong').textContent = `Salon ${net.code}`;
       plus.append(salon);
     }
+    const conseil = plateau.querySelector('.conseil');
     cote.className = 'commande';
-    if (mobile.matches) return enPoche({ app, plateau, cote, camps, etat, choisi, suite, plus, u, t, jeu, pense, terminer: fin, annuler: retour, rendre });
-    cote.replaceChildren(etat, choisi, suite, plus);
+    if (mobile.matches) return enPoche({ app, plateau, cote, camps, etat, choisi, suite, plus, u, t, jeu, pense, terminer: fin, annuler: retour, rendre, conseil, finie });
+    cote.replaceChildren(...[conseil, etat, choisi, suite, plus].filter(Boolean));
   }
 
   // ---------- téléphone : tout le combat sur un seul écran ----------
@@ -518,6 +566,8 @@ const Duel = (() => {
     Recharger: '<path d="M26 16a10 10 0 1 1-4-8M23 2v7h-7"/>',
     Annuler: '<path d="M11 6 4 13l7 7M5 13h14q9 0 9 7t-9 7h-6"/>',
     Plus: '<path d="M6 16h.1M16 16h.1M26 16h.1" stroke-width="6"/>',
+    zoom: '<circle cx="14" cy="14" r="9"/><path d="m21 21 8 8M14 10v8M10 14h8"/>',
+    Terminer: '<path d="M7 4v24M7 6h17l-4 6 4 6H7"/>',
     poing: '<path d="M6 13q0-4 4-4h12q5 0 5 6t-5 10H11q-5-4-5-12ZM12 9v7M17 9v7M22 9v7"/>'
   };
   const trait = k => trace('0 0 32 32', `<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${TRAITS[k]}</g>`);
@@ -535,11 +585,12 @@ const Duel = (() => {
     if (mode !== m) setMode(m, '');
     actionCell(e.x, e.y);
   }
-  function enPoche({ app, plateau, cote, camps, etat, choisi, suite, plus, u, t, jeu, pense, terminer, annuler, rendre }) {
+  function enPoche({ app, plateau, cote, camps, etat, choisi, suite, plus, u, t, jeu, pense, terminer, annuler, rendre, conseil, finie }) {
+    const M = mission();
     const mienne = camps.querySelector('.mienne'), adverse = camps.querySelector('.bande:not(.mienne)');
     camps.remove();
     const joueur = etat.querySelector('h1'), pas = etat.querySelector('.ap'), temps = etat.querySelector('.temps'), marche = etat.querySelector('.walkCounter');
-    const manche = n('small', `Manche ${s.round}, ${s.score.J} à ${s.score.B}`);
+    const manche = n('small', M ? situation(M) : `Manche ${s.round}, ${s.score.J} à ${s.score.B}`);
     app.querySelector('.topmsg')?.remove();
     const icone = (k, nom, f, off, classe = 'discret') => {
       const b = btn('', f, off, 'rond ' + classe);
@@ -554,7 +605,7 @@ const Duel = (() => {
     const rangee = choisi.querySelector('.actions'), portrait = choisi.querySelector('.portraitAgent'), bouclier = choisi.querySelector('.shieldControl');
     const tuiles = n('div.tuiles'), attendus = [], dons = [];
     const libres = [...choisi.querySelectorAll('button')].filter(b => !b.closest('.actions,.watchpad,.shieldPad'));
-    const alerte = [...choisi.querySelectorAll('.muted')].map(x => x.textContent).find(x => /^(AWP|Neutralisé|Stéroïde|Ennemi déjà|Trajet)/.test(x));
+    const alerte = [...choisi.querySelectorAll('.muted')].map(x => x.textContent).find(x => /^(AWP|Neutralisé|Stéroïde|Ennemi déjà|Trajet)/.test(x)) || choisi.querySelector('.infosAgent>.alerte')?.textContent;
     let tir = false;
     for (const b of rangee ? [...rangee.children] : []) {
       const nom = b.querySelector('b')?.textContent || b.textContent;
@@ -566,6 +617,20 @@ const Duel = (() => {
         continue;
       }
       if (/^Donner /.test(nom)) { dons.push(b); continue; }
+      if (b.matches('.boutonRpg')) {
+        // relever, objectif, évacuer : le geste attendu ; aptitudes : une tuile de plus
+        const precisions = [...b.querySelectorAll('small')].map(x => x.textContent);
+        if (!b.matches('.aptitude') && !b.disabled && attendus.length < 2) {
+          b.className = 'primary';
+          b.replaceChildren(n('span', n('b', nom), n('small', precisions[0])));
+          attendus.push(b);
+        } else if (b.matches('.aptitude') || !b.disabled) {
+          b.className = 'tuile aptitude' + (b.classList.contains('on') ? ' on' : '');
+          b.replaceChildren(n('b', nom), n('small', precisions.at(-1)));
+          tuiles.append(b);
+        }
+        continue;
+      }
       const m = { Attaquer: 'shoot', Mordre: 'shoot', Rafale: 'burst', Couteau: 'knife', 'Coup de poing': 'poing' }[nom];
       const titre = nom.startsWith('Surveillance') ? 'Surveiller' : { 'Trousse de soins': 'Soigner', 'Outil de brèche': 'Brèche', 'Ceinture explosive': 'Ceinture', 'Démonter la caisse': 'Démonter', 'Coup de poing': 'Poing' }[nom] || nom;
       let detail = b.querySelector('small')?.textContent || '';
@@ -587,21 +652,24 @@ const Duel = (() => {
       annuler.setAttribute('aria-label', 'Annuler la dernière action');
       tuiles.append(annuler);
     }
+    if (M && terminer && aMoi()) tuiles.append(tuile('Finir', 'le tour', trait('Terminer'), () => terminer.onclick(), moving));
+    if (!pense && (loupe || petitesCases(plateau))) tuiles.append(tuile('Zoom', loupe ? 'tout voir' : 'agrandir', trait('zoom'), () => { loupe = !loupe; render(); }, false, loupe ? 'on' : ''));
     tuiles.append(tuile('Plus', '', trait('Plus'), () => { volet = true; render(); }));
-    tuiles.style.setProperty('--n', Math.max(5, Math.ceil(tuiles.children.length / 2)));
+    tuiles.style.setProperty('--n', tuiles.querySelector('.aptitude') ? 4 : M ? 5 : Math.max(5, Math.ceil(tuiles.children.length / 2)));
 
     // la consigne : une phrase, et le bouton attendu s'il y en a un
     const phrase = n('b'), detail = n('small'), zone = n('div.zone', n('p.geste', phrase, detail)), boutons = n('div.attendus');
     const dire = (a, b = '') => { phrase.textContent = a; detail.textContent = b; };
     const e = unit(inspected), but_ = but(t);
     if (!jeu) {
-      dire('Place tes agents.', 'Touche un agent, puis une case verte.');
+      dire('Place tes agents.', 'Un agent, puis une case verte.');
       valider.className = 'primary';
       valider.textContent = 'Valider';
       boutons.append(valider);
       if (bouclier) tuiles.prepend(bouclier);
     } else if (paused && !net && !replayData) dire('Partie en pause', but_);
-    else if (pense) dire(marche ? marche.querySelector('strong').textContent : 'Barry prépare son coup', but_);
+    else if (finie) dire(but_);
+    else if (pense) dire(marche ? marche.querySelector('strong').textContent : `${names[t]} prépare son coup`, but_);
     else if (net && !aMoi()) dire(netError || (net?.team === t ? 'Un instant…' : 'Attends ton tour.'), but_);
     else if (!alive(u) || !rangee) dire(moving ? '' : 'Touche un de tes agents.', but_);
     else if (mode === 'shield') {
@@ -624,30 +692,40 @@ const Duel = (() => {
       for (const x of c) {
         const b = btn('', () => viser(x, mode), false, 'primary');
         b.append(n('b', court(x)), vie(x));
-        b.setAttribute('aria-label', `Tirer sur ${court(x)}`);
+        b.setAttribute('aria-label', `Tirer sur ${nomDe(x)}`);
         boutons.append(b);
       }
+    } else if (mode === 'aptitude') {
+      const c = Rpg.cibles(u, item);
+      dire({ relever: 'Relever qui ?', interagir: 'Sur quel objectif ?' }[item] || APTITUDES[item]?.nom || '', c.length ? 'Touche la cible, ou une case rouge.' : 'Aucune cible à portée.');
+      if (c.length <= 5) for (const p of c) {
+        const x = s.units.find(v => v.x === p.x && v.y === p.y && !v.evacue && (alive(v) || v.aTerre));
+        boutons.append(btn(!x ? `Case ${String.fromCharCode(65 + p.x)}${p.y + 1}` : x.t === u.t ? nomDe(x) : court(x), () => actionCell(p.x, p.y), false, 'primary'));
+      }
+      zone.classList.toggle('cibles', boutons.children.length > 1);
     } else if (mode !== 'move') {
       dire(alerte || choisi.querySelector('.geste')?.textContent || '');
       for (const b of libres) { if (/^Lancer/.test(b.textContent)) b.textContent = 'Lancer'; boutons.append(b); }
     } else if (alive(e) && e.t !== u.t && !marche) {
-      dire(`${court(e)}, ${arme(e)}`, `Portée ${statsArme(e).r}, déplacement ${mobility(e)}`);
+      dire(`${court(e)}, ${M && e.nom ? e.nom : arme(e)}`, `Portée ${statsArme(e).r}, déplacement ${mobility(e)}`);
       phrase.append(vie(e));
       if (tir && canAttack(u, e, 'shoot')) boutons.append(btn(u.dog ? 'Mordre' : 'Tirer', () => viser(e, 'shoot'), false, 'primary'));
     } else {
-      const reste = marche ? s.walk.left : 0;
-      dire(marche ? `Encore ${pluriel(reste, 'case')} pour ${court(unit(s.walk.id))}.` : canStartWalk(u) ? `Glisse le doigt pour avancer ${court(u)}.` : `${court(u)} ne peut plus bouger.`,
-        alerte || (app.querySelector('.cell.walkNext.walkDanger') ? 'Orange : case surveillée par l’adversaire.' : but_));
+      const reste = marche ? s.walk.left : 0, sol = s.units.find(v => v.aTerre && v.t === u.t);
+      dire(marche ? `Encore ${pluriel(reste, 'case')} pour ${nomDe(unit(s.walk.id))}.` : canStartWalk(u) ? M ? `Glisse pour avancer ${nomDe(u)}.` : `Glisse le doigt pour avancer ${nomDe(u)}.` : `${nomDe(u)} ne peut plus bouger.`,
+        alerte || (sol && !attendus.length ? `${nomDe(sol)} est à terre : va le relever, ${pluriel(sol.aTerre.reste, 'tour')}.` : '') || (app.querySelector('.cell.walkNext.walkDanger') ? 'Orange : case surveillée par l’adversaire.' : but_));
       const stop = marche?.querySelector('button');
       if (stop) { stop.textContent = 'S’arrêter'; stop.className = ''; boutons.append(stop); }
       boutons.append(...attendus);
     }
-    if (terminer && !terminer.disabled) boutons.append(terminer);
+    if (terminer && !terminer.disabled && !M) boutons.append(terminer);
     if (boutons.children.length) zone.querySelector('.geste').after(boutons);
 
     // le volet « Plus »
     const feuille = n('section.feuille', n('div.titreVolet', n('h2', 'Plus'), btn('Fermer', () => { volet = false; render(); })));
     if (portrait) feuille.append(portrait);
+    const infos = choisi.querySelector('.infosAgent');
+    if (infos) feuille.append(infos);
     if (dons.length) {
       const d = n('div.actions', dons);
       d.addEventListener('click', () => (volet = false), true); // avant que le bouton ne redessine l'écran
@@ -660,13 +738,29 @@ const Duel = (() => {
     feuille.append(plus);
     if (jeu) {
       rendre.className = '';
-      if (terminer?.disabled && aMoi()) feuille.append(n('p.note', 'Le tour passe tout seul après 2 actions. Tu ne peux pas le finir avant tant qu’un agent peut bouger.'));
+      if (!M && terminer?.disabled && aMoi()) feuille.append(n('p.note', 'Le tour passe tout seul après 2 actions. Tu ne peux pas le finir avant tant qu’un agent peut bouger.'));
       feuille.append(n('div.cloture', rendre));
     }
     const fond = n('div.voile');
     fond.onclick = () => { volet = false; render(); };
     fond.hidden = feuille.hidden = !volet;
     cote.replaceChildren(mienne, zone, tuiles, fond, feuille);
+    if (conseil && !volet) cote.append(conseil);
+    cadrer(plateau, !pense && !finie && (alive(u) ? u : null));
+  }
+
+  // Zoom : des cases assez grandes pour le doigt, centrées sur l'agent choisi. Vue entière pendant le tour adverse.
+  let loupe = false;
+  const CASE_DOIGT = 36, colonnes = () => largeurCarte();
+  const petitesCases = plateau => (plateau.querySelector('.boardPane, :scope>div')?.clientWidth || innerWidth) / colonnes() < 27;
+  function cadrer(plateau, u) {
+    const vitre = plateau.querySelector('.boardPane') || plateau.firstElementChild, cadre = plateau.querySelector('.boardShell');
+    vitre.classList.toggle('loupe', loupe && !!u);
+    if (!loupe || !u) return;
+    const l = vitre.clientWidth, ht = vitre.clientHeight, w = colonnes() * CASE_DOIGT + 20, hh = hauteurCarte() * CASE_DOIGT + 18;
+    const caler = (centre, dispo, total) => (total <= dispo ? (dispo - total) / 2 : Math.max(dispo - total, Math.min(0, dispo / 2 - centre)));
+    cadre.style.width = w + 'px';
+    cadre.style.translate = `${caler(16 + (u.x + 0.5) * CASE_DOIGT, l, w)}px ${caler(14 + (u.y + 0.5) * CASE_DOIGT, ht, hh)}px`;
   }
 
   // ---------- glisser le doigt ----------
@@ -680,17 +774,19 @@ const Duel = (() => {
     const angle = Math.atan2(dx, -dy), huit = (Math.round(angle / (Math.PI / 4)) + 8) % 8, quatre = ((Math.round(angle / (Math.PI / 2)) + 4) % 4) * 2;
     if (mode === 'watch') return canWatch(u) ? { texte: 'Vers ' + VERS[huit], cases: watchCells(u, huit), faire: () => { previewWatch = huit; render(); } } : null;
     if (mode === 'shield') return { texte: 'Protéger vers ' + VERS[quatre], cases: [...protectedCells(u, quatre)], faire: () => { shieldPreview = quatre; render(); } };
-    if (TIRS.includes(mode)) {
+    if (TIRS.includes(mode) || mode === 'aptitude') {
       const ecart = e => Math.abs(Math.atan2(Math.sin(angle - Math.atan2(e.x - u.x, u.y - e.y)), Math.cos(angle - Math.atan2(e.x - u.x, u.y - e.y))));
-      const c = cibles(u, mode).sort((a, b) => ecart(a) - ecart(b) || dist(u, a) - dist(u, b));
-      if (c.length) return ecart(c[0]) < Math.PI / 6 ? { texte: `Tirer sur ${court(c[0])}`, cases: [key(c[0].x, c[0].y)], faire: () => viser(c[0], mode) } : { texte: 'Personne par là.' };
+      const c = (mode === 'aptitude' ? Rpg.cibles(u, item).map(p => at(p.x, p.y) || p) : cibles(u, mode)).sort((a, b) => ecart(a) - ecart(b) || dist(u, a) - dist(u, b));
+      if (c.length) return ecart(c[0]) < Math.PI / 6 ? { texte: `${mode === 'aptitude' ? 'Viser' : 'Tirer sur'} ${c[0].id ? court(c[0]) : 'cette case'}`, cases: [key(c[0].x, c[0].y)], faire: () => viser(c[0], mode) } : { texte: 'Personne par là.' };
+      if (mode === 'aptitude') return null;
     } else if (mode !== 'move') return null;
     const p = { x: u.x + dirs[quatre][0], y: u.y + dirs[quatre][1] };
-    if (!canStartWalk(u)) return { texte: `${court(u)} ne peut plus bouger.` };
-    if (!walkPaths(u).has(key(p.x, p.y))) return { texte: 'Passage bloqué.' };
+    if (!canStartWalk(u)) return { texte: `${nomDe(u)} ne peut plus bouger.` };
+    // un seul pas : derrière un mur, la case est parfois accessible en faisant le tour, mais pas d'une glissade
+    if (walkPaths(u).get(key(p.x, p.y))?.length !== 1) return { texte: 'Passage bloqué.' };
     const danger = s.units.some(v => v.t !== u.t && alive(v) && v.watch !== null && watchCells(v, v.watch).includes(key(p.x, p.y)));
     return {
-      texte: danger ? 'Attention, case surveillée !' : `${court(u)} avance vers ${VERS[quatre]}`, cases: [key(p.x, p.y)], pas: true, suite: s.walk?.id === u.id,
+      texte: danger ? 'Attention, case surveillée !' : `${nomDe(u)} avance vers ${VERS[quatre]}`, cases: [key(p.x, p.y)], pas: true, suite: s.walk?.id === u.id,
       faire: () => { if (mode !== 'move') setMode('move', ''); actionCell(p.x, p.y); }
     };
   }
@@ -763,7 +859,7 @@ const Duel = (() => {
     if (moving || !aMoi()) return;
     const t = s.turn, u = unit(selected);
     if (alive(u) && u.t === t) return void (dernier[t] = u.id);
-    const v = [unit(s.walk?.id), unit(dernier[t]), ...live(t)].find(x => alive(x) && x.t === t);
+    const v = [unit(s.walk?.id), unit(dernier[t]), ...live(t)].find(x => alive(x) && x.t === t && !x.epuise);
     if (v) { selected = v.id; mode = 'move'; previewWatch = shieldPreview = null; }
   }
 
@@ -782,6 +878,12 @@ const Duel = (() => {
     document.querySelector('meta[name=theme-color]').content = fond;
   }
 
+  // les noms et les petites étiquettes du plateau dépendent de la taille réelle des cases, connue seulement ici
+  function ajusterPions(app) {
+    const taille = app.querySelector('.board .cell')?.clientWidth || 40;
+    app.querySelector('.board')?.classList.toggle('petitPlateau', taille < 28);
+    if (taille < 46) for (const x of app.querySelectorAll('.nomPion')) x.remove();
+  }
   function brancher() {
     document.body.append($('notesJB'));
     ecouterDoigt();
@@ -789,14 +891,16 @@ const Duel = (() => {
     const dessiner = render, ouvrirMenu = menu;
     render = function () {
       if (aiSimulating) return dessiner.apply(this, arguments);
-      const app = $('app'), duel = !!s && !s.mission, haut = app.querySelector('.commande')?.scrollTop || 0;
+      const app = $('app'), duel = !!s, haut = app.querySelector('.commande')?.scrollTop || 0;
       document.body.classList.toggle('duel', duel);
+      document.body.classList.toggle('duelMission', !!mission());
       document.body.classList.toggle('mobile', duel && mobile.matches);
       if (duel) choisirAgent();
       if (s && s.stage !== etapeAvant) { volet = false; etapeAvant = s.stage; }
       const r = dessiner.apply(this, arguments);
       if (!duel || !s || s.stage === 'menu' || !app.firstChild) return r;
-      peindre(net && !net.joined ? net.team : s.stage === 'play' ? s.turn : ['roundEnd', 'matchEnd'].includes(s.stage) ? s.roundWinner : net ? net.team : s.shopTeam);
+      if (mission()) peindre(s.stage === 'play' ? s.turn : s.stage === 'missionEnd' && !s.mission.resultat?.victoire ? s.mission.ia : s.mission.camp);
+      else peindre(net && !net.joined ? net.team : s.stage === 'play' ? s.turn : ['roundEnd', 'matchEnd'].includes(s.stage) ? s.roundWinner : net ? net.team : s.shopTeam);
       combat(app);
       const triche = app.querySelector('.tricheBox:not(.tiroir)');
       if (triche) {
@@ -805,6 +909,7 @@ const Duel = (() => {
         app.querySelector('.shop')?.append(triche);
       }
       if (!app.querySelector('.barre')) barre(app);
+      if (mission()) ajusterPions(app);
       const salon = app.querySelector(':scope > .netBanner');
       if (salon) {
         salon.querySelector('strong').textContent = `Salon ${net.code}`;
@@ -826,5 +931,5 @@ const Duel = (() => {
       return r;
     };
   }
-  return { brancher, boutique, relais, attente, fin, comptes, regles };
+  return { brancher, boutique, relais, attente, fin, comptes, regles, demander, informer, saisir };
 })();
