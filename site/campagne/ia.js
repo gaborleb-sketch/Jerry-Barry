@@ -26,7 +26,10 @@ const IaCampagne = (() => {
   };
   const PRIX_AGENT = 2;
   const PROCHES = 5;
+  const eveilles = t => live(t).filter(u => !u.dort); // sur une grande carte, un groupe qui dort ne compte pas
   const FATIGUE = 14; // à partir de ce tour l'IA arrête d'être prudente : une mission ne s'éternise pas
+
+  const duree = () => (s.mission?.tour ?? 1) - (s.mission?.reveil || 0);
 
   // cases que chaque ennemi peut toucher après un déplacement, avec les dégâts
   function dangerLarge(foes) {
@@ -176,7 +179,7 @@ const IaCampagne = (() => {
       vus = {},
       choix = [];
     if (premier.op === 'end') return premier;
-    const plans = live('J').length + live('B').length > 12 ? 5 : n.plans; // grosse mêlée : moins de coups, pour rester fluide
+    const plans = eveilles('J').length + eveilles('B').length > 12 ? 5 : n.plans; // grosse mêlée : moins de coups, pour rester fluide
     tous.sort((a, b) => b.v - a.v);
     for (const a of tous) {
       const c = a.id + a.op;
@@ -211,13 +214,13 @@ const IaCampagne = (() => {
     // la mort d'un agent est définitive, celle d'un ennemi non : le camp du joueur n'échange pas un pour un
     const vaut = u => (7 + u.hp * 3 + u.armor * 1.5) * (u.agent ? PRIX_AGENT : 1),
       force = c => live(c).reduce((n, u) => n + vaut(u), 0),
-      foes = live(enemy(t)),
-      own = live(t);
+      foes = eveilles(enemy(t)),
+      own = eveilles(t);
     const sol = c => s.units.filter(u => u.t === c && u.aTerre).reduce((n, u) => n + (u.agent ? PRIX_AGENT : 1) * (2 + 3 / Math.max(1, Math.min(9, ...live(c).map(v => man(u, v))))), 0) + s.units.filter(u => u.t === c && u.evacue).reduce((n, u) => n + vaut(u) + 4, 0); // sortir vaut mieux que rester
     let v = force(t) - force(enemy(t)) + sol(t) - sol(enemy(t)) + (t === s.mission?.camp ? 1 : -1) * avancement();
     if (foes.length && own.length) {
       const routes = routeDistances(foes);
-      v -= Math.min(...own.map(u => routes.get(key(u.x, u.y)) ?? 99)) * ((s.mission?.tour ?? 1) > FATIGUE ? 0.6 : 0.12);
+      v -= Math.min(...own.map(u => routes.get(key(u.x, u.y)) ?? 99)) * (duree() > FATIGUE ? 0.6 : 0.12);
       v += Math.min(6, Math.max(...own.map(u => tactical(u).value))) * 0.5;
     }
     return v + own.filter(u => u.watch !== null).length * 0.3;
@@ -226,8 +229,8 @@ const IaCampagne = (() => {
   // `proches` : n'étudie que les unités les plus proches de l'ennemi (pour imaginer la suite sans ralentir un téléphone)
   function evaluer(n, tous = null, proches = 0) {
     const t = s.turn,
-      own = live(t),
-      foes = live(enemy(t));
+      own = eveilles(t),
+      foes = eveilles(enemy(t));
     let best = null;
     const garder = (a, v) => {
       if (tous) tous.push({ ...a, v });
@@ -235,7 +238,7 @@ const IaCampagne = (() => {
     };
     const but = buts(t);
     if ((!foes.length && !but) || tourFini()) return { op: 'end' };
-    const prudence = (s.mission?.tour ?? 1) > FATIGUE ? 0 : 1,
+    const prudence = duree() > FATIGUE ? 0 : 1,
       large = n.large && prudence ? dangerLarge(foes) : null,
       routes = routeDistances(foes),
       versBut = but && routesFixes(but.cases),

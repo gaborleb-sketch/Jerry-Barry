@@ -142,7 +142,7 @@ const Duel = (() => {
         'Tu ne peux pas passer tant qu’un agent peut se déplacer.',
         'On se déplace en ligne droite, pas en diagonale. On tire dans 8 directions.',
         'Au doigt : glisse pour avancer d’une case. Lève le doigt pour valider, reviens au départ pour annuler.',
-        'Sur téléphone, deux doigts déplacent la vue ou l’éloignent. Touche la mini-carte pour regarder ailleurs.',
+        'Sur téléphone, « Zoom » agrandit les cases : deux doigts déplacent alors la vue, et la mini-carte montre le reste.',
         'Poser ou désamorcer coûte 2 actions, sur le site ou sur la bombe.',
         'Tes alliés ne gênent pas tes tirs. Un ennemi arrête la balle.'),
       ...partie('La bombe et le kit',
@@ -167,6 +167,8 @@ const Duel = (() => {
         'L’objectif est écrit sous le plateau. Il n’y a ni manche ni chronomètre.',
         'Un agent touché à mort tombe à terre. Amène un allié à côté de lui et touche « Relever » avant la fin du compte.',
         'Le stress monte avec les coups et les pertes. À fond, l’agent craque et perd son tour.',
+        'Sur une très grande carte, les ennemis attendent en groupes. Tant qu’ils ne t’ont pas vu, bouger ne coûte rien : touche un endroit et toute l’équipe y va.',
+        'Un groupe se réveille s’il voit un agent à 6 cases, ou s’il entend un tir à 8 cases. Tu joues alors en premier.',
         'Tu peux finir ton tour quand tu veux. Une action personnelle ne sert qu’à l’agent qui l’a gagnée.'),
       ...partie('Le temps',
         'Chronomètre : il ne baisse que pendant les tours du camp qui doit poser ou désamorcer.',
@@ -185,6 +187,8 @@ const Duel = (() => {
         net || mission() ? '' : btn('Regarder une partie enregistrée', aller(() => $('replayOpen').onclick()))),
       n('h3', 'Vitesse des effets'),
       choix('Vitesse des effets', [['0.5', 'Lente'], ['1', 'Normale'], ['2', 'Rapide']], $('fxRate').value, k => ($('fxRate').value = k)),
+      mobile.matches ? n('h3', 'Vue du plateau') : '',
+      mobile.matches ? choix('Vue du plateau', [['entiere', 'Entière'], ['pres', 'Rapprochée']], Camera.reglage(), k => Camera.regler(k)) : '',
       btn(net ? 'Quitter le salon' : mission() ? 'Quitter la mission' : 'Quitter la partie', aller(quitter), moving, 'discret')
     );
   }
@@ -197,6 +201,7 @@ const Duel = (() => {
 
   // une mission en une ligne : tour, ennemis restants, renforts
   function situation(m) {
+    if (enCalme()) return `Personne ne t’a vu, ${pluriel(live(m.ia).length, 'ennemi')}`;
     const vagues = (m.renforts || []).map(r => r.tour);
     return `Tour ${m.tour}, ${pluriel(live(m.ia).length, 'ennemi')}` + (vagues.length ? `, renforts au tour ${Math.max(Math.min(...vagues), m.tour + 1)}` : '');
   }
@@ -496,7 +501,7 @@ const Duel = (() => {
       for (const b of choisi.querySelectorAll('.actions button')) etiqueter(b);
       if (aide && choisi.querySelector('.actions')) {
         aide.className = 'geste';
-        if (mode === 'move') aide.textContent = canStartWalk(u) ? 'Touche une case vert vif. Orange : case surveillée.' : 'Cet agent ne peut plus se déplacer.';
+        if (mode === 'move') aide.textContent = enCalme() ? avisMarche || 'Touche un endroit : toute l’équipe y va. Rouge : ils te verraient.' : canStartWalk(u) ? 'Touche une case vert vif. Orange : case surveillée.' : 'Cet agent ne peut plus se déplacer.';
         choisi.append(aide);
       }
     } else if (jeu && !pense && !finie && !replayData) choisi.append(n('p.geste', 'Touche un de tes agents.'));
@@ -548,6 +553,7 @@ const Duel = (() => {
     }
     const conseil = plateau.querySelector('.conseil');
     cote.className = 'commande';
+    if (fin && enCalme()) fin.hidden = true; // rien à finir : les tours ne passent pas
     if (mobile.matches) return enPoche({ app, plateau, cote, camps, etat, choisi, suite, plus, u, t, jeu, pense, terminer: fin, annuler: retour, rendre, conseil, finie });
     cote.replaceChildren(...[conseil, etat, choisi, suite, plus].filter(Boolean));
   }
@@ -655,13 +661,15 @@ const Duel = (() => {
       annuler.setAttribute('aria-label', 'Annuler la dernière action');
       tuiles.append(annuler);
     }
-    if (M && terminer && aMoi()) tuiles.append(tuile('Finir', 'le tour', trait('Terminer'), () => terminer.onclick(), moving));
+    if (M && terminer && aMoi() && !enCalme()) tuiles.append(tuile('Finir', 'le tour', trait('Terminer'), () => terminer.onclick(), moving));
     if (petitesCases(plateau)) {
       const zones = M ? s.mission.zones.joueur : deployZones[t === s.attack ? 'attack' : 'defense'];
       if (!jeu && !Camera.estToute() && zones.length > 1) tuiles.append(tuile('Zone', 'l’autre', trait('zone'), () => Camera.autreZone(zones)));
       tuiles.append(Camera.estToute() ? tuile('Zoom', 'de près', trait('zoom'), Camera.basculer) : tuile('Carte', 'tout voir', trait('carte'), Camera.basculer));
     }
     tuiles.append(tuile('Plus', '', trait('Plus'), () => { volet = true; render(); }));
+    // hors combat, seulement ce qui sert : le plateau gagne la place
+    if (jeu && enCalme()) for (const b of [...tuiles.children]) if (b.disabled || /^(Déplacer|Surveiller|Annuler|Recharger|Stéroïde)/.test(b.querySelector('b')?.textContent) || b.querySelector('small')?.textContent === 'personne') b.remove();
     tuiles.style.setProperty('--n', tuiles.querySelector('.aptitude') ? 4 : M ? 5 : Math.max(5, Math.ceil(tuiles.children.length / 2)));
 
     // la consigne : une phrase, et le bouton attendu s'il y en a un
@@ -678,7 +686,7 @@ const Duel = (() => {
     else if (finie) dire(but_);
     else if (pense) dire(marche ? marche.querySelector('strong').textContent : `${names[t]} prépare son coup`, but_);
     else if (net && !aMoi()) dire(netError || (net?.team === t ? 'Un instant…' : 'Attends ton tour.'), but_);
-    else if (!alive(u) || !rangee) dire(moving ? '' : 'Touche un de tes agents.', but_);
+    else if (!alive(u) || !rangee) dire(moving ? (enCalme() ? 'L’équipe avance.' : '') : 'Touche un de tes agents.', but_);
     else if (mode === 'shield') {
       dire('Protège quel côté ?');
       zone.classList.add('large');
@@ -717,10 +725,13 @@ const Duel = (() => {
       dire(`${court(e)}, ${M && e.nom ? e.nom : arme(e)}`, `Portée ${statsArme(e).r}, déplacement ${mobility(e)}`);
       phrase.append(vie(e));
       if (tir && canAttack(u, e, 'shoot')) boutons.append(btn(u.dog ? 'Mordre' : 'Tirer', () => viser(e, 'shoot'), false, 'primary'));
+    } else if (enCalme()) {
+      dire(moving ? 'L’équipe avance.' : avisMarche || 'Touche un endroit : toute l’équipe y va.', but_ + ' Rouge : ils te verraient.');
+      boutons.append(...attendus);
     } else {
       const reste = marche ? s.walk.left : 0, sol = s.units.find(v => v.aTerre && v.t === u.t);
       dire(marche ? `Encore ${pluriel(reste, 'case')} pour ${nomDe(unit(s.walk.id))}.` : canStartWalk(u) ? M ? `Glisse pour avancer ${nomDe(u)}.` : `Glisse le doigt pour avancer ${nomDe(u)}.` : `${nomDe(u)} ne peut plus bouger.`,
-        alerte || (sol && !attendus.length ? `${nomDe(sol)} est à terre : va le relever, ${pluriel(sol.aTerre.reste, 'tour')}.` : '') || (app.querySelector('.cell.walkNext.walkDanger') ? 'Orange : case surveillée par l’adversaire.' : but_));
+        alerte || (s.mission?.reveil === s.mission?.tour && s.ap === actionsTour(s.turn) && avisMarche) || (sol && !attendus.length ? `${nomDe(sol)} est à terre : va le relever, ${pluriel(sol.aTerre.reste, 'tour')}.` : '') || (app.querySelector('.cell.walkNext.walkDanger') ? 'Orange : case surveillée par l’adversaire.' : but_));
       const stop = marche?.querySelector('button');
       if (stop) { stop.textContent = 'S’arrêter'; stop.className = ''; boutons.append(stop); }
       boutons.append(...attendus);
@@ -756,6 +767,7 @@ const Duel = (() => {
     filmer(plateau, { u, t, jeu, pense, finie });
   }
 
+  const M_groupes = () => !!mission()?.groupes && !enCalme();
   // Vue rapprochée : ce que la caméra doit montrer (voir camera.js)
   function filmer(plateau, { u, t, jeu, pense, finie }) {
     const mien = !jeu || aMoi(), a = alive(u) ? u : null;
@@ -766,7 +778,9 @@ const Duel = (() => {
       else if (mode === 'watch' && previewWatch !== null) points = watchCells(a, previewWatch).map(c => c.split(',').map(Number)).map(([x, y]) => ({ x, y }));
       points = points?.length ? [a, ...points] : null;
     }
-    Camera.poser(plateau, { u: jeu && !mien ? null : a, t, jeu, mien, points, finie });
+    // très grande carte : tous ceux qui se battent
+    const combat = jeu && M_groupes() ? s.units.filter(v => alive(v) && !v.dort) : null;
+    Camera.poser(plateau, { u: jeu && !mien ? null : a, t, jeu, mien, points, combat, finie });
   }
 
   // ---------- glisser le doigt ----------
@@ -886,12 +900,13 @@ const Duel = (() => {
 
   // sur téléphone, le plateau entier donnerait des cases trop petites pour le doigt : la caméra se rapproche
   const petitesCases = plateau => {
+    if (Math.max(largeurCarte(), hauteurCarte()) > 24) return true; // sans mesurer : chaque mesure coûte cher avec mille cases
     const v = plateau.querySelector('.boardPane') || plateau.firstElementChild;
     return Math.min((v.clientWidth || innerWidth) / largeurCarte(), (v.clientHeight || innerHeight) / hauteurCarte()) < 34;
   };
   // les noms et les petites étiquettes du plateau dépendent de la taille réelle des cases, connue seulement ici
   function ajusterPions(app) {
-    const taille = app.querySelector('.board .cell')?.clientWidth || 40;
+    const taille = Camera.active() ? Camera.lire().k : app.querySelector('.board .cell')?.clientWidth || 40;
     app.querySelector('.board')?.classList.toggle('petitPlateau', taille < 28);
     if (taille < 46) for (const x of app.querySelectorAll('.nomPion')) x.remove();
   }
@@ -931,7 +946,7 @@ const Duel = (() => {
       if (ecran !== ecranAvant) scrollTo(0, 0);
       ecranAvant = ecran;
       const cote = app.querySelector('.commande');
-      if (cote) cote.scrollTop = haut;
+      if (cote && haut) cote.scrollTop = haut;
       return r;
     };
     menu = function () {

@@ -84,6 +84,51 @@ const Missions = (() => {
       sortie: [{ x: 19, y: 4, w: 1, h: 3 }], coeur: { x: 10, y: 4, w: 3, h: 3 }, points: [[17, 1], [17, 9], [12, 1], [11, 8], [7, 8]]
     }
   };
+  // GRANDE CARTE (à l'essai) : ennemis en groupes qui dorment, règle `groupes` de regles/regles.js.
+  // À part des autres : le tirage des missions ne la propose pas.
+  const COMPLEXE = {
+    nom: 'Grand complexe',
+    w: 36,
+    h: 30,
+    segments: [
+      // cour, à l'ouest : trois entrées
+      [9, 0, 9, 5], [9, 7, 9, 14], [9, 16, 9, 24], [9, 26, 9, 30],
+      // bâtiment du milieu : réserve, hall, bureaux
+      [9, 10, 13, 10], [15, 10, 20, 10], [21, 10, 23, 10], [9, 20, 12, 20], [13, 20, 18, 20], [20, 20, 23, 20],
+      [14, 0, 14, 3], [14, 5, 14, 7], [16, 20, 16, 23], [16, 25, 16, 27], [12, 24, 16, 24],
+      // aile est
+      [23, 0, 23, 3], [23, 5, 23, 14], [23, 16, 23, 25], [23, 27, 23, 30],
+      [23, 10, 25, 10], [27, 10, 36, 10], [23, 20, 30, 20], [32, 20, 36, 20], [29, 10, 29, 13], [29, 17, 29, 20], [30, 5, 36, 5], [27, 24, 27, 30]
+    ],
+    caisses: [
+      '3,3', '7,2', '6,8', '2,9', '4,20', '7,22', '3,26', '6,27', '11,2', '11,7', '16,6', '19,2', '20,7', '17,8', '12,13', '12,17', '15,16', '18,13', '20,17',
+      '11,22', '13,27', '18,23', '20,28', '21,24', '25,2', '28,7', '33,7', '26,13', '26,17', '31,12', '31,17', '34,13', '25,22', '29,26', '32,23', '33,28'
+    ],
+    vehicules: [
+      { x: 4, y: 11, w: 3, h: 1, asset: 'truck.svg', name: 'Camionnette de livraison', cells: ['4,11', '5,11', '6,11'] },
+      { x: 6, y: 17, w: 1, h: 2, asset: 'car.svg', name: 'Voiture de service', cells: ['6,17', '6,18'] },
+      { x: 25, y: 7, w: 1, h: 2, asset: 'car.svg', name: 'Voiture de service', cells: ['25,7', '25,8'] },
+      { x: 29, y: 22, w: 3, h: 1, asset: 'van.svg', name: 'Fourgon de maintenance', cells: ['29,22', '30,22', '31,22'] }
+    ]
+  };
+  const GROUPES = [
+    [['recrue', 4, 4], ['recrue', 5, 6]],
+    [['recrue', 16, 2], ['vigile', 18, 4], ['fantassin', 20, 4]],
+    [['fantassin', 16, 14], ['recrue', 19, 15], ['recrue', 16, 18]],
+    [['cogneur', 18, 26], ['grenadier', 21, 26], ['recrue', 19, 22]],
+    [['veteran', 32, 14], ['lourdaud', 33, 16], ['medecin', 34, 15], ['recrue', 31, 15]]
+  ];
+  function grande() {
+    const terminal = (nom, x, y) => ({ genre: 'terminal', nom: 'Terminal ' + nom, x, y, fait: false, cout: 1 });
+    return structuredClone({
+      id: 'grande', type: 'sabotage', difficulte: 2, nom: 'Le grand complexe', objectif: 'Saboter les 3 terminaux.', carteId: 'complexe', recompense: 620, xp: 20, ordres: 3,
+      carte: COMPLEXE, groupes: true, zones: { joueur: [{ x: 0, y: 12, w: 3, h: 6 }], ennemi: [{ x: 35, y: 15, w: 1, h: 1 }] },
+      // réveillé, tout le monde se bat : un garde qui resterait dans son coin bloquerait le retour au calme
+      ennemis: GROUPES.flatMap((g, i) => g.map(([k, x, y]) => ({ ...ennemi(k), x, y, groupe: i + 1, dort: true }))).map(u => (['defenseur', 'prudent'].includes(u.conduite) ? { ...u, conduite: 'soldat' } : u)),
+      renforts: [], points: [terminal('A', 18, 2), terminal('B', 20, 26), terminal('C', 34, 16)], secondaires: [], limite: 40,
+      victoire: [{ type: 'objectifs remplis' }], defaite: [PERTE]
+    });
+  }
   const pistolets = n => Array.from({ length: n }, () => ({ w: 'Pistolet' }));
   // introduction : ils réfléchissent comme les autres, mais n'ont qu'un PV
   const stagiaires = n => Array.from({ length: n }, () => ({ w: 'Pistolet', type: 'stagiaire', nom: 'Stagiaire', mods: { pv: -1 } }));
@@ -257,5 +302,5 @@ const Missions = (() => {
     }
     return structuredClone(m);
   }
-  return { CARTES, ZONES, FORMATS, TYPES, DIFF, SECONDAIRES, PRIMES_SEC, construire, generer };
+  return { CARTES, ZONES, FORMATS, TYPES, DIFF, SECONDAIRES, PRIMES_SEC, construire, generer, grande };
 })();

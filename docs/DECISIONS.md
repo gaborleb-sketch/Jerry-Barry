@@ -190,10 +190,16 @@ La rubrique Équipements regroupe visuellement les armures, les accessoires et l
 - **Ce qui change :** trois caisses du bord disparaissent ; la zone de départ de la défense près de A descend d'une case, celle de l'attaque près de A se décale d'une case vers la gauche. Toujours 16 cases par camp.
 - **À décider par Gabin après essai :** garder le choix, passer tout le monde en 15 × 15, ou revenir en arrière. L'équilibre attaque / défense n'a pas été mesuré.
 
-## 25 décembre 2026 — Une caméra plutôt qu'un plateau plus petit (en test)
+## 25 décembre 2026 — La caméra devient un réglage
 
-- **Demande de Gabin :** même en 15 × 15, c'est trop petit sur téléphone ; et la campagne doit pouvoir avoir des cartes de tailles différentes, même énormes.
-- **On ne montre plus toute la carte.** La taille des cases est fixe et confortable, c'est la vue qui bouge. La même solution vaut pour toutes les tailles de carte.
-- **Un doigt joue, deux doigts regardent.** Quand ce n'est pas à toi de jouer (placement, tour adverse), un doigt déplace aussi la vue.
-- **La vue déplacée à la main reste en place** jusqu'à ce qu'on choisisse ou déplace un agent, ou que le tour change.
-- **Rien de caché :** la mini-carte montre toutes les unités, comme le plateau entier avant ; une flèche signale un ennemi hors de vue qui peut toucher l'agent choisi. Viser montre toujours le tireur et toutes ses cibles.
+- **Avis de Gabin après essai :** la caméra est « un peu galère ». Elle reste possible, mais comme réglage.
+- **« Entière » par défaut** : le plateau s'affiche en entier, comme avant. « Rapprochée » se choisit dans le menu de partie, et le téléphone s'en souvient.
+- **En vue rapprochée :** un doigt joue, deux doigts regardent, la mini-carte montre tout le monde, une flèche signale un ennemi hors de vue qui peut tirer.
+
+## 25 décembre 2026 — Très grande carte : marcher ensemble, se battre par morceaux (en test)
+
+- **Demande de Gabin :** voir ce que donnerait une carte beaucoup plus grande pour l'histoire.
+- **On ne traverse pas 36 cases agent par agent.** Tant que personne ne t'a vu, un toucher fait marcher toute l'équipe et rien ne coûte d'action.
+- **Les ennemis attendent en groupes.** Un seul groupe se bat à la fois, sauf si un tir en réveille un autre. Le combat garde donc sa taille habituelle.
+- **Pas de surprise :** les cases vues par l'ennemi sont rouges, l'équipe s'arrête avant d'y entrer, et tu joues en premier si tu es repéré.
+- **On ne conduit pas la caméra :** elle suit l'équipe, puis se cale sur le combat.

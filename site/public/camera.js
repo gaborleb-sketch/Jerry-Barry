@@ -1,11 +1,23 @@
-// Caméra du combat sur téléphone. Les cases gardent une taille confortable quelle que soit la carte : on ne voit
-// qu'une partie du plateau, la caméra suit l'action, une mini-carte montre le reste.
+// Vue du combat sur téléphone. Trois cas :
+//   - carte ordinaire : le plateau entier, sans caméra (réglage de départ) ;
+//   - très grande carte : des cases de taille habituelle. La vue suit l'équipe, puis se cale seule sur le combat ;
+//   - réglage « Rapprochée » (menu, ou bouton Zoom) : de grandes cases, la vue suit l'agent choisi. Une mini-carte montre le reste.
 // Affichage seulement : aucune règle ici. Appelée par duel.js (`poser` à chaque dessin) et par les animations de
 // déplacement du gabarit (`suivre`).
 //   Un doigt : jouer (duel.js). Deux doigts : déplacer la vue ou l'éloigner. Un doigt quand ce n'est pas à toi : regarder.
 const Camera = (() => {
   const LISIBLE = 34, MAX = 80, MARGE = 3, calme = matchMedia('(prefers-reduced-motion: reduce)');
-  let toute = false; // toute la carte à l'écran
+  const CLE = 'jb-vue';
+  let pres = false; // réglage « Rapprochée », gardé sur l'appareil
+  try { pres = localStorage.getItem(CLE) === 'pres'; } catch {}
+  let toute = null, taille0 = ''; // toute la carte à l'écran : null = selon le réglage et la carte
+  const grande = () => Math.max(largeurCarte(), hauteurCarte()) > 24;
+  const ample = () => grande() && !pres; // vue large qui se cale seule
+  function estToute() {
+    const t = `${largeurCarte()} ${hauteurCarte()}`;
+    if (t !== taille0) { taille0 = t; toute = null; taille = 0; }
+    return toute ?? (!pres && !grande());
+  }
   let taille = 0; // taille de case choisie aux deux doigts ; 0 = automatique
   let x = 0, y = 0, k = 0; // centre de la vue (en cases) et taille d'une case (en pixels)
   let libre = false; // la vue a été déplacée à la main : on ne suit plus, jusqu'au prochain choix
@@ -16,7 +28,7 @@ const Camera = (() => {
   // ---------- mesures ----------
   const largeur = () => largeurCarte() * k + 2 * e.b, hauteur = () => hauteurCarte() * k + 2 * e.b;
   const entiere = () => Math.min((e.l - 2 * e.b) / largeurCarte(), (e.h - 2 * e.b) / hauteurCarte());
-  const confort = () => Math.min(MAX, taille || borne(e.l / 8.2, 40, 60));
+  const confort = () => Math.min(MAX, taille || (ample() ? borne(e.l / 14.5, 26, 34) : borne(e.l / 8.2, 40, 60)));
   const caler = (c, dispo, total) => (total <= dispo ? (dispo - total) / 2 : borne(dispo / 2 - c, dispo - total, 0));
   const ecran = p => ({ x: e.tx + e.b + (p.x - bord() + 0.5) * k, y: e.ty + e.b + (p.y - bord() + 0.5) * k });
   const visible = p => { const q = ecran(p); return q.x > 0 && q.y > 0 && q.x < e.l && q.y < e.h; };
@@ -50,21 +62,23 @@ const Camera = (() => {
   function centrer(p) { x = p.x + 0.5; y = p.y + 0.5; }
   // garder un point loin des bords, en bougeant le moins possible
   function garder(p) {
-    const mx = Math.max(0, e.l / 2 / k - MARGE), my = Math.max(0, e.h / 2 / k - MARGE);
+    const m = ample() ? 6 : MARGE, mx = Math.max(0, e.l / 2 / k - m), my = Math.max(0, e.h / 2 / k - m);
     x = borne(x, p.x + 0.5 - mx, p.x + 0.5 + mx);
     y = borne(y, p.y + 0.5 - my, p.y + 0.5 + my);
   }
   // montrer plusieurs points à la fois : on s'éloigne s'il le faut
-  function cadrer(points) {
+  function cadrer(points, essai = false) {
     const xs = points.map(p => p.x), ys = points.map(p => p.y), a = Math.min(...xs), b = Math.max(...xs), c = Math.min(...ys), d = Math.max(...ys);
-    k = Math.max(entiere(), Math.min(confort(), e.l / (b - a + 1.8), e.h / (d - c + 1.8)));
+    const n = Math.max(entiere(), Math.min(confort(), e.l / (b - a + 1.8), e.h / (d - c + 1.8)));
+    if (essai) return n;
+    k = n;
     x = (a + b + 1) / 2;
     y = (c + d + 1) / 2;
   }
 
   // Ce qu'il faut regarder maintenant.
   function regarder() {
-    const { u, jeu, mien, points } = e.c;
+    const { u, jeu, mien, points, combat } = e.c;
     const nouveaux = fx.filter(f => !vus.has(f) && f.kind !== 'move');
     nouveaux.forEach(f => vus.add(f));
     const t = `${s.round} ${s.stage} ${s.turn}`, c = `${t} ${u?.id}`;
@@ -77,9 +91,10 @@ const Camera = (() => {
     if (!k || k < 1) { k = confort(); centrer(u || { x: bord() + largeurCarte() / 2, y: bord() + hauteurCarte() / 2 }); }
     if (libre) return;
     // un tir, un lancer, une explosion : on montre le tireur et la cible, un court instant
-    const actions = nouveaux.filter(f => f.a.x !== f.b.x || f.a.y !== f.b.y || !visible(f.b));
+    const actions = nouveaux.filter(f => (ample() ? !visible(f.a) : f.a.x !== f.b.x || f.a.y !== f.b.y) || !visible(f.b));
     if (jeu && actions.length) {
-      cadrer(actions.flatMap(f => [f.a, f.b]));
+      const vus2 = actions.flatMap(f => [f.a, f.b]), avec = ample() && combat ? [...vus2, ...combat] : vus2;
+      cadrer(cadrer(avec, true) < 20 ? vus2 : avec);
       tenir = performance.now() + 950;
       clearTimeout(minuteur);
       minuteur = setTimeout(() => { if (e?.cadre.isConnected && !geste) { regarder(); appliquer(true); } }, 1000);
@@ -87,6 +102,17 @@ const Camera = (() => {
     }
     // le dernier tir de l'adversaire reste à l'écran au début de ton tour, sauf si tu choisis un agent
     if (performance.now() < tenir && !(mien && change && memeTour)) return;
+    if (ample() && combat?.length) {
+      // le combat à l'écran : l'agent, ses cibles, puis les plus proches tant que les cases restent assez grandes
+      const centre = u || combat.find(v => v.t === s.turn) || combat[0], liste = [centre, ...(points || [])];
+      for (const v of [...combat].sort((a, b) => dist(a, centre) - dist(b, centre))) { liste.push(v); cadrer(liste, true) < 20 && liste.pop(); }
+      // on ne bouge pas tant qu'ils y tiennent
+      const bien = p => { const q = ecran(p); return q.x > k && q.y > k && q.x < e.l - k && q.y < e.h - k; };
+      e.tx = caler(e.b + (x - bord()) * k, e.l, largeur());
+      e.ty = caler(e.b + (y - bord()) * k, e.h, hauteur());
+      if (k < 20 || !liste.every(bien)) cadrer(liste);
+      return;
+    }
     if (points?.length) return cadrer(points);
     k = confort();
     if (!u || (jeu && !mien)) return;
@@ -96,7 +122,7 @@ const Camera = (() => {
 
   // ---------- mini-carte ----------
   function dessinerMini() {
-    const W = largeurCarte(), H = hauteurCarte(), o = bord(), m = Math.min(96 / Math.max(W, H), 6), r = 2, c = document.createElement('canvas'), g = c.getContext('2d');
+    const W = largeurCarte(), H = hauteurCarte(), o = bord(), m = Math.min((grande() ? 116 : 96) / Math.max(W, H), 6), gros = grande() ? 1.25 : 1, r = 2, c = document.createElement('canvas'), g = c.getContext('2d');
     c.width = W * m * r; c.height = H * m * r;
     c.style.width = W * m + 'px'; c.style.height = H * m + 'px';
     g.scale(m * r, m * r);
@@ -125,13 +151,13 @@ const Camera = (() => {
     const rond = (p, t, couleur) => { g.beginPath(); g.arc(p.x + 0.5, p.y + 0.5, t, 0, 7); g.fillStyle = couleur; g.fill(); };
     // en jaune, ce qu'il faut atteindre : bombe posée, objectifs de mission
     for (const p of [s.bomb, ...(s.mission?.points || []).filter(p => !p.fait)].filter(Boolean)) {
-      g.fillStyle = '#0b1319'; g.fillRect(p.x - 0.6, p.y - 0.6, 2.2, 2.2);
-      g.fillStyle = '#ffcf5a'; g.fillRect(p.x - 0.2, p.y - 0.2, 1.4, 1.4);
+      g.fillStyle = '#0b1319'; g.fillRect(p.x + 0.5 - 1.1 * gros, p.y + 0.5 - 1.1 * gros, 2.2 * gros, 2.2 * gros);
+      g.fillStyle = '#ffcf5a'; g.fillRect(p.x + 0.5 - 0.7 * gros, p.y + 0.5 - 0.7 * gros, 1.4 * gros, 1.4 * gros);
     }
     for (const v of s.units) {
       if (!alive(v) || !inside(v.x, v.y) || (!e.c.jeu && v.t !== e.c.t)) continue;
-      if (v === e.c.u) rond(v, 1.15, '#0b1319');
-      rond(v, v === e.c.u ? 0.75 : 0.7, v.t === 'J' ? '#1567a5' : '#b02b2b');
+      if (v === e.c.u) rond(v, 1.15 * gros, '#0b1319');
+      rond(v, (v === e.c.u ? 0.75 : 0.7) * gros, v.t === 'J' ? '#1567a5' : '#b02b2b');
     }
     const boite = document.createElement('div'), vue = document.createElement('i');
     boite.className = 'miniCarte';
@@ -148,7 +174,7 @@ const Camera = (() => {
     Object.assign(vue.style, { left: g * m + 'px', top: h * m + 'px', width: (d - g) * m + 'px', height: (b - h) * m + 'px' });
     if (geste?.mini) return;
     // le premier coin qui ne cache pas ce qu'on regarde ; on reste dans le même tant qu'il convient
-    const L = W * m + 12, T = H * m + 12, marge = k * 0.9;
+    const L = W * m + 12, T = H * m + 12, marge = k * (ample() ? 3 : 0.9); // en marche, garder dégagées les cases voisines
     const gene = [e.c.u, ...(e.c.points || [])].filter(Boolean).map(ecran);
     const cache = i => gene.some(p => (i % 2 ? p.x < L + marge : p.x > e.l - L - marge) && (i > 1 ? p.y > e.h - T - marge : p.y < T + marge));
     const coin = [e.coin ?? 0, 0, 1, 2, 3].find(i => !cache(i)) ?? 0;
@@ -163,7 +189,7 @@ const Camera = (() => {
     const { u, jeu, mien } = e.c;
     if (!jeu || !mien || !alive(u) || geste) return;
     for (const v of live(enemy(u.t))) {
-      if (visible(v) || !canAttack(v, u)) continue;
+      if (v.dort || visible(v) || !canAttack(v, u)) continue;
       const p = ecran(v), cx = e.l / 2, cy = e.h / 2, dx = p.x - cx, dy = p.y - cy, r = Math.min((cx - 26) / Math.abs(dx || 1e-9), (cy - 26) / Math.abs(dy || 1e-9));
       const b = document.createElement('button');
       b.className = 'horsVue';
@@ -186,7 +212,7 @@ const Camera = (() => {
     const vitre = plateau.querySelector('.boardPane') || plateau.firstElementChild, cadre = plateau.querySelector('.boardShell'), board = cadre.querySelector('.board');
     vitre.classList.add('loupe');
     e = { vitre, cadre, c, l: vitre.clientWidth, h: vitre.clientHeight, b: board.clientLeft, k: 0, tx: 0, ty: 0, coin: dernierCoin };
-    if (toute || c.finie || !utile()) {
+    if (estToute() || c.finie || !utile()) {
       vitre.classList.remove('loupe');
       e = avant = null;
       return;
@@ -207,11 +233,19 @@ const Camera = (() => {
     if (!e?.cadre.isConnected || geste || (libre && !e.c.mien)) return; // on ne reprend pas la main à qui regarde ailleurs pendant le tour adverse
     libre = false;
     tenir = 0;
-    k = confort();
+    if (!ample()) k = confort();
     garder(p);
     appliquer(true, true);
   }
-  function basculer() { toute = !toute; libre = false; k = 0; render(); }
+  function basculer() { toute = !estToute(); libre = false; k = 0; render(); }
+  // l'équipe part à pied : on quitte la carte entière pour la suivre
+  function partir() { if (grande() && estToute()) { toute = false; k = 0; } libre = false; }
+  function regler(v) {
+    pres = v === 'pres';
+    try { localStorage.setItem(CLE, pres ? 'pres' : 'entiere'); } catch {}
+    toute = null; taille = 0; k = 0; libre = false;
+    if (s && ['play', 'deploy'].includes(s.stage) && !moving) render();
+  }
   // placement : passer d'une zone de départ à l'autre
   function autreZone(zones) {
     zone = (zone + 1) % zones.length;
@@ -250,7 +284,7 @@ const Camera = (() => {
     avaler = 0;
     if (ev.pointerType === 'mouse' || !(ev.target instanceof Element) || document.querySelector('dialog[open]')) return;
     const vitre = ev.target.closest('.boardPane');
-    if (!vitre || ev.target.closest('.horsVue') || (!e && !(toute && document.body.matches('.mobile.gameScreen')))) return;
+    if (!vitre || ev.target.closest('.horsVue') || (!e && !(estToute() && document.body.matches('.mobile.gameScreen')))) return;
     doigts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, x0: ev.clientX, y0: ev.clientY });
     if (!e) return;
     if (ev.target.closest('.miniCarte')) { commencer(true); bouger(); }
@@ -290,6 +324,6 @@ const Camera = (() => {
   });
 
   // pour les essais
-  const lire = () => (e ? { x, y, k, libre, toute, tx: e.tx, ty: e.ty, l: e.l, h: e.h } : { toute });
-  return { poser, figer, suivre, basculer, autreZone, mienne, visible: p => !e || visible(p), active: () => !!e, estToute: () => toute, lire };
+  const lire = () => (e ? { x, y, k, libre, toute: estToute(), tx: e.tx, ty: e.ty, l: e.l, h: e.h } : { toute: estToute() });
+  return { poser, figer, suivre, basculer, autreZone, partir, regler, reglage: () => (pres ? 'pres' : 'entiere'), mienne, visible: p => !e || visible(p), active: () => !!e, estToute, lire };
 })();

@@ -431,3 +431,9 @@ p.rangee{margin:18px 0 0!important;max-width:none!important}
 .board .epuise .actor{opacity:.55}
 .board .prevision{position:absolute;left:0;right:0;bottom:0;z-index:9;text-align:center;white-space:nowrap;font:700 11px/14px var(--texte);background:#fff;color:#0b1319;pointer-events:none}.board .prevision.mortel{background:#ffcf5a}
 .petitPlateau .paPion,.petitPlateau .stressPion{display:none}.board.petitPlateau .prevision{font:700 9px/9px var(--texte)}.board.petitPlateau .corps b{min-width:11px;height:11px;font:700 9px/11px var(--texte);right:0;top:0;outline-width:1px}
+/* très grande carte : ce que voit un groupe qui n'est pas encore en alerte */
+.board .cell.caseVue{background:#b02b2b3d!important}
+.board .pawn.guet .actor{opacity:.75}
+/* mille cases : placées une par une plutôt qu'en grille, la mise en page est bien plus rapide */
+.board.geante>.cell{position:absolute;contain:layout size style}
+.mobile .boardShell:has(.geante) :is(.boardCols,.boardRows){visibility:hidden}

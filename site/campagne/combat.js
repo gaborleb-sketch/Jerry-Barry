@@ -40,6 +40,11 @@ const CombatRpg = (() => {
       c.append(i);
       c.setAttribute('aria-label', c.getAttribute('aria-label') + ', ' + i.title);
     }
+    if (m.groupes) {
+      const vues = casesVues();
+      for (const c of app.querySelectorAll('.board>.cell')) if (vues.has(c.dataset.pos)) c.classList.add('caseVue');
+      for (const v of guetteurs()) app.querySelector(`.board .pawn[data-unit="${v.id}"]`)?.classList.add('guet');
+    }
     for (const v of s.units) {
       if (!v.aTerre) continue;
       const c = caseDe(app, v.x, v.y);
@@ -52,7 +57,7 @@ const CombatRpg = (() => {
       c.setAttribute('aria-label', c.getAttribute('aria-label') + ', ' + b.title);
     }
     // sur une petite case, le nom gênerait : le numéro du pion suffit, la liste donne le nom en face
-    const cote = app.querySelector('.board .cell')?.clientWidth || 40,
+    const cote = m.groupes ? 26 : app.querySelector('.board .cell')?.clientWidth || 40, // très grande carte : pas de mesure, duel.js ajuste
       large = cote >= 46;
     app.querySelector('.board')?.classList.toggle('petitPlateau', cote < 28);
     for (const p of app.querySelectorAll('.board .pawn[data-unit]')) {

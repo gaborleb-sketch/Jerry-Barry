@@ -140,11 +140,20 @@ const QG = (() => {
           entree('Nouvelle campagne', 'Choisir sa faction et sa difficulté', creation, false, derniere ? '' : 'principal'),
           entree('Charger une partie', parties.length ? pluriel(parties.length, 'sauvegarde') : 'Aucune sauvegarde', chargement, !parties.length),
           entree('Campagne de démonstration', 'Une base déjà bien remplie, pour tout essayer sans attendre', () => ouvrir(Demonstration.creer())),
+          entree('Très grande carte (essai)', 'Une mission sur 36 cases par 30, avec des groupes ennemis à éviter ou à surprendre', grandeCarte),
           entree('Laboratoire', 'Créer des agents et tester des combats, sans toucher aux sauvegardes', () => Laboratoire.ouvrir()),
           bouton('Retour à l’accueil', () => accueil.choix(), 'discret')
         )
       )
     );
+  }
+  // mission d'essai sur la très grande carte, avec l'escouade du laboratoire ; rien n'est enregistré
+  const retourEssai = () => (c?.grande ? menuCampagne() : Laboratoire.ouvrir());
+  function grandeCarte() {
+    c = Laboratoire.campagneEssai();
+    c.grande = true;
+    c.tableau = [Missions.grande()];
+    lancer('grande');
   }
   function chargement() {
     const lignes = magasin.liste().map(p => {
@@ -301,7 +310,7 @@ const QG = (() => {
     nettoyerCombat();
     s = null;
     $('app').replaceChildren();
-    if (c?.essai) return Laboratoire.ouvrir();
+    if (c?.essai) return retourEssai();
     menuCampagne();
   }
   // Conseils de la première mission, un à la fois, au moment où ils servent.
@@ -429,7 +438,7 @@ const QG = (() => {
         b.butin && h('p.butin', 'Butin rapporté : ' + Campagne.nomPiece(b.butin) + (b.butin.mod ? '. ' + Effets.texte(MODIFS[b.butin.mod]).join(' ') : '') + ' Il t’attend au stock.'),
         r.liens.length > 0 && h('ul.nouveauxLiens', ...r.liens.map(l => h('li' + (RELATIONS[l.type].bon ? '.bon' : ''), h('b', RELATIONS[l.type].titre || RELATIONS[l.type].nom), l.texte))),
         r.notes.length > 0 && h('p.note', 'Pendant ce temps à la base : ' + r.notes.join(' ')),
-        bouton(essai ? 'Retour au laboratoire' : 'Retour à la base', () => (essai ? Laboratoire.ouvrir() : Salles.base()), 'principal grand')
+        bouton(c.grande ? 'Retour au menu' : essai ? 'Retour au laboratoire' : 'Retour à la base', () => (essai ? retourEssai() : Salles.base()), 'principal grand')
       )
     );
     const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -451,6 +460,56 @@ function solMission({ w, h: haut }) {
     H = haut * 100,
     svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${L} ${H}"><defs><linearGradient id="a" x2="1" y2="1"><stop stop-color="#9a9b91"/><stop offset="1" stop-color="#777e7a"/></linearGradient><pattern id="d" width="300" height="200" patternUnits="userSpaceOnUse"><path d="M0 0H300V200H0Z" fill="none" stroke="#333d3a" stroke-width="3" opacity=".3"/><path d="M4 4H296" stroke="#ddd9c6" opacity=".35"/></pattern><radialGradient id="l"><stop stop-color="#ffe3a2" stop-opacity=".3"/><stop offset="1" stop-color="#ffe3a2" stop-opacity="0"/></radialGradient></defs><rect width="${L}" height="${H}" fill="url(#a)"/><rect width="${L}" height="${H}" fill="url(#d)"/>${[0.2, 0.5, 0.8].map(x => `<circle cx="${L * x}" cy="${H / 2}" r="${H * 0.45}" fill="url(#l)"/>`).join('')}</svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
+// Très grande carte, personne ne t'a vu : l'équipe marche vers la case touchée (règles : cheminEquipe, pasEquipe).
+// Une seule image du plateau pour tout le trajet, seuls les pions glissent : fluide même avec mille cases.
+let avisMarche = '';
+async function marcheEquipe(u, p) {
+  if (moving || !alive(u)) return;
+  const vues = casesVues(),
+    { chemin, arret } = cheminEquipe(u, p, vues),
+    prudence = 'Plus loin, ils te verraient. Touche une case rouge pour y aller quand même.';
+  avisMarche = arret ? prudence : '';
+  if (!chemin.length) return render();
+  const serie = epoch;
+  Camera.partir();
+  moving = true;
+  render();
+  const board = document.querySelector('.board'),
+    caseEn = (x, y) => board.querySelector(`[data-pos="${key(x, y)}"]`),
+    fantomes = new Map();
+  for (const v of live(u.t)) {
+    const c = caseEn(v.x, v.y),
+      pion = c?.querySelector('.pawn');
+    if (!pion) continue;
+    const g = pion.cloneNode(true);
+    g.classList.add('movingPawn');
+    Object.assign(g.style, { left: c.offsetLeft + pion.offsetLeft + 'px', top: c.offsetTop + pion.offsetTop + 'px', width: pion.offsetWidth + 'px', height: pion.offsetHeight + 'px', transition: 'transform .13s linear' });
+    pion.style.visibility = 'hidden';
+    board.append(g);
+    fantomes.set(v.id, { g, x: c.offsetLeft, y: c.offsetTop });
+  }
+  board.getBoundingClientRect();
+  for (const q of chemin) {
+    const pas = pasEquipe(u, q, vues);
+    for (const [v, a] of pas) {
+      const f = fantomes.get(v.id),
+        c = caseEn(a.x, a.y);
+      if (!f || !c) continue;
+      Stick.run(f.g);
+      f.g.style.transform = `translate(${c.offsetLeft - f.x}px,${c.offsetTop - f.y}px)`;
+    }
+    Camera.suivre(q);
+    await wait(130);
+    if (serie !== epoch) return;
+    avancerEquipe(pas);
+    if (!enCalme()) break;
+  }
+  moving = false;
+  if (!enCalme()) avisMarche = 'Repérés ! Tu joues en premier.';
+  render();
+  schedule();
 }
 
 // Branchements sur la page commune. Installés en dernier : hors mission, tout passe directement à la version d'origine.

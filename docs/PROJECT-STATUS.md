@@ -4,10 +4,14 @@ Mis à jour le 25 décembre 2026.
 
 ## Maintenant
 
-- **Caméra sur téléphone (25 décembre, branche `claude/camera`, page d'essai, pas publié)** : le plateau n'est plus montré en entier quand ses cases feraient moins de 34 px. Cases d'environ 48 px, vue qui suit l'agent choisi, les déplacements et les tirs de l'adversaire, mini-carte, flèches vers les ennemis hors de vue qui peuvent tirer. Escarmouche, en ligne et missions.
-  - Tout est dans `site/public/camera.js` (affichage seulement). `duel.js` lui dit quoi montrer (`filmer`), les animations de déplacement du gabarit l'appellent (`Camera.suivre`).
-  - Pas encore essayé sur un vrai téléphone. Tablette et ordinateur : inchangés.
-  - Suite prévue avec Gabin : cartes de campagne de tailles variées, dont de très grandes. Il faudra des ennemis en groupes qui dorment jusqu'à être alertés, des objectifs sur le chemin et des déplacements longs hors de danger.
+- **Très grande carte de campagne (25 décembre, branche `claude/camera`, page d'essai, pas publié)** : menu de campagne, « Très grande carte (essai) ». 36 × 30 cases, 15 ennemis en 5 groupes, 3 terminaux à saboter, avec l'escouade du laboratoire. Rien n'est enregistré.
+  - Règle `mission.groupes` dans `site/regles/regles.js` (« GRANDES CARTES ») : un groupe dort jusqu'à voir un agent (6 cases), entendre un tir (8 cases) ou être touché. Tant que tout dort, rien ne coûte d'action et l'équipe marche ensemble vers la case touchée. Au réveil, le joueur a un tour complet.
+  - Carte et groupes : `Missions.grande()` dans `site/campagne/missions.js`. Elle n'est ni dans le tableau d'opérations ni dans les campagnes enregistrées.
+  - Missions seulement : l'IA Rust ne joue que l'escarmouche, rien à reporter dans `cerveau/`.
+  - Mesuré : un dessin prend à peu près le temps de la carte 22 × 16. À régler avec Gabin : nombre d'ennemis, soins entre deux combats.
+- **Vue rapprochée sur téléphone (25 décembre, branche `claude/camera`, page d'essai, pas publié)** : réglage « Vue du plateau » du menu de partie. « Entière » par défaut, « Rapprochée » pour des cases d'environ 48 px, une vue qui suit l'action et une mini-carte. Le bouton « Zoom » fait la même chose pour la partie en cours.
+  - Tout est dans `site/public/camera.js` (affichage seulement). `duel.js` lui dit quoi montrer (`filmer`).
+  - Sur une très grande carte, la vue se cale seule : autour de l'équipe en marche, puis sur le combat.
 - **Petit plateau 15 × 15 (25 décembre, publié le 25 décembre à la demande de Gabin)** : réglage « Plateau » du menu de l'escarmouche, 15 × 15 par défaut, ou 17 × 17. Hors campagne.
   - Moteur : `s.bord = 1` retire une rangée tout autour (`bord()`, `inside`, `largeurCarte` dans `site/regles/regles.js`). Les cases gardent leurs coordonnées de 0 à 16 ; `nomCase()` donne le nom affiché. Sans `s.bord`, rien ne change.
   - Le cerveau Rust reste compilé en 17 × 17 : `cerveau/js/adaptateur.cjs` lui montre le bord retiré comme des caisses, `cerveau-web.js` déplace ses cases de départ retirées, et Oméga joue si un coup était refusé. Si le 15 × 15 est adopté, le mieux sera de le compiler et de le régler pour cette taille.

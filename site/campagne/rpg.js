@@ -480,7 +480,7 @@ Rpg = (() => {
     }
     for (const u of live(t)) {
       if (s.mission.tour > 1 && Effets.CONDITIONS.isole[1](u) && live(t).length > 1) stresser(u, cfg().stress.isolement);
-      if (s.mission.tour > 8) stresser(u, cfg().stress.longueur);
+      if (s.mission.tour - (s.mission.reveil || 0) > 8) stresser(u, cfg().stress.longueur);
       evenement(u, 'debutTour');
     }
     if (t === s.mission.camp) {
@@ -611,7 +611,7 @@ Rpg = (() => {
       return !!q && !u.vip && paUnite(u) >= coutActif(u, id, p);
     }
     const ici = p.x === u.x && p.y === u.y;
-    if (id === 'evacuer') return ici && dansSortie(u) && s.mission.tour > 1;
+    if (id === 'evacuer') return ici && dansSortie(u) && (s.mission.tour > 1 || enCalme());
     const a = APTITUDES[id].actif,
       v = a.cible === 'à terre' ? s.units.find(x => x.aTerre && x.x === p.x && x.y === p.y) : at(p.x, p.y),
       d = dist(u, p);

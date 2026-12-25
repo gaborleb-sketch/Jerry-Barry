@@ -58,7 +58,9 @@ const bord = () => (s?.mission ? 0 : s?.bord | 0);
 const largeurCarte = () => s?.mission?.carte.w ?? N - 2 * bord(),
   hauteurCarte = () => s?.mission?.carte.h ?? N - 2 * bord();
 // nom d'une case tel qu'il est écrit autour du plateau
-const nomCase = (x, y) => String.fromCharCode(65 + x - bord()) + (y + 1 - bord());
+// colonnes A à Z, puis AA, AB… sur une très grande carte
+const lettreColonne = i => (i > 25 ? 'A' : '') + String.fromCharCode(65 + (i % 26));
+const nomCase = (x, y) => lettreColonne(x - bord()) + (y + 1 - bord());
 const inside = (x, y) => x >= bord() && y >= bord() && x < bord() + largeurCarte() && y < bord() + hauteurCarte(),
   key = (x, y) => `${x},${y}`,
   edge = (x, y, a, b) => {
@@ -450,6 +452,7 @@ const rpg = () => (Rpg !== null && s?.mission?.rpg ? Rpg : null);
 const paUnite = u => s.ap + (u?.pa || 0);
 const tourFini = () => s.ap <= 0 && !live(s.turn).some(u => u.pa > 0 && !u.epuise);
 function payer(n, u) {
+  if (enCalme()) return void live(s.mission.camp).forEach(v => delete v.epuise); // personne ne t'a vu : rien ne coûte d'action
   if (u?.pa) {
     const k = Math.min(u.pa, n);
     u.pa -= k;
@@ -939,7 +942,7 @@ function walkStep(u, p, hook = () => {}) {
   s.walk.left--;
   movementStep(u, p);
   hook(u, p);
-  if (s.stage !== 'play' || !alive(u) || s.walk.left === 0) {
+  if (s.stage !== 'play' || !alive(u) || !s.walk || s.walk.left === 0) {
     walkClose();
     if (s.stage === 'play' && tourFini()) endTurn();
   }
@@ -1001,6 +1004,7 @@ function kill(u, source, knife = false) {
 }
 function damage(u, d, source, { knife = false, ballistic = false, from = null, pierce = false, feu = false, souffle = false } = {}) {
   if (!alive(u)) return;
+  if (u.dort) reveiller(u.groupe);
   if (u.w === 'Bouclier' && (from || source)) {
     let dr = direction(u, from || source);
     if ([u.shield, (u.shield + 1) % 8, (u.shield + 7) % 8].includes(dr)) {
@@ -1052,6 +1056,7 @@ function finish(t, why) {
 }
 function check() {
   if (s.stage !== 'play') return;
+  retourAuCalme();
   if (s.mission) return verifierMission();
   let def = enemy(s.attack),
     a = humans(s.attack).some(alive),
@@ -1092,6 +1097,7 @@ function canAttack(u, p, kind = 'shoot') {
   return (u.w === 'Roquettes' || !!v) && ray(u, p, { range: statsArme(u).r, empty: u.w === 'Roquettes', libre: realiste() });
 }
 function explosion(p, source, d = 2) {
+  bruit(p);
   const cells = area(p);
   animate(p, p, 'fire', 'BOUM');
   for (const v of s.units)
@@ -1177,6 +1183,7 @@ function attack(u, p, kind = 'shoot', reaction = false) {
   if (!canAttack(u, p, kind)) return false;
   let v = reaction && p.id ? unit(p.id) : at(p.x, p.y, u.id);
   u.watch = null;
+  if (!['knife', 'poing'].includes(kind)) bruit(u);
   noteCause(kind === 'knife' ? 'Couteau' : kind === 'poing' ? 'Poing' : u.w);
   animate(u, p, kind === 'knife' ? 'knife' : kind === 'poing' ? 'punch' : u.w === 'Flammes' ? 'flameJet' : 'shot');
   if (kind === 'poing') {
@@ -1247,6 +1254,7 @@ function movementStep(u, q) {
   if (e) damage(u, 1, unit(e.source) || { t: e.owner }, { pierce: !!e.flame, from: { x: u.x, y: u.y }, feu: true });
   entrerPiege(u);
   reactions();
+  reperage();
   if (!alive(u) && occupied) {
     u.x = prev.x;
     u.y = prev.y;
@@ -1824,6 +1832,7 @@ function actionCell(x, y) {
     render();
     return;
   }
+  if (u && mode === 'move' && enCalme()) return void marcheEquipe(u, p);
   if (u && mode === 'move' && man(u, p) === 1 && walkPaths(u).has(key(x, y))) {
     localWalk(u, p);
     return;
@@ -2010,7 +2019,7 @@ function uniteMission(t, n, o = {}) {
     taseMove: false,
     ...(o.agent ? { agent: o.agent } : {}),
     // campagne RPG : profil (traits, aptitudes…), modification d'arme ou d'armure, visage, comportement de l'IA
-    ...Object.fromEntries(['rpg', 'wm', 'am', 'look', 'nom', 'conduite', 'type'].filter(k => o[k]).map(k => [k, structuredClone(o[k])])),
+    ...Object.fromEntries(['rpg', 'wm', 'am', 'look', 'nom', 'conduite', 'type', 'groupe', 'dort'].filter(k => o[k]).map(k => [k, structuredClone(o[k])])),
     ...(o.mods && Object.keys(o.mods).length ? { mods: { ...o.mods } } : {})
   };
 }
@@ -2096,11 +2105,129 @@ function lancerMission(mission, { camp = 'J', escouade, niveau = 'normal' }) {
       s.units.push(u);
     });
   }
+  if (mission.groupes) s.mission.calme = true;
   rpg()?.debutMission();
   selected = humans(camp)[0].id;
   mode = 'move';
   log('Mission : ' + m.nom + '.');
   render();
+}
+// GRANDES CARTES (25 décembre, à l'essai) : `mission.groupes`, et chaque ennemi porte `groupe` (un numéro) et `dort`.
+//  Un groupe qui dort ne joue pas. Il se réveille en entier s'il voit un agent (6 cases, murs et fumée cachent), s'il
+//  entend un tir ou une explosion (8 cases, à travers les murs) ou si l'un d'eux est touché.
+//  Tant qu'aucun ennemi n'est réveillé, c'est le calme : rien ne coûte d'action, les tours ne passent pas, et l'équipe
+//  marche ensemble (`cheminEquipe`, `pasEquipe`). Le réveil rend un tour complet au joueur : il n'est jamais surpris.
+const VUE_GUET = 6,
+  BRUIT_TIR = 8;
+const guetteurs = () => (s.mission?.groupes ? live(s.mission.ia).filter(u => u.dort) : []);
+const enCalme = () => !!s?.mission?.groupes && s.stage === 'play' && !live(s.mission.ia).some(u => !u.dort);
+const repere = (u, p) => ray(u, p, { range: VUE_GUET, through: true, libre: true });
+function reveiller(...groupes) {
+  const m = s.mission,
+    debout = guetteurs().filter(u => groupes.includes(u.groupe));
+  if (!debout.length) return;
+  const calme = m.calme;
+  for (const u of debout) {
+    delete u.dort;
+    animate(u, u, 'rpg', 'ALERTE');
+  }
+  m.calme = false;
+  log(`Repérés : ${debout.length} ennemi(s) en alerte.`);
+  if (!calme) return;
+  m.reveil = m.tour; // la fatigue et le stress des longs combats se comptent à partir d'ici
+  walkClose();
+  s.ap = actionsTour(m.camp);
+  rpg()?.debutTour(m.camp);
+}
+function reperage() {
+  if (!s.mission?.groupes || s.stage !== 'play') return;
+  const agents = live(s.mission.camp),
+    vus = guetteurs().filter(u => agents.some(a => repere(u, a)));
+  if (vus.length) reveiller(...vus.map(u => u.groupe));
+}
+function bruit(p) {
+  const l = guetteurs().filter(u => (u.x - p.x) ** 2 + (u.y - p.y) ** 2 <= BRUIT_TIR * BRUIT_TIR);
+  if (l.length) reveiller(...l.map(u => u.groupe));
+}
+// dernier ennemi en alerte tombé : l'équipe souffle, recharge et repart
+function retourAuCalme() {
+  const m = s.mission;
+  if (!m?.groupes || m.calme || !enCalme()) return;
+  m.calme = true;
+  walkClose();
+  s.effects = [];
+  s.pending = [];
+  s.ap = actionsTour(s.turn);
+  for (const u of live(m.camp)) {
+    Object.assign(u, { watch: null, loaded: true, blind: 0, tase: 0, taseMove: false });
+    delete u.epuise;
+  }
+  log('Plus personne en alerte.');
+}
+// cases où un groupe qui dort verrait un agent
+function casesVues() {
+  const out = new Set();
+  for (const u of guetteurs())
+    for (let y = u.y - VUE_GUET; y <= u.y + VUE_GUET; y++)
+      for (let x = u.x - VUE_GUET; x <= u.x + VUE_GUET; x++) if (!out.has(key(x, y)) && !solid(x, y) && repere(u, { x, y })) out.add(key(x, y));
+  return out;
+}
+const evite = (x, y) => !!piegeEn(x, y) || effect(x, y, 'fire');
+// Chemin du meneur vers la case touchée, ou la plus proche où l'on peut aller. Il contourne ce que l'ennemi voit ;
+// s'il n'y a pas d'autre passage, il s'arrête juste avant (`arret`), sauf si la case touchée est elle-même vue.
+function cheminEquipe(u, p, vues = casesVues()) {
+  const cout = new Map([[key(u.x, u.y), 0]]),
+    avant = new Map(),
+    files = [[{ x: u.x, y: u.y }]];
+  let but = { x: u.x, y: u.y };
+  for (let n = 0; n < files.length; n++)
+    for (const q of files[n] || []) {
+      const k = key(q.x, q.y);
+      if (cout.get(k) !== n) continue;
+      if (man(q, p) < man(but, p)) but = q;
+      for (const [dx, dy] of orth) {
+        const x = q.x + dx,
+          y = q.y + dy,
+          k2 = key(x, y),
+          v = at(x, y);
+        if (solid(x, y) || blocked(q.x, q.y, x, y) || evite(x, y) || (v && v.t !== u.t)) continue;
+        const c = n + (vues.has(k2) ? 60 : 1);
+        if (c >= (cout.get(k2) ?? Infinity)) continue;
+        cout.set(k2, c);
+        avant.set(k2, q);
+        (files[c] ||= []).push({ x, y });
+      }
+    }
+  const chemin = [];
+  for (let q = but; q && (q.x !== u.x || q.y !== u.y); q = avant.get(key(q.x, q.y))) chemin.unshift(q);
+  const rouge = vues.has(key(p.x, p.y)) ? -1 : chemin.findIndex(q => vues.has(key(q.x, q.y)));
+  return { chemin: rouge < 0 ? chemin : chemin.slice(0, rouge), arret: rouge >= 0 };
+}
+// Un pas de l'équipe : le meneur va en q, les autres se rapprochent de lui sans se montrer. Rend [[unité, case]…].
+function pasEquipe(u, q, vues) {
+  const pas = [[u, q]],
+    pris = new Set(s.units.filter(alive).map(v => key(v.x, v.y))),
+    devant = at(q.x, q.y, u.id);
+  if (devant) pas.push([devant, { x: u.x, y: u.y }]);
+  else pris.delete(key(u.x, u.y));
+  pris.add(key(q.x, q.y));
+  const loin = routeDistances([q]),
+    d = v => loin.get(key(v.x, v.y)) ?? 999;
+  for (const v of live(u.t).filter(v => v !== u && v !== devant).sort((a, b) => d(a) - d(b))) {
+    if (d(v) <= 2) continue;
+    const c = orth.map(([dx, dy]) => ({ x: v.x + dx, y: v.y + dy })).filter(c => d(c) < d(v) && !blocked(v.x, v.y, c.x, c.y) && !pris.has(key(c.x, c.y)) && !evite(c.x, c.y) && !vues.has(key(c.x, c.y)))[0];
+    if (!c) continue;
+    pris.delete(key(v.x, v.y));
+    pris.add(key(c.x, c.y));
+    pas.push([v, c]);
+  }
+  return pas;
+}
+function avancerEquipe(pas) {
+  walkClose();
+  for (const [v, c] of pas) Object.assign(v, c);
+  reperage();
+  check();
 }
 function verifierMission() {
   const m = s.mission;
