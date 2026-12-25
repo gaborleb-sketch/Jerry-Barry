@@ -4,7 +4,10 @@ Mis à jour le 25 décembre 2026.
 
 ## Maintenant
 
-- **Interface commune à tous les modes (25 décembre, branche `claude/interface-duel`, publication demandée par Gabin)** : missions de campagne, base et ses dix salles, menus, création, rapport, laboratoire, paramètres et accueil suivent le style de l'escarmouche.
+- **Petit plateau 15 × 15 (25 décembre, branche `claude/plateau-15`, page d'essai, pas publié)** : réglage « Plateau » du menu de l'escarmouche, 15 × 15 par défaut sur la page d'essai, ou 17 × 17. Hors campagne.
+  - Moteur : `s.bord = 1` retire une rangée tout autour (`bord()`, `inside`, `largeurCarte` dans `site/regles/regles.js`). Les cases gardent leurs coordonnées de 0 à 16 ; `nomCase()` donne le nom affiché. Sans `s.bord`, rien ne change.
+  - Le cerveau Rust reste compilé en 17 × 17 : `cerveau/js/adaptateur.cjs` lui montre le bord retiré comme des caisses, `cerveau-web.js` déplace ses cases de départ retirées, et Oméga joue si un coup était refusé. Si le 15 × 15 est adopté, le mieux sera de le compiler et de le régler pour cette taille.
+- **Interface commune à tous les modes (25 décembre, branche `claude/interface-duel`, publiée le 25 décembre à la demande de Gabin)** : missions de campagne, base et ses dix salles, menus, création, rapport, laboratoire, paramètres et accueil suivent le style de l'escarmouche.
   - En mission, `QG.habiller()` et `CombatRpg.decorer()` ajoutent d'abord leurs éléments au rendu commun, puis `duel.js` range le tout. `mission()` dans `duel.js` dit si on est en mission ; classe `body.duelMission`. Zoom : `cadrer()`.
   - Style de la campagne : `site/public/campagne.css` (écrans `#ecran.qg`), même palette que `duel.css`. Fenêtres : `Duel.demander`, `Duel.informer`, `Duel.saisir`.
   - Vérifié avec des écrans simulés (téléphone debout et couché, tablette, ordinateur), dans les deux camps ; pas encore sur un vrai téléphone.

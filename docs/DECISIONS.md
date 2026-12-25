@@ -181,3 +181,11 @@ La rubrique Équipements regroupe visuellement les armures, les accessoires et l
 - **Un appui de moins :** « Relever » et les objectifs agissent tout de suite quand une seule cible est possible.
 - **Fenêtres du jeu** à la place des fenêtres du navigateur dans la campagne et pour la ceinture explosive.
 - **Correction, introduction de la campagne :** si tous les agents sont blessés, on peut attendre une semaine ; s'il en manque, la direction envoie des volontaires. Avant, la campagne restait bloquée. Hors introduction, rien ne change.
+
+## 25 décembre 2026 — Essai d'un plateau 15 × 15 (en test)
+
+- **Demande de Gabin :** des cases plus grandes sur téléphone, en retirant les cases du fond sans influencer le jeu.
+- **On retire une rangée sur les quatre côtés**, pas seulement deux : le plateau reste carré, et sur un téléphone c'est la largeur qui limite la taille des cases (environ +13 %).
+- **Ce qui ne bouge pas :** murs, portes, véhicules, sites, mallette, et les distances entre eux.
+- **Ce qui change :** trois caisses du bord disparaissent ; la zone de départ de la défense près de A descend d'une case, celle de l'attaque près de A se décale d'une case vers la gauche. Toujours 16 cases par camp.
+- **À décider par Gabin après essai :** garder le choix, passer tout le monde en 15 × 15, ou revenir en arrière. L'équilibre attaque / défense n'a pas été mesuré.

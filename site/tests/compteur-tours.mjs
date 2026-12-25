@@ -17,6 +17,14 @@ function partie(options, unites, reglages = {}) {
   Object.assign(st, { stage: 'play', ap: 2, turn: 'B', brief: false, walk: null }, reglages);
   return game(st);
 }
+// Petit plateau 15 × 15 : une rangée retirée tout autour, le reste ne bouge pas.
+{
+  const petit = game(null, { taille: 15 }).get(), grand = game(null, null).get();
+  T('plateau 15 : état marqué, 17 par défaut sans marque', petit.bord === 1 && grand.bord === undefined);
+  T('plateau 15 : mêmes murs, seules les caisses du bord disparaissent', petit.walls.join() === grand.walls.join() && grand.crates.filter(k => !petit.crates.includes(k)).join(' ') === '0,3 16,2 0,16');
+  const chemins = o => partie(o, [['J1', 1, 7], ['B1', 15, 7]]).legalPaths('B1').map(p => p.at(-1));
+  T('plateau 15 : on ne marche pas sur le bord retiré', chemins({ taille: 15 }).every(p => p.x <= 15) && chemins(null).some(p => p.x === 16));
+}
 // Un vrai tour : deux déplacements d'une case (aucune action spéciale).
 function tour(g) {
   const t = g.get().turn;

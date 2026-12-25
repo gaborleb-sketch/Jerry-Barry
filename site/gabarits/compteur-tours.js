@@ -2,10 +2,11 @@
    La règle elle-même (baisse du compteur, remise à zéro à la pose, fin de manche) est dans regles/regles.js. */
 (function () {
   const CLE = 'jb-mode-partie';
-  let choix = { mode: 'chrono', rythme: 'lent', realiste: false, avant: TOURS_DEFAUT.avant, apres: TOURS_DEFAUT.apres };
+  let choix = { mode: 'chrono', rythme: 'lent', realiste: false, taille: 15, avant: TOURS_DEFAUT.avant, apres: TOURS_DEFAUT.apres };
   try { choix = { ...choix, ...JSON.parse(localStorage.getItem(CLE) || '{}') }; } catch (e) {}
   if (!RYTHMES[choix.rythme]) choix.rythme = 'lent';
   choix.realiste = choix.realiste === true;
+  if (choix.taille !== 17) choix.taille = 15;
   const appliquer = () => {
     optionsPartie = modePartie(choix) || { mode: 'chrono' };
     try { localStorage.setItem(CLE, JSON.stringify(choix)); } catch (e) {}
@@ -73,9 +74,14 @@
     const rythme = reglage('Rythme', [['rapide', 'Rapide'], ['moyen', 'Moyen'], ['lent', 'Lent']].map(x => [...x, r => (choix.mode === 'tours' ? RYTHMES[r].tours + ' tours' : minutes(RYTHMES[r].chrono))]),
       () => choix.rythme, r => { choix.rythme = r; choix.avant = choix.apres = RYTHMES[r].tours; }, true);
     const visee = reglage('Tir', [['classique', 'Classique', () => '8 directions'], ['realiste', 'Réaliste', () => 'à 360°']], () => (choix.realiste ? 'realiste' : 'classique'), k => { choix.realiste = k === 'realiste'; }, true);
+    const plateau = reglage('Plateau', [[15, '15 × 15', () => 'cases plus grandes'], [17, '17 × 17', () => 'taille d’origine']], () => choix.taille, t => {
+      choix.taille = t;
+      appliquer();
+      document.querySelector('.menuMap')?.replaceWith(previewMap());
+    }, true);
     rythme.append(texte, details);
     visee.append(tir);
-    box.append(limite, rythme, visee);
+    box.append(plateau, limite, rythme, visee);
     maj();
     return box;
   }

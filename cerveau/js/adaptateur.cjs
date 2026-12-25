@@ -52,6 +52,10 @@ module.exports = function adaptateur(ask, codec, goods, seconds = 8, record = ()
     async play({ state }) {
       const copy = JSON.parse(JSON.stringify(state));
       copy.stage = 'play';
+      // petit plateau : le moteur Rust est compilé en 17 × 17, les rangées retirées lui sont montrées comme des caisses
+      const b = copy.mission ? 0 : copy.bord | 0;
+      if (b) for (let y = 0; y < 17; y++) for (let x = 0; x < 17; x++)
+        if ((x < b || y < b || x >= 17 - b || y >= 17 - b) && !copy.crates.includes(`${x},${y}`)) copy.crates.push(`${x},${y}`);
       for (const effect of copy.effects) effect.molotov = effect.type === 'fire' && !effect.flame;
 
       // Preserve the local version's virtual clock for tactical urgency.
