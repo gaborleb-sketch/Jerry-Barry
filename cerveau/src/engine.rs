@@ -724,7 +724,7 @@ impl State {
   pub fn detours(&self, ui: usize) -> Vec<Vec<u16>> {
     let u = &self.units[ui];
     let watched = self.watched_cells(u.team);
-    let bad = |c: usize| { let (x, y) = ((c % 17) as i32, (c / 17) as i32); self.effect(x, y, true) || watched.has(c) || self.piege_en(x, y).is_some() };
+    let bad = |c: usize| { let (x, y) = ((c % 17) as i32, (c / 17) as i32); self.effect(x, y, true) || watched.has(c) || self.piege_contre(u.team, x, y).is_some() };
     let risky: Vec<(usize, Vec<u16>)> = self.paths(ui, u.mobility(), true).into_iter().filter(|(_, p)| p.iter().any(|&c| bad(c as usize))).collect();
     if risky.is_empty() { return vec![] }
     let limit = u.mobility();
@@ -861,10 +861,12 @@ impl State {
     let u = &self.units[ui];
     !u.gene() && (u.x, u.y) == carte().cash && if self.armure >= 0 { self.armure == 0 && !u.dog() && u.armor < 2 && self.ap >= ARMURE_COUT } else { self.brief && self.ap >= CASH_COUT }
   }
+  /// Piège qui agit sur le camp `t` : ceux de son propre camp ne lui font rien (`piegeContre` dans site/regles/regles.js).
+  pub fn piege_contre(&self, t: u8, x: i32, y: i32) -> Option<usize> { self.piege_en(x, y).filter(|&i| self.pieges[i].owner != t) }
   fn entrer_piege(&mut self, ui: usize) {
     let u = self.units[ui];
     if !u.alive() { return }
-    let Some(i) = self.piege_en(u.x, u.y) else { return };
+    let Some(i) = self.piege_contre(u.team, u.x, u.y) else { return };
     let o = self.pieges[i];
     let src = if o.src >= 0 { Src::U(o.src as usize) } else { Src::T(o.owner) };
     if !o.mine { self.damage(ui, 1, src, false, false, Some((u.x, u.y)), false) }

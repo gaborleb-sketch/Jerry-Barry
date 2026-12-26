@@ -269,3 +269,8 @@ La rubrique Équipements regroupe visuellement les armures, les accessoires et l
 - **Demande de Gabin :** regarder ce que donnerait un terrain en hauteur.
 - **Choix faits pour l'essai :** une carte à part, la butte, une case de portée en plus d'en haut, montée par deux rampes. À garder, changer ou retirer après essai.
 - **Décision de Gabin, le même jour :** des escaliers aussi sur les côtés de la butte, et des buttes et escaliers à poser dans l'éditeur de terrain.
+
+## 26 décembre 2026 — Les objets restent d'une manche à l'autre et avantagent leur camp (à l'essai)
+
+- **Demandes de Gabin :** les caisses et barbelés posés restent aux manches suivantes ; les barbelés avantagent celui qui les a mis ; Barry s'équipe pour les enlever quand il en voit beaucoup.
+- **Choix faits pour l'essai :** la règle vaut aussi pour les mines. Un piège ne touche que le camp d'en face. Le terrain n'est pas retourné, les équipes changent de bout ; la règle des 5 lignes s'applique de nouveau à chaque manche, donc un objet trop près du nouveau départ adverse est retiré, sans remboursement. Les caisses et véhicules du décor détruits reviennent à chaque manche.

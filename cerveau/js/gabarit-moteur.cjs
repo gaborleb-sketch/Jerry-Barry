@@ -814,7 +814,7 @@ function init(q){
 }
 function watchedCells(t){const out=new Set();for(const e of live(enemy(t)))if(e.watch!=null)for(const k of watchCells(e,e.watch))out.add(k);return out}
 function detours(u){
- const watched=watchedCells(u.t),bad=p=>effect(p.x,p.y,'fire')||watched.has(key(p.x,p.y))||!!piegeEn(p.x,p.y);
+ const watched=watchedCells(u.t),bad=p=>effect(p.x,p.y,'fire')||watched.has(key(p.x,p.y))||!!piegeContre(u.t,p.x,p.y);
  const risky=[...walkPaths(u)].filter(([,path])=>path.some(bad));
  if(!risky.length)return [];
  const limit=movementLeft(u),safe=new Map([[key(u.x,u.y),[]]]),queue=[{x:u.x,y:u.y,path:[]}];
@@ -1093,4 +1093,4 @@ function verify(){
  rw=[0,0];return {trials,max,ops:tested.size}
 }
 
-module.exports={get rounds(){return rounds},get s(){return s},set s(v){s=v},init,choices,playAction,aiApply,aiLabTick,hand,unit,goods,W,kinds,openShop,prepareRound,om410Choose,om410Shop,OM410_PROFILE,v2Position,deployDefaults,shopBuy,slots,spawn,site,humans,live,alive,enemy,aiCopy,price,accessories,OBJETS,deployZones,inZone,routeDistances,dist,man,key,fresh,check,get known(){return known},get origin(){return origin},setDrill(d){drill=d},setForced(f){forced=f},setOmega(o){omega=o},get history(){return history},setHistory(h){history=h},get plan(){return plan},setPlan(p){plan=p},REGLAGES,CARTES,carteDe,problemesTerrain,CASH,solid,blocked,ray,mobility,damage,endTurn};
+module.exports={get rounds(){return rounds},get s(){return s},set s(v){s=v},init,choices,playAction,aiApply,aiLabTick,hand,unit,goods,W,kinds,openShop,prepareRound,om410Choose,om410Shop,OM410_PROFILE,v2Position,deployDefaults,shopBuy,slots,spawn,site,humans,live,alive,enemy,aiCopy,price,accessories,OBJETS,deployZones,inZone,routeDistances,dist,man,key,fresh,check,get known(){return known},get origin(){return origin},setDrill(d){drill=d},setForced(f){forced=f},setOmega(o){omega=o},get history(){return history},setHistory(h){history=h},get plan(){return plan},setPlan(p){plan=p},REGLAGES,CARTES,carteDe,problemesTerrain,CASH,solid,blocked,ray,mobility,damage,endTurn,poserDepart,poserDepartBot,ouvrirPose,aPoser,caseDepart};

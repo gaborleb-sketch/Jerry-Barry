@@ -67,7 +67,8 @@ fn buy(u: &mut Unit, k: u8, money: &mut i32) -> bool {
 }
 
 /// Valeur d'achat des objets, en défense ou en attaque.
-fn objets(defense: bool) -> [(u8, f32); 10] {
+/// `pieges` : gêne des pièges adverses déjà sur le terrain (`gene_pieges`), qui rend l'outil de brèche plus utile.
+fn objets(defense: bool, pieges: f32) -> [(u8, f32); 10] {
   let (a, d) = (!defense as u8 as f32, defense as u8 as f32);
   [
     (TROUSSE, 0.075),
@@ -78,9 +79,22 @@ fn objets(defense: bool) -> [(u8, f32); 10] {
     (LASSO, 0.13),
     (JETPACK, 0.15 + 0.06 * a),
     (DOPANT, 0.11),
-    (BRECHE, 0.03 + 0.04 * a),
+    (BRECHE, 0.03 + 0.04 * a + pieges),
     (CEINTURE, 0.14),
   ]
+}
+
+/// Pièges adverses restés de la manche d'avant : chacun compte, surtout s'il est sur un chemin (à 2 pas près du plus court)
+/// entre un de mes départs et un site.
+fn gene_pieges(s: &State, me: u8) -> f32 {
+  if s.pieges.iter().all(|o| o.owner == me) { return 0.0 }
+  let (sites, depart) = ([route_courte(s, 1000), route_courte(s, 1001)], route_courte(s, if me == s.attack { 1002 } else { 1003 }));
+  // longueur du plus court chemin départ → site : la plus petite distance au départ parmi les cases du site
+  let total = [0, 1].map(|k| (0..289).filter(|&c| sites[k][c] == 0).map(|c| depart[c] as i32).min().unwrap_or(FAR));
+  s.pieges.iter().filter(|o| o.owner != me).map(|o| {
+    let passage = (0..2).any(|k| rd(&sites[k], o.x, o.y) + rd(&depart, o.x, o.y) <= total[k] + 2);
+    if passage { 0.045 } else { 0.015 }
+  }).sum::<f32>().min(0.32)
 }
 
 fn team_strength(units: &[Unit], defense: bool, sty: &Style) -> f32 {
@@ -92,7 +106,7 @@ fn team_strength(units: &[Unit], defense: bool, sty: &Style) -> f32 {
 }
 
 /// Achats gloutons dans la limite de `budget` (demi-euros) ; renvoie les achats faits.
-fn greedy(units: &mut Vec<Unit>, ids: &[usize], money: &mut i32, budget: i32, defense: bool, sty: &Style) -> Vec<(usize, u8)> {
+fn greedy(units: &mut Vec<Unit>, ids: &[usize], money: &mut i32, budget: i32, defense: bool, sty: &Style, pieges: f32) -> Vec<(usize, u8)> {
   let mut out = vec![];
   let floor = *money - budget;
   loop {
@@ -112,7 +126,7 @@ fn greedy(units: &mut Vec<Unit>, ids: &[usize], money: &mut i32, budget: i32, de
         if !u.has(SHOES) { opts.push((SHOES, 0.05)) }
         if defense && count(KIT) < 2.0 && !u.has(KIT) { opts.push((KIT, 0.1)) }
         // objets (série 1) : valeur modeste et vite décroissante, la recherche décide de leur usage en partie
-        for (k, v) in objets(defense) {
+        for (k, v) in objets(defense, pieges) {
           if !u.has(k) { opts.push((k, sty.util * v * 0.55f32.powf(count(k)))) }
         }
       }
@@ -141,15 +155,16 @@ pub fn shop(s: &State, me: u8, sty: &Style) -> (Vec<(usize, u8)>, String) {
   // l'adversaire est supposé tout dépenser
   let mut tu = theirs.clone(); let mut fm = foe_money;
   let tids: Vec<usize> = (0..tu.len()).collect();
-  greedy(&mut tu, &tids, &mut fm, foe_money, !defense, &base);
+  greedy(&mut tu, &tids, &mut fm, foe_money, !defense, &base, gene_pieges(s, enemy(me)));
   let s_them = team_strength(&tu, !defense, &base);
   let last = s.score[0] >= 2 || s.score[1] >= 2;
+  let gene = gene_pieges(s, me);
   let mut best: Option<(f32, Vec<(usize, u8)>, f32, f32, i32)> = None;
   for frac in [0.0f32, 0.3, 0.55, 0.8, 1.0] {
     let budget = (money as f32 * frac) as i32;
     let mut us: Vec<Unit> = ids.iter().map(|&i| s.units[i]).collect();
     let mut m = money;
-    let bought = greedy(&mut us, &ids, &mut m, budget, defense, sty);
+    let bought = greedy(&mut us, &ids, &mut m, budget, defense, sty, gene);
     let s_us = team_strength(&us, defense, &base);
     let p = 1.0 / (1.0 + (-1.1 * (s_us - s_them)).exp());
     // round suivant : argent restant + gain moyen, contre un adversaire qui aura aussi rechargé
@@ -174,7 +189,7 @@ pub fn shop(s: &State, me: u8, sty: &Style) -> (Vec<(usize, u8)>, String) {
 /// Placement : groupe principal vers le site visé (attaque) ou répartition selon la menace (défense).
 pub fn deploy(s: &State, me: u8, plan: &mut Plan, seed: u64, memory: &[f32; 2]) -> Vec<(usize, usize, i32)> {
   let attack = me == s.attack;
-  let maps = [route(s, 1000), route(s, 1001)];
+  let maps = [route(s, 1000, me), route(s, 1001, me)];
   let zones = zones(attack);
   let mut rng = seed;
   let mut rand = || { rng ^= rng << 13; rng ^= rng >> 7; rng ^= rng << 17; (rng % 1000) as f32 / 1000.0 };

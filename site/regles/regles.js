@@ -727,6 +727,8 @@ const objetDuCamp = (u, k) => (k === 'Bombe' ? u.t === s.attack : k === 'Kit' ? 
 // Dopant actif ou taser : l'unité ne peut que se déplacer (et frapper au poing si elle est dopée).
 const gene = u => !!(u && (u.dope > 0 || u.tase || u.epuise));
 const piegeEn = (x, y) => s.pieges.find(o => o.x === x && o.y === y);
+// un piège ne fait rien aux agents de celui qui l'a posé (26 décembre) ; miroir dans engine.rs, `piege_contre`
+const piegeContre = (t, x, y) => s.pieges.find(o => o.x === x && o.y === y && o.owner !== t);
 // Un état enregistré avant les objets (partie sauvegardée, replay, salon en cours) reçoit les champs manquants.
 function completerEtat() {
   if (!s || typeof s !== 'object') return;
@@ -767,7 +769,7 @@ function chezLui(t, x, y) {
   return ecartZones(zs, x, y) <= (h < 13 ? 2 : 3);
 }
 function caseDepart(t, k, p) {
-  if (s.mission || !POSABLES.includes(k) || !inside(p.x, p.y) || spawn(true, p.x, p.y) || spawn(false, p.x, p.y) || chezLui(t, p.x, p.y) || !librePose(p, k)) return false;
+  if (s.mission || !POSABLES.includes(k) || !inside(p.x, p.y) || spawn(true, p.x, p.y) || spawn(false, p.x, p.y) || (t && chezLui(t, p.x, p.y)) || !librePose(p, k)) return false;
   if (k !== 'Caisse') return true;
   // une caisse ne doit pas fermer le dernier passage : départs, sites et milieu restent reliés
   s.crates.push(key(p.x, p.y));
@@ -950,7 +952,26 @@ function fresh(ai = true, options) {
       });
   prepareRound(true);
 }
+// OBJETS QUI RESTENT (26 décembre, en test) : mines pas encore explosées, barbelés et caisses posés gardent leur case à la
+// manche suivante. Les équipes changent de bout : ce qui se trouve alors dans un départ, ou dans la zone interdite de
+// l'adversaire de son propriétaire (`chezLui`), est retiré, comme une caisse qui fermerait un passage. Le reste du décor
+// revient à neuf. Une caisse n'appartient à personne.
+function remettreObjets(pieges, posees) {
+  let perdus = 0;
+  for (const k of posees) {
+    const [x, y] = k.split(',').map(Number);
+    if (caseDepart(null, 'Caisse', { x, y })) {
+      s.crates.push(k);
+      s.posees.push(k);
+    } else perdus++;
+  }
+  for (const o of pieges)
+    if (caseDepart(o.owner, o.k, o)) s.pieges.push({ ...o, arme: o.k === 'Mine' });
+    else perdus++;
+  if (perdus) log(perdus === 1 ? 'Un objet trop près d’un départ est retiré.' : `${perdus} objets trop près d’un départ sont retirés.`);
+}
 function prepareRound(first = false) {
+  const restes = first ? [[], []] : [s.pieges || [], s.posees || []];
   s.insurance = { seq: 0, lost: [], settled: false };
   s.walk = null;
   inspectedGround = null;
@@ -991,6 +1012,7 @@ function prepareRound(first = false) {
     u.inv = u.inv.filter(v => v !== 'Bombe');
     Object.assign(u, { hp: 2, x: -1, y: -1, loaded: true, cad: 0, watch: null, blind: 0, dope: 0, dopeHp: 0, tase: 0, taseMove: false });
   }
+  remettreObjets(...restes);
   const def = humans(enemy(s.attack));
   let kit = def.find(u => free(u) > 0);
   if (kit) kit.inv.push('Kit');
@@ -1896,7 +1918,7 @@ const soinsMax = pvMax;
 // effets de la case où une unité entre (déplacement, lasso, atterrissage du jetpack)
 function entrerPiege(u) {
   if (!alive(u)) return;
-  let o = piegeEn(u.x, u.y);
+  let o = piegeContre(u.t, u.x, u.y);
   if (!o) return;
   let source = unit(o.source) || { t: o.owner };
   if (o.k === 'Barbelés') {
@@ -2532,7 +2554,7 @@ function casesVues() {
       for (let x = u.x - VUE_GUET; x <= u.x + VUE_GUET; x++) if (!out.has(key(x, y)) && !solid(x, y) && repere(u, { x, y })) out.add(key(x, y));
   return out;
 }
-const evite = (x, y) => !!piegeEn(x, y) || effect(x, y, 'fire');
+const evite = (x, y) => !!piegeContre(s.mission?.camp, x, y) || effect(x, y, 'fire');
 // Chemin du meneur vers la case touchée, ou la plus proche où l'on peut aller. Il contourne ce que l'ennemi voit ;
 // s'il n'y a pas d'autre passage, il s'arrête juste avant (`arret`), sauf si la case touchée est elle-même vue.
 function cheminEquipe(u, p, vues = casesVues()) {

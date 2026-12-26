@@ -380,7 +380,7 @@ Rpg = (() => {
       let best = null,
         ici = note({ x: u.x, y: u.y });
       for (const c of paths(u).values()) {
-        if (c.some(q => effect(q.x, q.y, 'fire') || piegeEn(q.x, q.y))) continue;
+        if (c.some(q => effect(q.x, q.y, 'fire') || piegeContre(u.t, q.x, q.y))) continue;
         const v = note(c.at(-1));
         if (v > ici + 1e-9) [best, ici] = [c, v];
       }

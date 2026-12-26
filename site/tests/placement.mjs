@@ -71,5 +71,32 @@ T('seule la défense a un objet : elle pose', tour(partie('terrain1', [], [['B1'
   for (const [x, y] of [[4, 14], [4, 15]]) non(() => g.apply('J', { op: 'poser', k: 'Caisse', x, y })) ? refus++ : mises++;
   T('caisses : la dernière qui enferme un départ est refusée', mises === 1 && refus === 1, mises + ' ' + refus);
 }
+// les objets posés restent à la manche suivante ; les équipes ont changé de bout
+for (const carte of [undefined, 'terrain1', 'place13', 'carrefour10', 'butte1']) {
+  const nom = (carte || 'Hangar') + ', manche 2', g = partie(carte, [['J2', 'Mine'], ['J3', 'Barbelés'], ['J3', 'Barbelés'], ['J4', 'Caisse']], [['B2', 'Barbelés']]), s = g.get();
+  const milieu = libres(g, 'J', 'Barbelés').filter(([x, y]) => libres(g, 'J', 'Barbelés').length && !(x === 8 && y === 8));
+  const copie = JSON.stringify(s);
+  // où Jerry pourrait encore poser une fois passé de l'autre côté
+  s.attack = 'B';
+  const apres = new Set(milieu.filter(([x, y]) => { const e = JSON.parse(copie); e.attack = 'B'; return !non(() => game(e).apply('J', { op: 'poser', k: 'Barbelés', x, y })); }).map(c => c.join()));
+  s.attack = 'J';
+  const garde = milieu.filter(c => apres.has(c.join())), perd = milieu.filter(c => !apres.has(c.join()));
+  T(nom + ' : des cases communes aux deux manches', garde.length >= 8 && perd.length > 0, garde.length + ' ' + perd.length);
+  const met = (t, k, [x, y]) => g.apply(t, { op: 'poser', k, x, y });
+  met('J', 'Barbelés', garde[0]);
+  g.apply('B', { op: 'garder' });
+  met('J', 'Barbelés', perd[0]);
+  met('J', 'Mine', garde.at(-1));
+  met('J', 'Caisse', garde.find(c => c !== garde[0] && c !== garde.at(-1) && !non(() => game(JSON.parse(JSON.stringify(s))).apply('J', { op: 'poser', k: 'Caisse', x: c[0], y: c[1] }))));
+  for (const t of ['J', 'B']) g.apply(t, { op: 'deployDone' });
+  const caisse = s.posees[0], decor = s.crates.length;
+  g.apply(s.turn, { op: 'surrender' });
+  g.resetRound();
+  const e = g.get(), a = ([x, y], k) => e.pieges.some(o => o.k === k && o.x === x && o.y === y && o.owner === 'J');
+  T(nom + ' : Barry attaque', e.round === 2 && e.attack === 'B' && e.stage === 'shop');
+  T(nom + ' : barbelés et mine restent, à Jerry', a(garde[0], 'Barbelés') && a(garde.at(-1), 'Mine') && e.pieges.find(o => o.k === 'Mine').arme);
+  T(nom + ' : barbelés trop près des nouveaux départs retirés', !a(perd[0], 'Barbelés') && e.pieges.length === 2, e.pieges.length);
+  T(nom + ' : la caisse reste', e.posees.join() === caisse && e.crates.includes(caisse) && e.crates.length === decor);
+}
 console.log(`\n${ok} ok, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

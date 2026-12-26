@@ -272,7 +272,7 @@ const IaCampagne = (() => {
       for (const chemin of paths(u).values()) {
         const p = chemin.at(-1),
           apres = routes.get(key(p.x, p.y)) ?? 99,
-          degats = chemin.filter(q => effect(q.x, q.y, 'fire') || piegeEn(q.x, q.y)).length;
+          degats = chemin.filter(q => effect(q.x, q.y, 'fire') || piegeContre(u.t, q.x, q.y)).length;
         if (degats >= u.hp) continue;
         Object.assign(u, p);
         const valeur = tactical(u).value,

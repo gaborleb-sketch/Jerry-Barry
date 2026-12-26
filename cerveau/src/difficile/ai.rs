@@ -7,12 +7,12 @@ pub const SITES: [u8; 2] = [b'A', b'B'];
 pub const FAR: i32 = 40;
 
 // ---------- distances par les couloirs (sans tenir compte des pions) ----------
-// Avec `pieges` : traverser une mine compte comme un détour de 8 cases, des barbelés comme 2 (on contourne si possible).
+// `pour` : le camp qui marche. Ses propres pièges ne lui font rien ; ceux d'en face : traverser une mine compte comme un détour de 8 cases, des barbelés comme 2 (on contourne si possible).
 const DETOUR_MINE: u16 = 8;
 const DETOUR_BARBELES: u16 = 2;
-fn bfs(s: &State, goals: &[usize], pieges: bool) -> Box<[u8; 289]> {
+fn bfs(s: &State, goals: &[usize], pour: Option<u8>) -> Box<[u8; 289]> {
   let mut cout = [0u16; 289];
-  if pieges { for o in &s.pieges { if inside(o.x, o.y) { cout[idx(o.x, o.y)] = if o.mine { DETOUR_MINE } else { DETOUR_BARBELES } } } }
+  if let Some(t) = pour { for o in &s.pieges { if o.owner != t && inside(o.x, o.y) { cout[idx(o.x, o.y)] = if o.mine { DETOUR_MINE } else { DETOUR_BARBELES } } } }
   let mut d = [u16::MAX; 289];
   let mut tas = std::collections::BinaryHeap::new();
   for &g in goals { let (x, y) = ((g % 17) as i32, (g / 17) as i32); if !s.solid(x, y) && d[g] == u16::MAX { d[g] = 0; tas.push(std::cmp::Reverse((0u16, g))) } }
@@ -33,28 +33,28 @@ fn bfs(s: &State, goals: &[usize], pieges: bool) -> Box<[u8; 289]> {
   for i in 0..289 { if d[i] != u16::MAX { out[i] = d[i].min(254) as u8 } }
   out
 }
-fn signature_pieges(s: &State) -> u64 {
+fn signature_pieges(s: &State, t: u8) -> u64 {
   let mut h: u64 = 0;
-  for o in &s.pieges { h = h.wrapping_mul(1_000_003).wrapping_add((idx(o.x, o.y) as u64) * 2 + o.mine as u64 + 1) }
+  for o in s.pieges.iter().filter(|o| o.owner != t) { h = h.wrapping_mul(1_000_003).wrapping_add((idx(o.x, o.y) as u64) * 2 + o.mine as u64 + 1) }
   h
 }
 thread_local! { static ROUTES: RefCell<HashMap<([u64; 5], u64, u32), std::rc::Rc<[u8; 289]>>> = RefCell::new(HashMap::new()); }
-fn route_avec(s: &State, goal: u16, pieges: bool) -> std::rc::Rc<[u8; 289]> {
+fn route_avec(s: &State, goal: u16, pour: Option<u8>) -> std::rc::Rc<[u8; 289]> {
   ROUTES.with(|r| {
     let mut r = r.borrow_mut();
-    let cle = (s.crates.0, if pieges { signature_pieges(s) } else { u64::MAX }, goal as u32 + 2000 * numero_carte() as u32);
+    let cle = (s.crates.0, pour.map_or(u64::MAX, |t| signature_pieges(s, t)), goal as u32 + 2000 * numero_carte() as u32);
     if let Some(m) = r.get(&cle) { return m.clone() }
     if r.len() > 4000 { r.clear() }
     let goals: Vec<usize> = if goal >= 1002 { (0..289).filter(|&i| spawn(goal == 1002, (i % 17) as i32, (i / 17) as i32)).collect() } else if goal >= 1000 { (0..289).filter(|&i| site((i % 17) as i32, (i / 17) as i32) == SITES[(goal - 1000) as usize]).collect() } else { vec![goal as usize] };
-    let m: std::rc::Rc<[u8; 289]> = std::rc::Rc::new(*bfs(s, &goals, pieges));
+    let m: std::rc::Rc<[u8; 289]> = std::rc::Rc::new(*bfs(s, &goals, pour));
     r.insert(cle, m.clone());
     m
   })
 }
-/// Distances vers un site (goal 1000 = A, 1001 = B) ou vers une case, en contournant mines et barbelés si possible.
-pub fn route(s: &State, goal: u16) -> std::rc::Rc<[u8; 289]> { route_avec(s, goal, true) }
+/// Distances vers un site (goal 1000 = A, 1001 = B) ou vers une case, pour le camp `t`, en contournant si possible les pièges d'en face.
+pub fn route(s: &State, goal: u16, t: u8) -> std::rc::Rc<[u8; 289]> { route_avec(s, goal, Some(t)) }
 /// Distances au plus court, pièges ignorés : ce qui reste physiquement possible.
-fn route_courte(s: &State, goal: u16) -> std::rc::Rc<[u8; 289]> { route_avec(s, goal, false) }
+pub fn route_courte(s: &State, goal: u16) -> std::rc::Rc<[u8; 289]> { route_avec(s, goal, None) }
 
 // ---------- le temps qui reste suffit-il ? (horloge : 8 s par action jouée par le camp pressé, fin de tour comprise) ----------
 fn par_action(d: i32, mob: i32) -> i32 { if d <= 0 { 0 } else { (d + mob - 1) / mob.max(1) } }
@@ -110,9 +110,9 @@ fn maison(s: &State, t: u8) -> u16 { if t == s.attack { 1002 } else { 1003 } }
 /// Trajet qui reste au camp `t` pour rapporter le drapeau adverse : (tours de déplacement, unité). `court` : pièges ignorés.
 fn trajet_drapeau(s: &State, t: u8, court: bool) -> Option<(f32, usize)> {
   let f = s.drapeaux?[enemy(t) as usize];
-  let m = route_avec(s, maison(s, t), !court);
+  let m = route_avec(s, maison(s, t), (!court).then_some(t));
   if f.p >= 0 { let u = &s.units[f.p as usize]; let d = rd(&m, u.x, u.y); return (d < FAR).then(|| (d as f32 / (2 * u.mobility()) as f32, f.p as usize)) }
-  let (aller, retour) = (route_avec(s, idx(f.x, f.y) as u16, !court), rd(&m, f.x, f.y));
+  let (aller, retour) = (route_avec(s, idx(f.x, f.y) as u16, (!court).then_some(t)), rd(&m, f.x, f.y));
   if retour >= FAR { return None }
   s.live(t).filter(|&i| !s.units[i].dog()).filter_map(|i| { let u = &s.units[i]; let a = rd(&aller, u.x, u.y); (a < FAR).then(|| ((a + retour) as f32 / (2 * u.mobility()) as f32, i)) })
     .min_by(|a, b| a.0.partial_cmp(&b.0).unwrap())
@@ -128,9 +128,9 @@ fn valeur_test(s: &State, p: &Params, reach_of: &[Vec<(i32, i32)>]) -> (f32, [f3
   let (mut l, mut risque) = (0.0, [0.0f32; 2]);
   if s.armure >= 0 {
     // être le plus près du milieu, d'autant plus que l'armure est là ou revient bientôt
-    let m = route(s, idx(carte().cash.0, carte().cash.1) as u16);
     let k = q[7] / (1.0 + 0.5 * s.armure as f32);
     for t in [0u8, 1] {
+      let m = route(s, idx(carte().cash.0, carte().cash.1) as u16, t);
       let d = s.live(t).filter(|&i| !s.units[i].dog() && s.units[i].armor < 2).map(|i| rd(&m, s.units[i].x, s.units[i].y)).min().unwrap_or(10).min(10);
       l -= if t == s.attack { k } else { -k } * d as f32;
     }
@@ -141,7 +141,7 @@ fn valeur_test(s: &State, p: &Params, reach_of: &[Vec<(i32, i32)>]) -> (f32, [f3
     let e = enemy(t);
     let f = d[e as usize];
     let gardes = |x: i32, y: i32| -> (i32, i32) { // les deux adversaires les plus proches de la case
-      let m = route(s, idx(x, y) as u16);
+      let m = route(s, idx(x, y) as u16, e);
       let mut v: Vec<i32> = s.live(e).map(|i| rd(&m, s.units[i].x, s.units[i].y).min(16)).collect(); v.sort_unstable();
       (v.first().copied().unwrap_or(16), v.get(1).copied().unwrap_or(16))
     };
@@ -202,7 +202,8 @@ impl Default for Plan { fn default() -> Self { Plan { round: -1, target: 0, need
 /// Site que l'attaque devrait viser, et répartition voulue des défenseurs.
 pub fn update_plan(s: &State, p: &mut Plan, seed: u64) {
   let att = s.attack; let def = enemy(att);
-  let maps = [route(s, 1000), route(s, 1001)];
+  let maps = [route(s, 1000, att), route(s, 1001, att)];
+  let mapd = [route(s, 1000, def), route(s, 1001, def)];
   if p.round != s.round {
     p.round = s.round;
     p.target = (seed % 2) as usize; // choix initial imprévisible, corrigé ensuite par ce qu'on voit
@@ -211,7 +212,7 @@ pub fn update_plan(s: &State, p: &mut Plan, seed: u64) {
   let carrier = s.live(att).find(|&i| s.units[i].carry());
   let mut cost = [0f32; 2];
   for k in 0..2 {
-    for i in s.live(def) { let u = &s.units[i]; if !u.dog() { cost[k] += (-(rd(&maps[k], u.x, u.y) as f32) / 4.0).exp() * 1.5 } }
+    for i in s.live(def) { let u = &s.units[i]; if !u.dog() { cost[k] += (-(rd(&mapd[k], u.x, u.y) as f32) / 4.0).exp() * 1.5 } }
     let late = 1.0 + 3.0 * (1.0 - s.clock[0] as f32 / 600.0).max(0.0).powi(2);
     if let Some(c) = carrier { cost[k] += 0.12 * late * rd(&maps[k], s.units[c].x, s.units[c].y) as f32 }
     else { for i in s.live(att) { let u = &s.units[i]; if !u.dog() { cost[k] += 0.03 * rd(&maps[k], u.x, u.y) as f32 } } }
@@ -398,7 +399,8 @@ pub fn evaluate(s: &State, me: u8, plan: &Plan, p: &Params) -> f32 {
     let n = s.live(enemy(u.team)).filter(|&e| reach_of[e].iter().any(|c| cells.contains(c))).count();
     l += sgn(u.team) * (if u.team == def { p.v[22] } else { p.v[11] }) * (n.min(3) as f32);
   }
-  let maps = [route(s, 1000), route(s, 1001)];
+  let maps = [route(s, 1000, att), route(s, 1001, att)];
+  let mapd = [route(s, 1000, def), route(s, 1001, def)];
   let humans = |t: u8| -> Vec<usize> { s.live(t).filter(|&i| !s.units[i].dog()).collect() };
   let (ha, hd) = (humans(att), humans(def));
   match s.bomb {
@@ -408,7 +410,7 @@ pub fn evaluate(s: &State, me: u8, plan: &Plan, p: &Params) -> f32 {
       let (dc, mob) = match carrier {
         Some(c) => { let u = &s.units[c]; (rd(tg, u.x, u.y), u.mobility()) }
         None => match s.drops.iter().find(|o| o.k == BOMBE) {
-          Some(o) => { let m = route(s, idx(o.x, o.y) as u16); let near = ha.iter().map(|&i| rd(&m, s.units[i].x, s.units[i].y)).min().unwrap_or(FAR); (near + rd(tg, o.x, o.y) + 3, 3) }
+          Some(o) => { let m = route(s, idx(o.x, o.y) as u16, att); let near = ha.iter().map(|&i| rd(&m, s.units[i].x, s.units[i].y)).min().unwrap_or(FAR); (near + rd(tg, o.x, o.y) + 3, 3) }
           None => (FAR, 3) } };
       // tours avant de pouvoir poser : déplacements (2 par tour) puis un tour entier sur le site
       let tp = dc as f32 / (2.0 * mob as f32) + 1.0;
@@ -428,7 +430,7 @@ pub fn evaluate(s: &State, me: u8, plan: &Plan, p: &Params) -> f32 {
         }
       }
       // défenseurs : là où la menace les appelle, ni trop loin ni au milieu du site
-      let mut ds: Vec<(f32, i32, i32)> = hd.iter().map(|&i| { let u = &s.units[i]; let (a, b) = (rd(&maps[0], u.x, u.y), rd(&maps[1], u.x, u.y)); ((a - b) as f32, a, b) }).collect();
+      let mut ds: Vec<(f32, i32, i32)> = hd.iter().map(|&i| { let u = &s.units[i]; let (a, b) = (rd(&mapd[0], u.x, u.y), rd(&mapd[1], u.x, u.y)); ((a - b) as f32, a, b) }).collect();
       ds.sort_by(|x, y| x.0.partial_cmp(&y.0).unwrap());
       let na = plan.need[0].round() as usize;
       for (j, &(_, a, b)) in ds.iter().enumerate() { let d = if j < na { a } else { b }; l += p.v[5] * ((d - 3).max(0) as f32 + 0.5 * (1 - d).max(0) as f32) }
@@ -436,13 +438,14 @@ pub fn evaluate(s: &State, me: u8, plan: &Plan, p: &Params) -> f32 {
     }
     Some((bx, by)) => {
       l += p.v[6];
-      let bm = route(s, idx(bx, by) as u16);
+      let bm = route(s, idx(bx, by) as u16, def);
+      let ba = route(s, idx(bx, by) as u16, att);
       let kits: Vec<i32> = hd.iter().filter(|&&i| s.units[i].has(KIT)).map(|&i| rd(&bm, s.units[i].x, s.units[i].y)).collect();
       // personne n'a de kit : aller le ramasser (chemin du défenseur le plus proche jusqu'au kit, +1 action), puis jusqu'à la bombe
       // celui qui va chercher le kit est compté comme s'il était déjà sur le kit (pas de saut quand il le ramasse)
       let mut fetcher: Option<(usize, i32)> = None;
       let dk = kits.iter().copied().min().unwrap_or_else(|| s.drops.iter().filter(|o| o.k == KIT).map(|o| {
-        let km = route(s, idx(o.x, o.y) as u16);
+        let km = route(s, idx(o.x, o.y) as u16, def);
         let near = hd.iter().filter(|&&i| State::item_ok(&s.units[i], KIT)).map(|&i| (rd(&km, s.units[i].x, s.units[i].y), i)).min();
         if let Some((_, i)) = near { if fetcher.is_none() { fetcher = Some((i, rd(&bm, o.x, o.y))) } }
         near.map_or(FAR, |n| n.0).saturating_add(rd(&bm, o.x, o.y)).saturating_add(2)
@@ -463,7 +466,7 @@ pub fn evaluate(s: &State, me: u8, plan: &Plan, p: &Params) -> f32 {
         let ku = &s.units[k];
         if s.turn == att && !fire && !cover(s, att, bx, by, ku.hp, ku.armor, s.ap, &reach_of) && !molotov_on(s, att, bx, by, s.ap) { l -= p.v[21] }
       }
-      for &i in &ha { l -= p.v[9] * (rd(&bm, s.units[i].x, s.units[i].y) - 3).abs() as f32 }
+      for &i in &ha { l -= p.v[9] * (rd(&ba, s.units[i].x, s.units[i].y) - 3).abs() as f32 }
       if s.effect(bx, by, true) { l += 0.4 }
       l += p.v[10] * sig((need_d * 1.6 - avail_d) / 4.0);
     }
@@ -730,14 +733,14 @@ pub fn decide_fin(valeurs: &[(usize, f32)]) -> (Vec<Act>, f32, usize) {
 /// Phrase qui explique le plan et le tour choisi.
 pub fn explain_turn(s: &State, plan: &Plan, acts: &[Act], value: f32) -> String {
   let me = s.turn; let att = s.attack; let def = enemy(att);
-  let maps = [route(s, 1000), route(s, 1001)];
+  let maps = [route(s, 1000, att), route(s, 1001, att)];
   let name = |i: usize| { let u = &s.units[i]; format!("{}{}{}", if u.team == 0 { 'J' } else { 'B' }, u.n, if u.c > 0 { "(chien)" } else { "" }) };
   let near = |t: u8, k: usize| s.live(t).filter(|&i| !s.units[i].dog() && rd(&maps[k], s.units[i].x, s.units[i].y) <= rd(&maps[1 - k], s.units[i].x, s.units[i].y)).count();
   let mut out: Vec<String> = vec![];
   let site_n = |k: usize| if k == 0 { "A" } else { "B" };
   if let Some((bx, by)) = s.bomb {
     if me == att { out.push(format!("Bombe posée : je garde la case de la bombe ({},{}) sous le feu.", bx, by)) }
-    else { let bm = route(s, idx(bx, by) as u16);
+    else { let bm = route(s, idx(bx, by) as u16, def);
       let k = s.live(def).filter(|&i| s.units[i].has(KIT)).min_by_key(|&i| rd(&bm, s.units[i].x, s.units[i].y));
       out.push(match k { Some(k) => format!("Reprise : {} (kit) est à {} cases de la bombe, les autres le couvrent.", name(k), rd(&bm, s.units[k].x, s.units[k].y)), None => "Reprise : il faut récupérer un kit.".into() }) }
   } else if me == att {

@@ -657,3 +657,5 @@ body.mobile.gameScreen{height:100dvh;min-height:0;display:flex;flex-direction:co
 /* pose des objets : la case visée, et le dernier objet posé */
 .board>.cell.aPoser{background:var(--jaune)!important}
 .board>.cell.posee{outline:2px solid var(--blanc);outline-offset:-2px}
+/* un piège ne touche que le camp d'en face : le fond dit à qui il est */
+#app .board .cell.piegeJ .trapIcon{background:var(--bleu)}#app .board .cell.piegeB .trapIcon{background:var(--rouge)}
