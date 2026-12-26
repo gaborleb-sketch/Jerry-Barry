@@ -72,8 +72,8 @@ export const TIRS = {
   },
   // deux coups décalés, un par main
   Double(E, de, vers, o) {
-    [0, 95].forEach((r, i) => E.apres(r, () => {
-      const p = i ? o.gauche?.() || de : de, v = vers.clone().add(cote(o.d).multiplyScalar(i ? -0.09 : 0.09)).add(V(0, i ? 0.12 : -0.05, 0));
+    [0, 95].forEach((r, i) => (o.seul === undefined || o.seul === i) && E.apres(o.seul === undefined ? r : 0, () => {
+      const p = i && o.seul === undefined ? o.gauche?.() || de : de, v = vers.clone().add(cote(o.d).multiplyScalar(i ? -0.09 : 0.09)).add(V(0, i ? 0.12 : -0.05, 0));
       bouche(E, p, o.d, { r: 0.52, c0: i ? '#f0541a' : '#e82a1c', jet: 0.8 }); balle(E, p, v, 85, { r: 0.19, long: 0.6, fil: 0.045 }); douille(E, p, o.d, { sens: i ? -1 : 1 });
       E.apres(85, () => choc(E, v, o.quoi, o.d, i ? 0.8 : 0.6));
     }));
