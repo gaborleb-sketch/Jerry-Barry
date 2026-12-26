@@ -145,6 +145,10 @@ const Duel = (() => {
         'Sur téléphone, « Zoom » agrandit les cases : deux doigts déplacent alors la vue, et la mini-carte montre le reste.',
         'Poser ou désamorcer coûte 2 actions, sur le site ou sur la bombe.',
         'Tes alliés ne gênent pas tes tirs. Un ennemi arrête la balle.'),
+      ...partie('Avant la manche',
+        'Pendant le placement, pose aussi tes mines, barbelés et caisses, sans dépenser d’action.',
+        'Ils vont dans ta moitié : les cases plus proches de tes départs que de ceux d’en face. L’adversaire les découvre au début de la manche.',
+        'Une mine placée là est déjà armée. Une caisse ne peut pas fermer le dernier passage.'),
       ...partie('La bombe et le kit',
         'Seule l’attaque ramasse la bombe. Seule la défense ramasse le kit.',
         'Un kit tombé reste au sol. On ne peut pas désamorcer dans le feu.'),
@@ -418,6 +422,8 @@ const Duel = (() => {
     if (/ 1 cases$/.test(' ' + detail)) detail = '1 case';
     texte.replaceWith(n('b', m[1]), detail ? n('small', detail) : '');
   }
+  // reste-t-il des objets à placer, ou déjà placés, avant la manche ?
+  const aPlacer = t => !mission() && (humans(t).some(u => u.inv.some(k => POSABLES.includes(k))) || !!s.posesDepart?.some(o => o.t === t));
   function but(t) {
     if (mission()) return CombatRpg.objectif(mission());
     const adv = names[enemy(t)], d = s.drapeaux;
@@ -493,7 +499,7 @@ const Duel = (() => {
         etat.append(marche);
       }
       if (paused && !net && !replayData) etat.append(n('p.etat', 'Partie en pause'));
-    } else etat.append(n('p', `Touche un agent, puis une case verte.${M ? '' : ` ${names[enemy(t)]} ne voit rien.`}`), n('p', but(t)));
+    } else etat.append(n('p', mode === 'pose' ? `Touche une case verte de ta moitié pour placer : ${nomObjet(item)}.` : aPlacer(t) ? 'Touche un agent, puis une case verte. Tu peux aussi placer tes mines, barbelés et caisses. Touche un objet placé pour le reprendre.' : `Touche un agent, puis une case verte.${M ? '' : ` ${names[enemy(t)]} ne voit rien.`}`), n('p', but(t)));
 
     // l'agent choisi et ce qu'il peut faire
     const u = current(), choisi = n('section.elu');
@@ -635,6 +641,12 @@ const Duel = (() => {
         continue;
       }
       if (/^Donner /.test(nom)) { dons.push(b); continue; }
+      if (b.matches('.boutonPose')) {
+        b.className = 'tuile' + (b.classList.contains('on') ? ' on' : '');
+        b.replaceChildren(b.querySelector('svg'), n('b', nom.replace('Placer ', '')), n('small', 'à placer'));
+        tuiles.append(b);
+        continue;
+      }
       if (b.matches('.boutonRpg')) {
         // relever, objectif, évacuer : le geste attendu ; aptitudes : une tuile de plus
         const precisions = [...b.querySelectorAll('small')].map(x => x.textContent);
@@ -688,7 +700,8 @@ const Duel = (() => {
     const dire = (a, b = '') => { phrase.textContent = a; detail.textContent = b; };
     const e = unit(inspected), but_ = but(t);
     if (!jeu) {
-      dire('Place tes agents.', 'Un agent, puis une case verte.');
+      if (mode === 'pose') dire(`Place : ${nomObjet(item)}.`, 'Touche une case verte de ta moitié.');
+      else dire('Place tes agents.', s.posesDepart?.some(o => o.t === t) ? 'Touche un objet placé pour le reprendre.' : aPlacer(t) ? 'Tes mines, barbelés et caisses aussi : choisis leur agent.' : 'Un agent, puis une case verte.');
       valider.className = 'primary';
       valider.textContent = 'Valider';
       boutons.append(valider);

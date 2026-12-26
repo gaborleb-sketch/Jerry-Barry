@@ -57,5 +57,26 @@ await tour(); await tour();
 T('compteur épuisé : Barry (défense) gagne la manche', r.state.stage === 'roundEnd' && r.state.roundWinner === 'B');
 r = await act(j, { op: 'next' }); r = await act(b, { op: 'next' });
 T('manche 2 : compteur remis à 3, mode conservé, Barry attaque', r.state.round === 2 && r.state.mode === 'tours' && r.state.tours === 3 && r.state.attack === 'B');
+// Objets posés pendant le placement : l'autre joueur ne les reçoit qu'au début de la manche
+{
+  const a = await call({ op: 'create', options: { mode: 'chrono', carte: 'terrain1' } }), z = await call({ op: 'join', code: a.code });
+  let n = (await call({ op: 'poll', code: a.code, token: a.token })).version;
+  const joue = async (qui, action) => { const x = await call({ op: 'act', code: a.code, token: qui.token, version: n, since: n, action }); n = x.version; return x; };
+  const voir = async qui => (await call({ op: 'poll', code: a.code, token: qui.token })).state;
+  await joue(a, { op: 'buy', id: 'J2', k: 'Mine' });
+  await joue(a, { op: 'buy', id: 'J3', k: 'Caisse' });
+  await joue(a, { op: 'shopDone' });
+  await joue(z, { op: 'shopDone' });
+  await joue(a, { op: 'poseDepart', id: 'J2', k: 'Mine', x: 8, y: 11 });
+  await joue(a, { op: 'poseDepart', id: 'J3', k: 'Caisse', x: 7, y: 11 });
+  const moi = await voir(a), lui = await voir(z);
+  T('placement : je vois ma mine et ma caisse', moi.pieges.length === 1 && moi.crates.includes('7,11') && moi.posesDepart.length === 2);
+  T('placement : l’autre joueur ne reçoit rien', !lui.pieges.length && !lui.crates.includes('7,11') && !lui.posees.length && !JSON.stringify(lui).includes('posesDepart'));
+  await joue(a, { op: 'deployDone' });
+  T('placement de l’autre : toujours rien', !(await voir(z)).pieges.length);
+  await joue(z, { op: 'deployDone' });
+  const fin = await voir(z);
+  T('début de manche : tout est visible', fin.stage === 'play' && fin.pieges.length === 1 && fin.crates.includes('7,11') && !fin.posesDepart);
+}
 console.log(`\n${ok} réussis, ${ko} échecs`);
 process.exit(ko ? 1 : 0);

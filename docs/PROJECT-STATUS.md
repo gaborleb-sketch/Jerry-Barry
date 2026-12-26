@@ -1,9 +1,16 @@
 # État partagé du projet
 
-Mis à jour le 25 décembre 2026.
+Mis à jour le 26 décembre 2026.
 
 ## Maintenant
 
+- **Poser ses pièges pendant le placement (26 décembre, branche `claude/camera`, page d'essai, pas publié)** : en escarmouche, mines, barbelés et caisses achetés se posent aussi avant la manche, sans action, dans sa moitié du terrain. Toucher un objet posé le reprend. L'autre camp les découvre au début de la manche, en ligne aussi.
+  - Règles : « POSER AU PLACEMENT » dans `site/regles/regles.js` (`caseDepart`, `poserDepart`, `reprendreDepart`). Sa moitié = les cases plus proches de ses départs que de ceux d'en face. Une mine posée là est déjà armée. Une caisse ne peut pas fermer le dernier passage. `s.posesDepart` n'existe que pendant le placement.
+  - Serveur : opérations `poseDepart` et `reprendreDepart` (`site/gabarits/engine.js`) ; `site/api/room.js` retire de la réponse ce que l'autre a posé.
+  - Moteur Rust : rien à changer, l'état lui arrive avec les pièges déjà posés.
+  - Barry : en défense seulement, `poserDepartBot` met ses mines et barbelés sur les chemins de l'attaque vers les sites. Il achète peu de ces objets et garde ses caisses. Gain non démontré : 7 manches défendues sur 36 avec la pose, 4 sur 21 en gardant les objets dans le sac, réflexion réduite sur Terrain 1.
+  - Contrôles : `site/tests/placement.mjs` (toutes les cartes), `site/tests/salon-tours.mjs` (secret en ligne).
+  - Reste à faire : avis de Gabin, essai sur un vrai téléphone, apprendre à Barry à acheter pour cette phase.
 - **Drapeaux, une option (26 décembre, branche `claude/camera`, page d'essai, pas publié)** : réglage « Drapeaux » de l'escarmouche, coupé par défaut sur toutes les cartes, Terrain 1 comprise (la carte dessinée par Gabin, dernière de `CARTES`). La partie normale garde la bombe et la mallette. L'armure du milieu a été essayée puis retirée du menu par Gabin ; son code reste, inactif.
   - Règles : « DRAPEAUX ET ARMURE DU MILIEU » dans `site/regles/regles.js`. `s.test` = { drapeau, armure } ; absent, l'état et le jeu ne changent pas. Miroir dans `cerveau/src/engine.rs` (`entrer_drapeau`, `peut_prendre_milieu`).
   - Bot : le niveau difficile seulement (`valeur_test` et `DRAPEAUX` dans `cerveau/src/difficile/ai.rs`). Le menu impose ce niveau quand les drapeaux sont actifs. Sans eux, ses réponses sont identiques à avant (353 comparées sur la version finale).

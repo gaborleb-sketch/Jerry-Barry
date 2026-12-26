@@ -21,7 +21,7 @@ jobs:
       - name: Rejouer les parties de référence
         run: node tests/parties-reference.mjs verifier
       - name: Mode compteur de tours (moteur et salon en ligne)
-        run: node tests/compteur-tours.mjs && node --import ./tests/faux/chargeur.mjs tests/salon-tours.mjs
+        run: node tests/compteur-tours.mjs && node tests/placement.mjs && node --import ./tests/faux/chargeur.mjs tests/salon-tours.mjs
       - name: Campagne Guerre secrète (missions, quartier général, sauvegardes, IA, combats de 1v3 à 5v15)
         run: node tests/campagne.mjs
       - name: Campagne RPG (contenu, combat, progression, sauvegardes, longues parties)

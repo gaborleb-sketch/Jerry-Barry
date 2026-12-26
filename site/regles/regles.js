@@ -700,15 +700,81 @@ function completerEtat() {
 // case voisine (8 directions) sans mur entre les deux ; la case visée peut être une caisse
 const voisin = (u, p) => dist(u, p) === 1 && ray(u, p, { range: 1, through: true, smoke: true, empty: true });
 // case libre pour poser barbelés, mine ou caisse
-const casePose = (u, p, k) =>
-  inside(p.x, p.y) &&
-  voisin(u, p) &&
+const casePose = (u, p, k) => inside(p.x, p.y) && voisin(u, p) && librePose(p, k);
+const librePose = (p, k) =>
   !solid(p.x, p.y) &&
   !at(p.x, p.y) &&
   !piegeEn(p.x, p.y) &&
   !(s.bomb && s.bomb.x === p.x && s.bomb.y === p.y) &&
   !(k === 'Caisse' && s.drapeaux && teams.some(t => s.drapeaux[t].x === p.x && s.drapeaux[t].y === p.y)) &&
   !(k === 'Caisse' && (s.drops.some(o => o.x === p.x && o.y === p.y) || (!s.mission && p.x === CASH.x && p.y === CASH.y)));
+// POSER AU PLACEMENT (26 décembre, en test) : mines, barbelés et caisses achetés se posent aussi pendant le placement, sans
+// action, dans sa moitié du terrain : les cases plus proches d'un de ses départs que de ceux d'en face. L'adversaire les
+// découvre au début de la manche. Une mine posée là est déjà armée. `s.posesDepart` = [{ t, id, k, x, y }], effacé quand la
+// manche commence ; absent si personne n'a rien posé. Escarmouche seulement.
+const POSABLES = ['Mine', 'Barbelés', 'Caisse'];
+const ecartZones = (l, x, y) => Math.min(...l.map(z => Math.max(z.x - x, 0, x - z.x - z.w + 1) + Math.max(z.y - y, 0, y - z.y - z.h + 1)));
+function moitie(t, x, y) {
+  const [mien, autre] = t === s.attack ? [deployZones.attack, deployZones.defense] : [deployZones.defense, deployZones.attack];
+  return ecartZones(mien, x, y) < ecartZones(autre, x, y);
+}
+const poseDepartEn = (t, x, y) => s.posesDepart?.find(o => o.t === t && o.x === x && o.y === y);
+// ce que l'autre camp a posé reste caché tant que le placement n'est pas fini
+const poseCachee = (x, y) => s.stage === 'deploy' && !!s.posesDepart?.some(o => o.t !== s.shopTeam && o.x === x && o.y === y);
+function caseDepart(t, k, p) {
+  if (s.mission || !POSABLES.includes(k) || !inside(p.x, p.y) || !moitie(t, p.x, p.y) || !librePose(p, k)) return false;
+  if (k !== 'Caisse') return true;
+  // une caisse ne doit pas fermer le dernier passage : départs, sites et milieu restent reliés
+  s.crates.push(key(p.x, p.y));
+  const d = routeDistances([CASH]);
+  s.crates.pop();
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++)
+    if ((spawn(true, x, y) || spawn(false, x, y) || site(x, y)) && !solid(x, y) && !(x === p.x && y === p.y) && !d.has(key(x, y))) return false;
+  return true;
+}
+function poserDepart(u, k, p) {
+  if (!alive(u) || u.dog || !u.inv.includes(k) || !caseDepart(u.t, k, p)) return false;
+  u.inv.splice(u.inv.indexOf(k), 1);
+  if (k === 'Caisse') {
+    s.crates.push(key(p.x, p.y));
+    s.posees.push(key(p.x, p.y));
+  } else s.pieges.push({ k, x: p.x, y: p.y, owner: u.t, source: u.id, arme: k === 'Mine' });
+  (s.posesDepart ??= []).push({ t: u.t, id: u.id, k, x: p.x, y: p.y });
+  return true;
+}
+// changer d'avis avant de valider : l'objet revient à l'agent qui le portait
+function reprendreDepart(t, p) {
+  const o = poseDepartEn(t, p.x, p.y);
+  if (s.stage !== 'deploy' || !o) return false;
+  const c = key(o.x, o.y);
+  if (o.k === 'Caisse') {
+    s.crates.splice(s.crates.lastIndexOf(c), 1);
+    s.posees.splice(s.posees.lastIndexOf(c), 1);
+  } else s.pieges = s.pieges.filter(q => q.x !== o.x || q.y !== o.y);
+  s.posesDepart.splice(s.posesDepart.indexOf(o), 1);
+  if (!s.posesDepart.length) delete s.posesDepart;
+  unit(o.id).inv.push(o.k);
+  return true;
+}
+// Barry en défense pose ses mines et barbelés là où passent le plus de chemins courts de l'attaque vers les cases des sites
+function poserDepartBot(t) {
+  if (t === s.attack || s.mission || !humans(t).some(u => u.inv.includes('Mine') || u.inv.includes('Barbelés'))) return;
+  const cases = f => Array.from({ length: N * N }, (_, i) => ({ x: i % N, y: Math.floor(i / N) })).filter(p => !solid(p.x, p.y) && f(p));
+  const notes = new Map(), buts = cases(p => site(p.x, p.y)).map(p => [p, routeDistances([p])]);
+  for (const z of deployZones.attack) {
+    const a = routeDistances(cases(p => inZone(z, p.x, p.y)));
+    for (const [p, b] of buts) {
+      const total = a.get(key(p.x, p.y)), chemin = [...b].filter(([k, d]) => d + a.get(k) === total), largeur = {};
+      for (const [, d] of chemin) largeur[d] = (largeur[d] || 0) + 1;
+      for (const [k, d] of chemin) notes.set(k, (notes.get(k) || 0) + 1 / largeur[d] / (1 + total));
+    }
+  }
+  const choix = [...notes].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([k]) => k.split(',').map(Number));
+  for (const u of humans(t)) for (const k of u.inv.filter(k => k === 'Mine' || k === 'Barbelés')) {
+    const c = choix.find(([x, y]) => !spawn(false, x, y) && caseDepart(t, k, { x, y }));
+    if (c) poserDepart(u, k, { x: c[0], y: c[1] });
+  }
+}
 // MODE DE JEU (13 décembre) : « chrono » (chronomètre en temps réel, par défaut, inchangé) ou « tours » (compteur de tours).
 // Compteur de tours : il part de `avant` (40) et baisse de 1 à la fin de chaque tour des ATTAQUANTS ; à la pose de la
 // bombe il repart à `apres` (40) et baisse de 1 à la fin de chaque tour des DÉFENSEURS. Les actions, réactions et
@@ -837,6 +903,7 @@ function prepareRound(first = false) {
   s.effects = [];
   s.pending = [];
   s.drops = [];
+  delete s.posesDepart;
   s.pieges = [];
   s.posees = [];
   s.brief = !s.test?.armure;
@@ -1017,6 +1084,7 @@ function nextShop() {
     aiShop('B');
     for (let u of humans('B')) delete u.shopOrigin;
     deployDefaults('B');
+    poserDepartBot('B');
     s.stage = 'deploy';
     s.shopTeam = 'J';
     selected = humans('J')[0].id;
@@ -1038,6 +1106,7 @@ function nextDeploy() {
     s.shopTeam = 'B';
   } else {
     s.stage = 'play';
+    delete s.posesDepart;
     selected = null;
     mode = 'move';
     log(`${names[s.turn]} commencent.`);
@@ -2008,10 +2077,16 @@ function actionCell(x, y) {
   if (s.stage === 'deploy') {
     if (v && v.t === s.shopTeam) {
       selected = v.id;
+      mode = 'move';
       render();
       return;
     }
-    if (u && u.t === s.shopTeam && !v && spawn(u.t === s.attack, x, y)) {
+    if (reprendreDepart(s.shopTeam, p)) return render();
+    if (u && mode === 'pose') {
+      if (poserDepart(u, item, p) && !u.inv.includes(item)) mode = 'move';
+      return render();
+    }
+    if (u && u.t === s.shopTeam && !v && !solid(x, y) && !piegeEn(x, y) && spawn(u.t === s.attack, x, y)) {
       u.x = x;
       u.y = y;
       render();

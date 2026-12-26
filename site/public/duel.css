@@ -654,3 +654,5 @@ body.mobile.gameScreen{height:100dvh;min-height:0;display:flex;flex-direction:co
 .board .armureMilieu .retourArmure{position:absolute;inset:0;display:grid;place-items:center;font:400 var(--t2) var(--titre);color:var(--encre)}
 .board .armureMilieu.occupied .retourArmure{display:none}
 .board>.cell:has(.drapeau.vole),.board .pawn:has(.drapeau.vole){overflow:visible;z-index:12}
+/* objet placé avant la manche : on peut encore le toucher pour le reprendre */
+.board>.cell.poseDepart{box-shadow:inset 0 0 0 2px var(--blanc)}
