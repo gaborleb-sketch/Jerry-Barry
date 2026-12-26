@@ -26,7 +26,7 @@ module.exports=E=>{
   const carte=s.carte?Object.keys(E.CARTES).indexOf(s.carte)+1||-1:0;if(s.realiste===true||carte||s.test)o.push(+(s.realiste===true));if(carte||s.test)o.push(carte);
   if(carte<0){const c=E.carteDe(s.carte),z=l=>[l.x,l.y,l.w,l.h],lettre=l=>l==='A'?65:66,xy=l=>l.flatMap(k=>k.split(',').map(Number));
    const v=[c.bord,c.bord+c.taille,c.mallette.x,c.mallette.y,...[...c.zones.attack,...c.zones.defense].flatMap(l=>[...z(l),lettre(l.site)]),...z(c.sites.A),...z(c.sites.B),
-    c.vehicules.length,...c.vehicules.flatMap(q=>[q.cells.length,...xy(q.cells)]),c.segments.length,...c.segments.flat(),c.caisses.length,...xy(c.caisses),...(c.hauteurs?[c.hauteurs.size,...xy([...c.hauteurs]),c.escaliers.size,...xy([...c.escaliers])]:[])];o.push(v.length,...v)}
+    c.vehicules.length,...c.vehicules.flatMap(q=>[q.cells.length,...xy(q.cells)]),c.segments.length,...c.segments.flat(),c.caisses.length,...xy(c.caisses),...(c.hauteurs||c.trous||c.boues?[c.hauteurs,c.escaliers,...(c.trous||c.boues?[c.trous,c.boues]:[])].flatMap(l=>[l?.size||0,...xy([...l||[]])]):[])];o.push(v.length,...v)}
   // drapeaux et armure du milieu (25 décembre, en test) : absents hors de ces réglages
   if(s.test){o.push(s.test.armure?s.armureMilieu:-1,+!!s.drapeaux);if(s.drapeaux)for(const t of ['J','B']){const d=s.drapeaux[t];o.push(d.x,d.y,d.bx,d.by,d.p?uix(d.p):-1)}}
   return o.join(' ')

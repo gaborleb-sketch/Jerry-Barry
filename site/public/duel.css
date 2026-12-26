@@ -659,3 +659,12 @@ body.mobile.gameScreen{height:100dvh;min-height:0;display:flex;flex-direction:co
 .board>.cell.posee{outline:2px solid var(--blanc);outline-offset:-2px}
 /* un piège ne touche que le camp d'en face : le fond dit à qui il est */
 #app .board .cell.piegeJ .trapIcon{background:var(--bleu)}#app .board .cell.piegeB .trapIcon{background:var(--rouge)}
+/* couleur d'un obstacle, dans l'éditeur et dans les règles : ce qu'il bloque */
+body.duel{--obs-rouge:#d5342b;--obs-jaune:#ffcf5a;--obs-violet:#a565f0}
+.duel #app .chantier .couleurs{position:absolute;inset:0;width:100%;height:100%;z-index:4;fill:none;stroke-width:.1;overflow:visible}
+.chantier .couleurs .rouge{stroke:var(--obs-rouge);stroke-width:.16;stroke-linecap:square}.chantier .couleurs .jaune{stroke:var(--obs-jaune)}.chantier .couleurs .violet{stroke:var(--obs-violet)}
+.duel #app .atelier .outils button[data-couleur]::before,.obstacle::before{content:"";display:inline-block;width:.75em;height:.75em;margin-right:.4em;background:var(--obs);box-shadow:0 0 0 1px var(--encre)}
+.duel #app .atelier [data-couleur=rouge],.obstacle.rouge{--obs:var(--obs-rouge)}.duel #app .atelier [data-couleur=jaune],.obstacle.jaune{--obs:var(--obs-jaune)}.duel #app .atelier [data-couleur=violet],.obstacle.violet{--obs:var(--obs-violet)}
+.obstacle{font-weight:inherit}.duel #app .atelier .aideOutil .obstacle{display:block}
+.duel #app .chantier .couleurs{z-index:8}
+.duel #app .atelier .modelesTerrain{display:grid;grid-template-columns:repeat(3,1fr)}

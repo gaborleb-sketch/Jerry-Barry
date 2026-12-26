@@ -22,7 +22,8 @@ const Terrains = (() => {
       taille: c.taille, murs: c.segments.map(m => m.map(v => v - b)), caisses: cases(c.caisses),
       vehicules: c.vehicules.map(v => [Object.keys(VEHICULES).find(g => VEHICULES[g][2] === v.asset), v.x - b, v.y - b]),
       A: z(c.sites.A), B: z(c.sites.B), attaque: c.zones.attack.map(z), defense: c.zones.defense.map(z), mallette: [c.mallette.x - b, c.mallette.y - b],
-      ...(c.hauteurs ? { buttes: cases(c.hauteurs), escaliers: cases(c.escaliers) } : {})
+      ...(c.hauteurs ? { buttes: cases(c.hauteurs), escaliers: cases(c.escaliers) } : {}),
+      ...(c.trous ? { trous: cases(c.trous) } : {}), ...(c.boues ? { boues: cases(c.boues) } : {})
     };
   }
   function creer(p) {
@@ -75,12 +76,16 @@ const Terrains = (() => {
   const pieceEn = (x, y) => ['mallette', ...PIECES.map(([k]) => k)].find(k => dans(lire(plan, k), x, y));
   // la place est-elle prise par une autre pièce ou un véhicule ?
   const occupe = (z, sauf) => PIECES.some(([k, f]) => k !== sauf && seCroisent(z, f(plan))) || plan.vehicules.some((v, i) => i !== sauf && seCroisent(z, rectVehicule(v)));
-  // un véhicule ne va ni sur une butte, ni sur un escalier
-  const surRelief = z => [...(plan.buttes || []), ...(plan.escaliers || [])].some(k => dans(z, ...k.split(',').map(Number)));
-  // un escalier qui ne touche plus de butte disparaît ; un plan sans butte ne garde pas de listes vides
+  // ce qui est dessiné au sol : une case n'en a qu'un
+  const SOLS = ['buttes', 'escaliers', 'trous', 'boues'];
+  const auSol = (z, ...l) => l.some(q => plan[q]?.some(k => dans(z, ...k.split(',').map(Number))));
+  // un véhicule ne va ni sur une butte, ni sur un escalier, ni sur un trou ; sous lui, la boue disparaît
+  const surRelief = z => auSol(z, 'buttes', 'escaliers', 'trous');
+  // un escalier qui ne touche plus de butte disparaît ; un plan ne garde pas de listes vides
   function rangerRelief() {
     plan.escaliers = (plan.escaliers || []).filter(k => !plan.buttes?.includes(k) && contreButte(plan, ...k.split(',').map(Number)));
-    for (const l of ['buttes', 'escaliers']) if (!plan[l]?.length) delete plan[l];
+    if (plan.boues) plan.boues = plan.boues.filter(k => !plan.vehicules.some(v => dans(rectVehicule(v), ...k.split(',').map(Number))));
+    for (const l of SOLS) if (!plan[l]?.length) delete plan[l];
   }
   const sansCaisses = z => { plan.caisses = plan.caisses.filter(k => !dans(z, ...k.split(',').map(Number))); };
 
@@ -91,15 +96,18 @@ const Terrains = (() => {
   const retenir = () => { avant.push(JSON.stringify(plan)); if (avant.length > 100) avant.shift(); };
   const fini = () => { rangerRelief(); if (avant.at(-1) === JSON.stringify(plan)) avant.pop(); enregistrer(); dessiner(); };
   const OUTILS = [
-    ['mur', 'Mur', 'Glisse le long des lignes. Un toucher ajoute ou enlève un morceau.'],
-    ['caisse', 'Caisse', 'Touche une case, ou glisse pour en poser plusieurs.'],
-    ['camion', 'Camion', 'Touche une case. Le camion en prend 3. Touche-le pour l’enlever.'],
-    ['voiture', 'Voiture', 'Touche une case. La voiture en prend 2. Touche-la pour l’enlever.'],
+    ['mur', 'Mur', 'Glisse le long des lignes. Un toucher ajoute ou enlève un morceau.', 'rouge'],
+    ['caisse', 'Caisse', 'Touche une case, ou glisse pour en poser plusieurs.', 'jaune'],
+    ['camion', 'Camion', 'Touche une case. Le camion en prend 3. Touche-le pour l’enlever.', 'jaune'],
+    ['voiture', 'Voiture', 'Touche une case. La voiture en prend 2. Touche-la pour l’enlever.', 'jaune'],
+    ['trou', 'Trou', 'Touche une case, ou glisse pour en faire plusieurs. Touche un trou pour l’enlever.', 'violet'],
+    ['boue', 'Boue', 'Touche une case, ou glisse pour en faire plusieurs. On y passe, mais chaque case compte pour deux.'],
     ['butte', 'Butte', 'Touche une case, ou glisse pour en faire plusieurs. Touche une butte pour l’enlever.'],
     ['escalier', 'Escalier', 'Touche une case contre une butte. C’est par là qu’on monte. Touche-le pour l’enlever.'],
     ['deplacer', 'Déplacer', 'Glisse A, B, la mallette, un départ ou un véhicule. Touche un départ pour le tourner. Colle les deux moitiés pour n’en faire qu’un.'],
     ['gomme', 'Gomme', 'Touche ou frotte ce que tu veux enlever.']
   ];
+  const COULEURS = { rouge: 'Rouge : ni passer, ni tirer. Rien ne le casse.', jaune: 'Jaune : ni passer, ni tirer. Une explosion le casse.', violet: 'Violet : pas passer, mais tirer oui. Rien ne le casse.' };
   // une butte dont aucune case ne touche un escalier
   function sansEscalier() {
     const reste = new Set(plan.buttes), voisins = k => { const [x, y] = k.split(',').map(Number); return [key(x + 1, y), key(x - 1, y), key(x, y + 1), key(x, y - 1)]; };
@@ -119,6 +127,12 @@ const Terrains = (() => {
     const N0 = plan.taille, m = previewMap(carteJoueur(plan)), pc = v => (v * 100) / N0 + '%';
     m.classList.add('chantier');
     m.dataset.outil = outil;
+    // couleur de chaque obstacle, comme dans les règles : murs, caisses et véhicules, trous
+    const calque = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), tour = z => `<rect x="${z[0] + 0.05}" y="${z[1] + 0.05}" width="${z[2] - 0.1}" height="${z[3] - 0.1}"/>`, une = k => tour([...k.split(',').map(Number), 1, 1]);
+    calque.setAttribute('viewBox', `0 0 ${N0} ${N0}`);
+    calque.setAttribute('class', 'couleurs');
+    calque.innerHTML = `<g class="violet">${(plan.trous || []).map(une).join('')}</g><g class="jaune">${plan.caisses.map(une).join('')}${plan.vehicules.map(v => tour(rectVehicule(v))).join('')}</g><g class="rouge">${plan.murs.map(([x, y, a, b]) => `<path d="M${x} ${y}L${a} ${b}"/>`).join('')}</g>`;
+    m.append(calque);
     if (outil === 'deplacer') for (const [k, f] of [...PIECES, ...plan.vehicules.map(v => [0, () => rectVehicule(v)])]) {
       const z = f(plan), e = n('i.piece', '');
       Object.assign(e.style, { left: pc(z[0]), top: pc(z[1]), width: pc(z[2]), height: pc(z[3]) });
@@ -147,7 +161,7 @@ const Terrains = (() => {
     app.querySelector('.etatTerrain')?.replaceWith(etat());
     for (const b of app.querySelectorAll('.outils button')) b.setAttribute('aria-pressed', String(b.dataset.outil === outil));
     const aide = app.querySelector('.aideOutil');
-    if (aide) aide.textContent = OUTILS.find(o => o[0] === outil)[2];
+    if (aide) { const [, , texte, couleur] = OUTILS.find(o => o[0] === outil); aide.replaceChildren(texte, ...(couleur ? [n('b.obstacle.' + couleur, COULEURS[couleur])] : [])); }
     const u = app.querySelector('.annuler'), j = app.querySelector('.lancer');
     if (u) u.disabled = !avant.length;
     if (j) j.disabled = problemesTerrain(plan).length > 0;
@@ -162,7 +176,7 @@ const Terrains = (() => {
     const dedans = (z, m) => z[0] + z[2] <= m && z[1] + z[3] <= m;
     plan.taille = t;
     plan.murs = segments(new Set([...traits(plan.murs)].filter(k => dansCadre(k, t))));
-    for (const l of ['caisses', 'buttes', 'escaliers']) if (plan[l]) plan[l] = plan[l].filter(k => k.split(',').every(v => +v < t));
+    for (const l of ['caisses', ...SOLS]) if (plan[l]) plan[l] = plan[l].filter(k => k.split(',').every(v => +v < t));
     plan.vehicules = plan.vehicules.filter(v => dedans(rectVehicule(v), t));
     for (const [k] of PIECES) { const z = cadrer([...lire(plan, k)]); ecrire(plan, k, z); sansCaisses(z); }
     fini();
@@ -179,10 +193,10 @@ const Terrains = (() => {
     outil = 'mur';
     const btnA = (t, f, c = '') => { const b = btn(t, f); b.className = c; return b; };
     const jouer = btnA('Jouer contre Barry', () => { choisi(courant.id); menu(); [...$('app').querySelectorAll('button')].find(b => b.textContent.startsWith('Jouer contre'))?.click(); }, 'primary lancer');
-    const outils = n('div.outils', ''), tailles = n('div.segs.taillesTerrain', ''), modeles = n('div.segs', '');
-    for (const [k, nom] of OUTILS) { const b = btnA(nom, () => { outil = k; dessiner(); }); b.dataset.outil = k; outils.append(b); }
+    const outils = n('div.outils', ''), tailles = n('div.segs.taillesTerrain', ''), modeles = n('div.segs.modelesTerrain', '');
+    for (const [k, nom, , couleur] of OUTILS) { const b = btnA(nom, () => { outil = k; dessiner(); }); b.dataset.outil = k; if (couleur) b.dataset.couleur = couleur; outils.append(b); }
     for (const t of [10, 11, 12, 13, 15, 17]) { const b = btnA(`${t} × ${t}`, () => changerTaille(t)); b.dataset.n = t; tailles.append(b); }
-    modeles.append(btnA('Vide', () => modele(vide(plan.taille))), btnA('Place', () => modele(planDe(CARTES[plan.taille <= 11 ? 'place11' : 'place13']))), btnA('Carrefour', () => modele(planDe(CARTES[plan.taille <= 11 ? 'carrefour10' : 'carrefour12']))), btnA('Trois Voies', () => modele(planDe(CARTES[plan.taille <= 11 ? 'voies10' : 'voies12']))), btnA('La butte', () => modele(planDe(CARTES.butte1))));
+    modeles.append(btnA('Vide', () => modele(vide(plan.taille))), btnA('Place', () => modele(planDe(CARTES[plan.taille <= 11 ? 'place11' : 'place13']))), btnA('Carrefour', () => modele(planDe(CARTES[plan.taille <= 11 ? 'carrefour10' : 'carrefour12']))), btnA('Trois Voies', () => modele(planDe(CARTES[plan.taille <= 11 ? 'voies10' : 'voies12']))), btnA('La butte', () => modele(planDe(CARTES.butte1))), btnA('Les trous', () => modele(planDe(CARTES.gouffre1))));
     const annuler = btnA('Annuler', () => { if (avant.length) { plan = JSON.parse(avant.pop()); enregistrer(); dessiner(); } }, 'discret annuler');
     const page = n('div.atelier',
       n('div.barreTerrain', btnA('Retour', () => { choisi(courant.id); menu(); }, 'discret'), el('h1', plan.nom), annuler),
@@ -207,21 +221,27 @@ const Terrains = (() => {
     const ici = e => { const r = cadre.querySelector('.chantier').getBoundingClientRect(), k = v => Math.max(0, Math.min(plan.taille - 0.001, v)); return [k(((e.clientX - r.left) / r.width) * plan.taille), k(((e.clientY - r.top) / r.height) * plan.taille)]; };
     const redessiner = b => cadre.querySelector('.chantier').replaceWith(plateau(b));
     const vehiculeEn = (x, y) => plan.vehicules.some(v => dans(rectVehicule(v), x, y));
+    const PEINTS = { butte: 'buttes', trou: 'trous', boue: 'boues' };
     const peindre = (x, y) => {
       const k = key(x, y);
       if (outil === 'caisse') {
-        if (g.pose && !plan.caisses.includes(k) && !occupe([x, y, 1, 1])) plan.caisses.push(k);
+        if (g.pose && !plan.caisses.includes(k) && !occupe([x, y, 1, 1])) { plan.caisses.push(k); if (plan.trous) plan.trous = plan.trous.filter(q => q !== k); }
         if (!g.pose) plan.caisses = plan.caisses.filter(q => q !== k);
-      } else if (outil === 'butte') {
-        const l = plan.buttes || [];
-        if (!g.pose) plan.buttes = l.filter(q => q !== k);
-        else if (!l.includes(k) && !vehiculeEn(x, y)) { plan.buttes = [...l, k]; plan.escaliers = plan.escaliers?.filter(q => q !== k); }
+      } else if (PEINTS[outil]) {
+        const sol = PEINTS[outil], l = plan[sol] || [];
+        if (!g.pose) plan[sol] = l.filter(q => q !== k);
+        else if (!l.includes(k) && !(outil === 'trou' ? occupe([x, y, 1, 1]) : vehiculeEn(x, y))) {
+          // un trou remplace la caisse, et chaque sol remplace celui d'avant
+          if (outil === 'trou') sansCaisses([x, y, 1, 1]);
+          for (const q of SOLS) if (plan[q]) plan[q] = plan[q].filter(c => c !== k);
+          plan[sol] = [...l, k];
+        }
       } else {
-        // la gomme enlève d'abord ce qui est posé, puis la butte ou l'escalier dessous
+        // la gomme enlève d'abord ce qui est posé, puis ce qui est dessiné au sol
         const pose = plan.caisses.includes(k) || vehiculeEn(x, y);
         plan.caisses = plan.caisses.filter(q => q !== k);
         plan.vehicules = plan.vehicules.filter(v => !dans(rectVehicule(v), x, y));
-        if (!pose) for (const l of ['buttes', 'escaliers']) if (plan[l]) plan[l] = plan[l].filter(q => q !== k);
+        if (!pose) for (const l of SOLS) if (plan[l]) plan[l] = plan[l].filter(q => q !== k);
       }
     };
     const gommerMur = (u, v) => { const k = traitProche(u, v, 0.28), t = traits(plan.murs); if (k && t.delete(k)) { plan.murs = segments(t); return true; } return false; };
@@ -233,7 +253,7 @@ const Terrains = (() => {
       retenir();
       g = { id: e.pointerId, u, v, x, y, bouge: false };
       if (outil === 'caisse') { g.pose = !plan.caisses.includes(key(x, y)); if (g.pose && occupe([x, y, 1, 1])) avis = 'Cette case est prise. Choisis Déplacer pour bouger ce qui s’y trouve.'; peindre(x, y); redessiner(); }
-      if (outil === 'butte') { g.pose = !plan.buttes?.includes(key(x, y)); if (g.pose && vehiculeEn(x, y)) avis = 'Un véhicule est déjà là.'; peindre(x, y); redessiner(); }
+      if (PEINTS[outil]) { g.pose = !plan[PEINTS[outil]]?.includes(key(x, y)); if (g.pose && vehiculeEn(x, y)) avis = 'Un véhicule est déjà là.'; else if (g.pose && outil === 'trou' && occupe([x, y, 1, 1])) avis = 'Cette case est prise. Choisis Déplacer pour bouger ce qui s’y trouve.'; peindre(x, y); redessiner(); }
       if (outil === 'gomme') { if (!gommerMur(u, v)) peindre(x, y); redessiner(); }
       if (outil === 'deplacer') {
         const i = plan.vehicules.findIndex(q => dans(rectVehicule(q), x, y));
@@ -248,7 +268,7 @@ const Terrains = (() => {
       if (Math.hypot(u - g.u, v - g.v) > 0.45) g.bouge = true;
       if (outil === 'mur' && g.bouge) redessiner(trace([g.u, g.v], [u, v]));
       if (outil === 'gomme' && gommerMur(u, v)) redessiner();
-      if (['caisse', 'butte', 'gomme'].includes(outil) && (x !== g.x || y !== g.y)) { g.x = x; g.y = y; peindre(x, y); redessiner(); }
+      if ((PEINTS[outil] || ['caisse', 'gomme'].includes(outil)) && (x !== g.x || y !== g.y)) { g.x = x; g.y = y; peindre(x, y); redessiner(); }
       if (outil === 'deplacer' && g.z && (x !== g.dx || y !== g.dy)) { g.dx = x; g.dy = y; placer(cadrer([g.z[0] + x - g.x, g.z[1] + y - g.y, g.z[2], g.z[3]])); redessiner(); }
     });
     const lacher = e => {
@@ -265,7 +285,7 @@ const Terrains = (() => {
         if (plan.escaliers?.includes(k)) plan.escaliers = plan.escaliers.filter(q => q !== k);
         else if (plan.buttes?.includes(k) || !contreButte(plan, x, y)) avis = plan.buttes ? 'Touche une case en bas, juste contre une butte.' : 'Pose d’abord une butte.';
         else if (vehiculeEn(x, y)) avis = 'Un véhicule est déjà là.';
-        else { sansCaisses([x, y, 1, 1]); plan.escaliers = [...(plan.escaliers || []), k]; }
+        else { sansCaisses([x, y, 1, 1]); for (const q of ['trous', 'boues']) if (plan[q]) plan[q] = plan[q].filter(c => c !== k); plan.escaliers = [...(plan.escaliers || []), k]; }
       }
       if (outil === 'camion' || outil === 'voiture') {
         const i = plan.vehicules.findIndex(q => dans(rectVehicule(q), geste.x, geste.y));
@@ -280,7 +300,7 @@ const Terrains = (() => {
       if (outil === 'deplacer' && geste.z) {
         let z = [...(typeof geste.quoi === 'number' ? rectVehicule(plan.vehicules[geste.quoi]) : lire(plan, geste.quoi))];
         if (!geste.bouge && /^(attaque|defense)/.test(geste.quoi)) z = cadrer([z[0], z[1], z[3], z[2]]);
-        if (occupe(z, geste.quoi) || (typeof geste.quoi === 'number' && surRelief(z))) { placer(geste.z); avis = 'Cette place est prise.'; } else { placer(z); sansCaisses(z); }
+        if (occupe(z, geste.quoi) || (typeof geste.quoi === 'number' && surRelief(z)) || auSol(z, 'trous')) { placer(geste.z); avis = auSol(z, 'trous') ? 'Il y a un trou ici.' : 'Cette place est prise.'; } else { placer(z); sansCaisses(z); }
       }
       g = null;
       fini();

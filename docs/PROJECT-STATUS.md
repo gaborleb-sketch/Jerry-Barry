@@ -4,6 +4,14 @@ Mis à jour le 26 décembre 2026.
 
 ## Maintenant
 
+- **Trous et boue (26 décembre, branche `claude/camera`, en test, pas publié)** : deux nouveaux terrains, en escarmouche, sur la carte « Les trous » (`gouffre1`) et dans l'éditeur « Mes terrains ».
+  - Règles : « TROUS ET BOUE » dans `site/regles/regles.js` (`trou`, `coutCase`, `plein`, `carteSpeciale`), miroir dans `cerveau/src/engine.rs` (`trou`, `cout_case`, `plein`). Un trou : on n'y entre pas, on n'y pose rien, on n'y lance pas de grenade, on tire par-dessus, rien ne le détruit, le jetpack passe au-dessus. La boue : y entrer à pied compte pour 2 cases ; le jetpack et le lasso ne la sentent pas.
+  - `solid` reste ce qui arrête les tirs ; `plein` (`solid` ou un trou) est ce qui empêche de se tenir sur une case.
+  - Un plan de terrain a deux listes facultatives, `trous` et `boues`. Une carte sans trou ni boue n'a pas ces champs.
+  - Éditeur : outils Trou et Boue, et une couleur par type d'obstacle : rouge (mur, indestructible), jaune (caisse et véhicule, destructibles), violet (trou). Pas de couleur sur le plateau de jeu, où le rouge veut dire Barry.
+  - Barry : seul le niveau difficile sait y jouer, il est choisi d'office. La campagne n'a ni trou ni boue.
+  - Mesure (Difficile contre lui-même, réflexion réduite) : quelqu'un au milieu dans 37 % des tours et 29 manches sur 43 à l'attaque avec deux entrées dans la boue ; 13 % et 52 sur 74 avec les quatre entrées dans la boue ; 2 % et 31 sur 49 avec tout le milieu dans la boue. Beaucoup de boue vide un endroit. Terrain 1 sur la même mesure : 40 % et 15 sur 24.
+  - Contrôles : `cerveau/js/test-trous.cjs`, `cerveau/js/verifier.cjs` (carte et terrain de joueur), `cerveau/js/test-cartes.cjs`, `site/tests/placement.mjs`.
 - **Le terrain garde les objets posés d'une manche à l'autre (26 décembre, branche `claude/camera`, en test, pas publié)** : mines pas encore explosées, barbelés et caisses restent à leur place, en escarmouche. Le reste du décor revient à neuf.
   - Le terrain n'est pas retourné entre les manches : ce sont les équipes qui changent de bout, l'attaque part toujours du même côté. Un objet qui se retrouve dans un départ, ou dans la zone interdite de l'adversaire de son propriétaire (`chezLui`), est retiré ; une caisse qui fermerait un passage aussi (`remettreObjets` dans `site/regles/regles.js`).
   - **Changement de règle, partout (campagne comprise)** : une mine ou des barbelés ne font rien aux agents de celui qui les a posés (`piegeContre`, `piege_contre` dans `cerveau/src/engine.rs`). L'explosion d'une mine déclenchée blesse toujours tout le monde autour. Sur le plateau, le fond bleu ou rouge du piège dit à qui il est.

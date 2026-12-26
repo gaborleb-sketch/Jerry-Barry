@@ -53,7 +53,7 @@ impl Cells {
 #[inline] pub fn idx(x: i32, y: i32) -> usize { (y * N + x) as usize }
 /// Carte de la partie en cours (25 décembre) : une seule à la fois dans tout le programme, choisie par `choisir_carte`
 /// à la lecture d'un état. 0 = le Hangar. Voir CARTES dans site/regles/regles.js.
-pub struct Carte { pub b: i32, pub f: i32, pub cash: (i32, i32), pub zones_att: [Zone; 2], pub zones_def: [Zone; 2], pub sites: [Zone; 2], pub vehicles: &'static [&'static [(i32, i32)]], pub segments: &'static [[i32; 4]], pub caisses: &'static [(i32, i32)], pub hauteurs: &'static [(i32, i32)], pub escaliers: &'static [(i32, i32)] }
+pub struct Carte { pub b: i32, pub f: i32, pub cash: (i32, i32), pub zones_att: [Zone; 2], pub zones_def: [Zone; 2], pub sites: [Zone; 2], pub vehicles: &'static [&'static [(i32, i32)]], pub segments: &'static [[i32; 4]], pub caisses: &'static [(i32, i32)], pub hauteurs: &'static [(i32, i32)], pub escaliers: &'static [(i32, i32)], pub trous: &'static [(i32, i32)], pub boues: &'static [(i32, i32)] }
 static NUMERO: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 /// Terrains dessinés par les joueurs, reçus avec l'état : numéro CARTES.len() + place ici, et les valeurs reçues.
 const MAX_TERRAINS: usize = 512;
@@ -83,10 +83,11 @@ fn lire_terrain(v: &[i32]) -> Option<Carte> {
   for _ in 0..g()? { let s = [g()?, g()?, g()?, g()?]; if s.iter().any(|&k| k < b || k > f) || (s[0] == s[2] && s[0] == b) || (s[1] == s[3] && s[1] == b) { return None } segments.push(s) }
   let mut caisses = vec![];
   for _ in 0..g()? { caisses.push(case(g()?, g()?)?) }
-  // terrain en hauteur : ces deux listes ne sont envoyées que s'il y a une butte
-  let mut haut = vec![]; let mut escaliers = vec![];
-  if let Some(n) = g() { for _ in 0..n { haut.push(case(g()?, g()?)?) } for _ in 0..g()? { escaliers.push(case(g()?, g()?)?) } }
-  Some(Carte { b, f, cash, zones_att: [z[0], z[1]], zones_def: [z[2], z[3]], sites: [z[4], z[5]], vehicles: Box::leak(vehicles.into_boxed_slice()), segments: Box::leak(segments.into_boxed_slice()), caisses: Box::leak(caisses.into_boxed_slice()), hauteurs: Box::leak(haut.into_boxed_slice()), escaliers: Box::leak(escaliers.into_boxed_slice()) })
+  // hauteurs, escaliers, trous et boue : listes envoyées seulement si le terrain en a, les deux dernières pour les trous et la boue
+  let mut relief: [Vec<(i32, i32)>; 4] = Default::default();
+  for l in relief.iter_mut() { let Some(n) = g() else { break }; for _ in 0..n { l.push(case(g()?, g()?)?) } }
+  let [haut, escaliers, trous, boues] = relief;
+  Some(Carte { b, f, cash, zones_att: [z[0], z[1]], zones_def: [z[2], z[3]], sites: [z[4], z[5]], vehicles: Box::leak(vehicles.into_boxed_slice()), segments: Box::leak(segments.into_boxed_slice()), caisses: Box::leak(caisses.into_boxed_slice()), hauteurs: Box::leak(haut.into_boxed_slice()), escaliers: Box::leak(escaliers.into_boxed_slice()), trous: Box::leak(trous.into_boxed_slice()), boues: Box::leak(boues.into_boxed_slice()) })
 }
 pub fn choisir_carte(n: usize) { NUMERO.store(n, std::sync::atomic::Ordering::Relaxed) }
 #[inline] pub fn inside(x: i32, y: i32) -> bool { let c = carte(); x >= c.b && y >= c.b && x < c.f && y < c.f }
@@ -105,12 +106,12 @@ pub fn zones(attack: bool) -> &'static [Zone; 2] { if attack { &carte().zones_at
 pub fn spawn(attack: bool, x: i32, y: i32) -> bool { zones(attack).iter().any(|z| in_zone(z, x, y)) }
 
 /// `haut` : cases de la butte (terrain en hauteur, en test) ; `ferme_*` : murs et rebords, qu'on ne franchit pas à pied.
-pub struct Map { pub right: [bool; 289], pub down: [bool; 289], pub crates: Cells, pub butte: bool, pub haut: Cells, pub ferme_right: [bool; 289], pub ferme_down: [bool; 289] }
+pub struct Map { pub right: [bool; 289], pub down: [bool; 289], pub crates: Cells, pub butte: bool, pub haut: Cells, pub trous: Cells, pub boues: Cells, pub ferme_right: [bool; 289], pub ferme_down: [bool; 289] }
 pub fn map() -> &'static Map {
   use std::sync::OnceLock;
   static M: [OnceLock<Map>; CARTES.len() + MAX_TERRAINS] = [const { OnceLock::new() }; CARTES.len() + MAX_TERRAINS];
   M[numero_carte()].get_or_init(|| {
-    let mut m = Map { right: [false; 289], down: [false; 289], crates: Cells::default(), butte: !carte().hauteurs.is_empty(), haut: Cells::default(), ferme_right: [false; 289], ferme_down: [false; 289] };
+    let mut m = Map { right: [false; 289], down: [false; 289], crates: Cells::default(), butte: !carte().hauteurs.is_empty(), haut: Cells::default(), trous: Cells::default(), boues: Cells::default(), ferme_right: [false; 289], ferme_down: [false; 289] };
     for &[x, y, a, b] in carte().segments {
       if x == a { for j in y..b { m.right[idx(x - 1, j)] = true } } else { for i in x..a { m.down[idx(i, y - 1)] = true } }
     }
@@ -118,6 +119,8 @@ pub fn map() -> &'static Map {
     for v in carte().vehicles { for &(x, y) in v.iter() { m.crates.set(idx(x, y)) } }
     m.ferme_right = m.right; m.ferme_down = m.down;
     for &(x, y) in carte().hauteurs { m.haut.set(idx(x, y)) }
+    for &(x, y) in carte().trous { m.trous.set(idx(x, y)) }
+    for &(x, y) in carte().boues { m.boues.set(idx(x, y)) }
     for &(x, y) in carte().hauteurs { for (dx, dy) in ORTH {
       let c = (x + dx, y + dy);
       if !inside(c.0, c.1) || carte().hauteurs.contains(&c) || carte().escaliers.contains(&c) { continue }
@@ -133,6 +136,10 @@ pub fn map() -> &'static Map {
 }
 /// Terrain en hauteur (site/regles/regles.js, `enHauteur`) : la case est-elle sur la butte ?
 #[inline] pub fn haut(x: i32, y: i32) -> bool { let m = map(); m.butte && inside(x, y) && m.haut.has(idx(x, y)) }
+/// Trou (site/regles/regles.js, `trou`) : on tire par-dessus, on n'y entre pas.
+#[inline] pub fn trou(x: i32, y: i32) -> bool { inside(x, y) && map().trous.has(idx(x, y)) }
+/// Pas nécessaires pour entrer dans la case : 2 dans la boue (`coutCase` côté JavaScript).
+#[inline] pub fn cout_case(c: usize) -> i32 { 1 + map().boues.has(c) as i32 }
 /// Mur ou rebord de butte entre deux cases voisines : on ne passe pas à pied (`passageFerme` côté JavaScript).
 #[inline] pub fn passage_ferme(x: i32, y: i32, a: i32, b: i32) -> bool {
   if !inside(x, y) || !inside(a, b) { return false }
@@ -230,6 +237,8 @@ pub fn enemy(t: u8) -> u8 { 1 - t }
 
 impl State {
   #[inline] pub fn solid(&self, x: i32, y: i32) -> bool { !inside(x, y) || self.crates.has(idx(x, y)) }
+  /// Case où l'on ne peut pas se tenir : `solid`, ou un trou (`plein` côté JavaScript). Les tirs regardent `solid`.
+  #[inline] pub fn plein(&self, x: i32, y: i32) -> bool { self.solid(x, y) || trou(x, y) }
   pub fn at(&self, x: i32, y: i32, except: Option<usize>) -> Option<usize> {
     self.units.iter().enumerate().position(|(i, u)| u.alive() && Some(i) != except && u.x == x && u.y == y)
   }
@@ -274,24 +283,27 @@ impl State {
     let u = &self.units[ui];
     let mut seen = [false; 289];
     let mut prev = [u16::MAX; 289];
-    let mut depth = [0i32; 289];
     let start = idx(u.x, u.y);
     seen[start] = true;
-    let mut q = vec![start];
+    // files[n] : cases atteintes pour n pas (la boue en compte 2), dans l'ordre
+    let mut files: [Vec<usize>; 8] = Default::default();
+    files[0].push(start);
+    let limit = limit.min(7);
     let mut order = vec![];
-    let mut i = 0;
-    while i < q.len() {
-      let c = q[i]; i += 1;
-      if depth[c] >= limit { continue }
+    for n in 0..limit.max(0) as usize { let mut i = 0; while i < files[n].len() {
+      let c = files[n][i]; i += 1;
       let (x, y) = ((c % 17) as i32, (c / 17) as i32);
       for (dx, dy) in ORTH {
         let (a, b) = (x + dx, y + dy);
-        if self.solid(a, b) || passage_ferme(x, y, a, b) { continue }
+        if self.plein(a, b) || passage_ferme(x, y, a, b) { continue }
         let k = idx(a, b);
         if seen[k] || no_occupied && self.at(a, b, Some(ui)).is_some() { continue }
-        seen[k] = true; prev[k] = c as u16; depth[k] = depth[c] + 1; q.push(k); order.push(k);
+        let m = n + cout_case(k) as usize;
+        if m > limit as usize { continue }
+        seen[k] = true; prev[k] = c as u16; files[m].push(k); order.push(k);
       }
-    }
+    } }
+    // même ordre que la Map du JavaScript : celui de la découverte
     let mut out = vec![];
     for k in order {
       let (x, y) = ((k % 17) as i32, (k / 17) as i32);
@@ -551,7 +563,7 @@ impl State {
   }
   pub fn throw_grenade(&mut self, ui: usize, px: i32, py: i32, k: u8) -> bool {
     let u = self.units[ui];
-    if u.gene() || !u.has(k) || !is_grenade(k) || man(u.x, u.y, px, py) > 4 || man(u.x, u.y, px, py) == 0 || self.solid(px, py) { return false }
+    if u.gene() || !u.has(k) || !is_grenade(k) || man(u.x, u.y, px, py) > 4 || man(u.x, u.y, px, py) == 0 || self.plein(px, py) { return false }
     self.units[ui].remove(k); self.units[ui].watch = -1;
     if k == FUMI || k == MOLOTOV {
       let cells = if k == MOLOTOV && MOLOTOV_MODE.load(Relaxed) == 2 { self.square(px, py) } else { self.area(px, py) };
@@ -675,9 +687,9 @@ impl State {
             let (px, py) = ((c % 17) as i32, (c / 17) as i32);
             let uu = self.units[ui];
             let can = uu.alive() && self.turn == t && (walk.map_or(false, |l| l > 0) || self.ap > 0 && !(uu.tase && uu.tase_move));
-            if !can || man(uu.x, uu.y, px, py) != 1 || self.solid(px, py) || passage_ferme(uu.x, uu.y, px, py) || self.at(px, py, Some(ui)).is_some() { ok = false; break }
+            if !can || man(uu.x, uu.y, px, py) != 1 || self.plein(px, py) || cout_case(c as usize) > walk.unwrap_or(uu.mobility()) || passage_ferme(uu.x, uu.y, px, py) || self.at(px, py, Some(ui)).is_some() { ok = false; break }
             if walk.is_none() { self.ap -= 1; walk = Some(uu.mobility()); self.units[ui].watch = -1; if uu.tase { self.units[ui].tase_move = true } }
-            let l = walk.unwrap() - 1; walk = Some(l);
+            let l = walk.unwrap() - cout_case(c as usize); walk = Some(l);
             self.movement_step(ui, px, py);
             if self.stage != PLAY || !self.units[ui].alive() || l == 0 { walk = None; if self.stage == PLAY && self.ap == 0 { self.end_turn() } }
           }
@@ -729,20 +741,20 @@ impl State {
     if risky.is_empty() { return vec![] }
     let limit = u.mobility();
     let start = idx(u.x, u.y);
-    let mut prev = [u16::MAX; 289]; let mut depth = [0; 289]; let mut seen = [false; 289];
-    seen[start] = true; let mut q = vec![start]; let mut i = 0;
-    while i < q.len() {
-      let c = q[i]; i += 1;
-      if depth[c] >= limit { continue }
+    let mut prev = [u16::MAX; 289]; let mut seen = [false; 289];
+    seen[start] = true; let mut files: [Vec<usize>; 8] = Default::default(); files[0].push(start);
+    for n in 0..limit.clamp(0, 7) as usize { let mut i = 0; while i < files[n].len() {
+      let c = files[n][i]; i += 1;
       let (x, y) = ((c % 17) as i32, (c / 17) as i32);
       for (dx, dy) in ORTH {
         let (a, b) = (x + dx, y + dy);
-        if self.solid(a, b) || passage_ferme(x, y, a, b) { continue }
+        if self.plein(a, b) || passage_ferme(x, y, a, b) { continue }
         let k = idx(a, b);
-        if seen[k] || self.at(a, b, Some(ui)).is_some() || bad(k) { continue }
-        seen[k] = true; prev[k] = c as u16; depth[k] = depth[c] + 1; q.push(k);
+        let m = n + cout_case(k) as usize;
+        if seen[k] || m > limit as usize || self.at(a, b, Some(ui)).is_some() || bad(k) { continue }
+        seen[k] = true; prev[k] = c as u16; files[m].push(k);
       }
-    }
+    } }
     risky.into_iter().filter(|(k, _)| seen[*k]).map(|(k, _)| { let mut p = vec![]; let mut c = k; while c != start { p.push(c as u16); c = prev[c] as usize } p.reverse(); p }).collect()
   }
   pub fn mk_move(ui: usize, p: &[u16]) -> Act { let mut path = [0u16; 6]; path[..p.len()].copy_from_slice(p); Act::Move { u: ui as u8, path, len: p.len() as u8 } }
@@ -785,7 +797,7 @@ impl State {
         if !u.dog() && is_grenade(k) {
           for dx in -4..=4 { for dy in -4..=4 {
             let (px, py) = (u.x + dx, u.y + dy);
-            if man(u.x, u.y, px, py) > 0 && man(u.x, u.y, px, py) <= 4 && !self.solid(px, py) { out.push(Act::Grenade { u: a, p: idx(px, py) as u16, k }) }
+            if man(u.x, u.y, px, py) > 0 && man(u.x, u.y, px, py) <= 4 && !self.plein(px, py) { out.push(Act::Grenade { u: a, p: idx(px, py) as u16, k }) }
           }}
         }
       }
@@ -835,7 +847,7 @@ impl State {
   pub fn voisin(&self, ux: i32, uy: i32, px: i32, py: i32) -> bool { dist(ux, uy, px, py) == 1 && self.ray(ux, uy, None, px, py, 1, true, true, true) }
   fn case_pose(&self, ui: usize, px: i32, py: i32, k: u8) -> bool {
     let u = &self.units[ui];
-    inside(px, py) && self.voisin(u.x, u.y, px, py) && !self.solid(px, py) && self.at(px, py, None).is_none() && self.piege_en(px, py).is_none()
+    inside(px, py) && self.voisin(u.x, u.y, px, py) && !self.plein(px, py) && self.at(px, py, None).is_none() && self.piege_en(px, py).is_none()
       && self.bomb != Some((px, py)) && !(k == CAISSE && self.drapeaux.map_or(false, |d| d.iter().any(|f| (f.x, f.y) == (px, py)))) && !(k == CAISSE && (self.drops.iter().any(|o| o.x == px && o.y == py) || (px, py) == carte().cash))
   }
   fn shield_blocks(&self, ui: usize, vi: usize) -> bool {
@@ -884,7 +896,7 @@ impl State {
       LASSO => v.is_some() && dist(u.x, u.y, px, py) <= 3 && self.ray_libre(u.x, u.y, Some(ui), px, py, 3, false, false, false, self.realiste),
       BARBELES | MINE | CAISSE => self.case_pose(ui, px, py, k),
       BRECHE => self.voisin(u.x, u.y, px, py) && ((self.crates.has(idx(px, py)) && !carte().vehicles.iter().any(|v| v.iter().any(|&(a, b)| (a, b) == (px, py)))) || self.piege_en(px, py).is_some()),
-      JETPACK => !ici && man(u.x, u.y, px, py) <= u.mobility() && !self.solid(px, py) && self.at(px, py, None).is_none(),
+      JETPACK => !ici && man(u.x, u.y, px, py) <= u.mobility() && !self.plein(px, py) && self.at(px, py, None).is_none(),
       _ => false,
     }
   }
@@ -903,7 +915,7 @@ impl State {
     let mut vus = vec![idx(v.x, v.y)];
     for &c in chemin {
       let (qx, qy) = ((c % 17) as i32, (c / 17) as i32);
-      if c >= 289 || man(x, y, qx, qy) != 1 || self.solid(qx, qy) || passage_ferme(x, y, qx, qy) || self.at(qx, qy, Some(vi)).is_some() || vus.contains(&(c as usize)) { return false }
+      if c >= 289 || man(x, y, qx, qy) != 1 || self.plein(qx, qy) || passage_ferme(x, y, qx, qy) || self.at(qx, qy, Some(vi)).is_some() || vus.contains(&(c as usize)) { return false }
       vus.push(c as usize); x = qx; y = qy;
     }
     true
@@ -915,7 +927,7 @@ impl State {
     while let Some((x, y, c)) = pile.pop() {
       for (dx, dy) in ORTH {
         let (qx, qy) = (x + dx, y + dy);
-        if !inside(qx, qy) || self.solid(qx, qy) || passage_ferme(x, y, qx, qy) || self.at(qx, qy, Some(vi)).is_some() { continue }
+        if !inside(qx, qy) || self.plein(qx, qy) || passage_ferme(x, y, qx, qy) || self.at(qx, qy, Some(vi)).is_some() { continue }
         let k = idx(qx, qy);
         if k == idx(v.x, v.y) || c.contains(&(k as u16)) { continue }
         let mut n = c.clone(); n.push(k as u16);

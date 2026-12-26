@@ -274,3 +274,10 @@ La rubrique Équipements regroupe visuellement les armures, les accessoires et l
 
 - **Demandes de Gabin :** les caisses et barbelés posés restent aux manches suivantes ; les barbelés avantagent celui qui les a mis ; Barry s'équipe pour les enlever quand il en voit beaucoup.
 - **Choix faits pour l'essai :** la règle vaut aussi pour les mines. Un piège ne touche que le camp d'en face. Le terrain n'est pas retourné, les équipes changent de bout ; la règle des 5 lignes s'applique de nouveau à chaque manche, donc un objet trop près du nouveau départ adverse est retiré, sans remboursement. Les caisses et véhicules du décor détruits reviennent à chaque manche.
+
+## 26 décembre 2026 — Types d'obstacles : trous et boue (à l'essai)
+
+- **Demande de Gabin :** des obstacles distingués par couleur, comme dans les jeux Star Wars, et des terrains difficiles, à mettre dans l'éditeur.
+- **Choix :** rouge = mur (ni passer ni tirer, indestructible) ; jaune = caisse, véhicule (ni passer ni tirer, destructible) ; violet = trou (pas passer, tirer oui, indestructible) ; boue = passer en comptant double.
+- **Les couleurs restent dans l'éditeur et les règles.** Sur le plateau, le rouge et le bleu désignent déjà les camps : là, c'est le dessin qui fait reconnaître l'obstacle.
+- **À décider plus tard :** buisson (on y entre, il cache), vitre (on voit, un tir la casse), barbelés qui arrêtent l'agent.

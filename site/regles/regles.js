@@ -178,8 +178,20 @@ function rebordsDe(hauteurs, escaliers) {
 const enHauteur = (x, y) => !!carteDuel()?.hauteurs?.has(key(x, y));
 // peut-on passer à pied d'une case à sa voisine ? ni mur, ni rebord de butte
 const passageFerme = (x, y, a, b) => blocked(x, y, a, b) || !!carteDuel()?.rebords?.has(edge(x, y, a, b));
+// TROUS ET BOUE (26 décembre, en test) : un plan peut avoir `trous` et `boues`, deux listes de cases 'x,y'.
+//  - Un trou : on n'y entre pas, on n'y pose rien et on n'y lance pas de grenade, mais on tire par-dessus. Rien ne le
+//    détruit. Le jetpack passe au-dessus.
+//  - La boue (terrain difficile) : y entrer à pied compte pour 2 cases. Le jetpack et le lasso ne la sentent pas.
+//  Miroir dans cerveau/src/engine.rs (`trou`, `cout_case`). Seul le niveau difficile sait y jouer.
+const trou = (x, y) => !!carteDuel()?.trous?.has(key(x, y));
+const coutCase = (x, y) => (carteDuel()?.boues?.has(key(x, y)) ? 2 : 1);
+const coutChemin = p => p.reduce((n, q) => n + coutCase(q.x, q.y), 0);
+// case où l'on ne peut pas se tenir : hors du plateau, caisse, véhicule ou trou. Pour les tirs, c'est `solid`.
+const plein = (x, y) => solid(x, y) || trou(x, y);
+// une carte avec du relief, des trous ou de la boue : seul Barry difficile sait y jouer
+const carteSpeciale = c => !!(c?.hauteurs || c?.trous || c?.boues);
 // les plans sont écrits à partir de 0 ; ils sont décalés ici
-function carteEssai(nom, taille, bord, { murs, caisses, vehicules = [], A, B, attaque, defense, mallette, buttes = [], escaliers = [] }) {
+function carteEssai(nom, taille, bord, { murs, caisses, vehicules = [], A, B, attaque, defense, mallette, buttes = [], escaliers = [], trous = [], boues = [] }) {
   const decale = l => l.map(k => key(...k.split(',').map(v => +v + bord))), hauteurs = new Set(decale(buttes)), marches = new Set(decale(escaliers));
   const z = ([x, y, w, h], site) => ({ x: x + bord, y: y + bord, w, h, ...(site ? { site } : {}) });
   return {
@@ -194,7 +206,10 @@ function carteEssai(nom, taille, bord, { murs, caisses, vehicules = [], A, B, at
     zones: { attack: attaque.map(l => z(l, l[4])), defense: defense.map(l => z(l, l[4])) },
     mallette: { x: mallette[0] + bord, y: mallette[1] + bord },
     // terrain en hauteur : absent d'une carte sans butte
-    ...(hauteurs.size ? { hauteurs, escaliers: marches, rebords: rebordsDe(hauteurs, marches) } : {})
+    ...(hauteurs.size ? { hauteurs, escaliers: marches, rebords: rebordsDe(hauteurs, marches) } : {}),
+    // absents d'une carte qui n'en a pas
+    ...(trous.length ? { trous: new Set(decale(trous)) } : {}),
+    ...(boues.length ? { boues: new Set(decale(boues)) } : {})
   };
 }
 const CARTES = {
@@ -250,11 +265,19 @@ const CARTES = {
     vehicules: [['voiture', 10, 2], ['voiture', 4, 5], ['camion', 3, 9]], A: [11, 5, 3, 3], B: [1, 5, 3, 3], mallette: [7, 7],
     attaque: [[0, 13, 3, 2, 'B'], [12, 13, 3, 2, 'A']], defense: [[0, 0, 3, 2, 'B'], [12, 0, 3, 2, 'A']],
     buttes: ['6,6', '7,6', '8,6', '6,7', '7,7', '8,7', '6,8', '7,8', '8,8'], escaliers: ['7,5', '7,9', '5,7', '9,7']
+  }),
+  // Terrain 1 avec des trous à la place de la maison du milieu : on se tire dessus par-dessus, et on entre au milieu par la boue (en haut, en bas) ou à sec (sur les côtés)
+  gouffre1: carteEssai('Terrain 1, les trous', 15, 1, {
+    murs: [[0, 2, 3, 2], [12, 2, 15, 2], [0, 13, 3, 13], [12, 13, 15, 13]],
+    caisses: ['5,2', '12,3', '0,4', '1,4', '1,8', '12,10', '13,10', '8,11', '8,12', '4,13', '6,5', '8,9'],
+    vehicules: [['voiture', 10, 2], ['voiture', 4, 5], ['camion', 3, 9]], A: [11, 5, 3, 3], B: [1, 5, 3, 3], mallette: [7, 7],
+    attaque: [[0, 13, 3, 2, 'B'], [12, 13, 3, 2, 'A']], defense: [[0, 0, 3, 2, 'B'], [12, 0, 3, 2, 'A']],
+    trous: ['5,6', '6,6', '8,6', '9,6', '5,8', '6,8', '8,8', '9,8'], boues: ['7,5', '7,9']
   })
 };
 // TERRAINS DES JOUEURS (25 décembre) : l'éditeur (site/public/terrain.js) produit un plan écrit comme ceux de CARTES,
-//  { nom, taille, murs, caisses, vehicules, A, B, attaque: [z, z], defense: [z, z], mallette, buttes, escaliers }
-//  (les deux derniers facultatifs), gardé en texte JSON dans
+//  { nom, taille, murs, caisses, vehicules, A, B, attaque: [z, z], defense: [z, z], mallette, buttes, escaliers, trous, boues }
+//  (les quatre derniers facultatifs), gardé en texte JSON dans
 //  `s.carte`. Il est entièrement contrôlé ici, page et serveur : un plan mal formé ou injouable est refusé.
 const BORDS = { 17: 0, 15: 1, 13: 2, 12: 2, 11: 3, 10: 3 };
 const PIECES = [['A', p => p.A, 'Le site A'], ['B', p => p.B, 'Le site B'], ['attaque0', p => p.attaque[0], 'Un départ de l’attaque'], ['attaque1', p => p.attaque[1], 'Un départ de l’attaque'], ['defense0', p => p.defense[0], 'Un départ de la défense'], ['defense1', p => p.defense[1], 'Un départ de la défense'], ['mallette', p => [...p.mallette, 1, 1], 'La mallette']];
@@ -265,17 +288,18 @@ function terrainLisible(p) {
   return rect(p.A, 4, 9) && rect(p.B, 4, 9) && [p.attaque, p.defense].every(l => Array.isArray(l) && l.length === 2 && l.every(z => rect(z, 5, 8))) &&
     Array.isArray(p.mallette) && p.mallette.length === 2 && p.mallette.every(v => ent(v, 0, n - 1)) &&
     liste(p.murs, 300, m => Array.isArray(m) && m.length === 4 && m.every(v => ent(v, 0, n)) && ((m[0] === m[2] && m[1] < m[3] && m[0] > 0 && m[0] < n) || (m[1] === m[3] && m[0] < m[2] && m[1] > 0 && m[1] < n))) &&
-    [p.caisses, p.buttes ?? [], p.escaliers ?? []].every(l => liste(l, n * n, k => typeof k === 'string' && /^\d\d?,\d\d?$/.test(k) && k.split(',').every(v => String(+v) === v && +v < n)) && new Set(l).size === l.length) &&
+    [p.caisses, p.buttes ?? [], p.escaliers ?? [], p.trous ?? [], p.boues ?? []].every(l => liste(l, n * n, k => typeof k === 'string' && /^\d\d?,\d\d?$/.test(k) && k.split(',').every(v => String(+v) === v && +v < n)) && new Set(l).size === l.length) &&
     liste(p.vehicules, 12, v => Array.isArray(v) && v.length === 3 && Object.hasOwn(VEHICULES, v[0]) && ent(v[1], 0, n - VEHICULES[v[0]][0]) && ent(v[2], 0, n - VEHICULES[v[0]][1]));
 }
 const casesDe = ([x, y, w, h]) => Array.from({ length: w * h }, (_, i) => [x + (i % w), y + ((i / w) | 0)]);
 const casesVehicule = ([genre, x, y]) => casesDe([x, y, ...VEHICULES[genre].slice(0, 2)]);
 // nombre de pas depuis des cases d'un plan (rien n'est encore joué : pas d'état `s` ici)
 function pasTerrain(p, depart) {
-  const n = p.taille, plein = new Set([...p.caisses, ...p.vehicules.flatMap(casesVehicule).map(c => key(...c))]), murs = new Set([...mursDepuis(p.murs), ...rebordsDe(new Set(p.buttes), new Set(p.escaliers))]), d = new Map(), file = [];
-  const ajoute = (x, y, v) => { if (x >= 0 && y >= 0 && x < n && y < n && !plein.has(key(x, y)) && !d.has(key(x, y))) { d.set(key(x, y), v); file.push([x, y]); } };
+  const n = p.taille, plein = new Set([...p.caisses, ...(p.trous ?? []), ...p.vehicules.flatMap(casesVehicule).map(c => key(...c))]), boue = new Set(p.boues), murs = new Set([...mursDepuis(p.murs), ...rebordsDe(new Set(p.buttes), new Set(p.escaliers))]), d = new Map(), files = [[]];
+  // une file par nombre de pas : la boue compte double, les cases sortent quand même de la plus proche à la plus loin
+  const ajoute = (x, y, v) => { if (x >= 0 && y >= 0 && x < n && y < n && !plein.has(key(x, y)) && !d.has(key(x, y))) { d.set(key(x, y), v); (files[v] ??= []).push([x, y]); } };
   for (const c of depart) ajoute(...c, 0);
-  for (const [x, y] of file) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!murs.has(edge(x, y, x + a, y + b))) ajoute(x + a, y + b, d.get(key(x, y)) + 1);
+  for (let i = 0; i < files.length; i++) for (const [x, y] of files[i] || []) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!murs.has(edge(x, y, x + a, y + b))) ajoute(x + a, y + b, i + (boue.has(key(x + a, y + b)) ? 2 : 1));
   return d;
 }
 // un escalier se pose sur une case basse qui touche une butte par un côté
@@ -284,13 +308,16 @@ const contreButte = (p, x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]
 function problemesTerrain(p) {
   if (!terrainLisible(p)) return ['Ce terrain est illisible.'];
   const out = [], pris = new Map(), pieces = PIECES.map(([, f, nom]) => [nom, casesDe(f(p)).map(c => key(...c))]);
-  const vehicules = p.vehicules.flatMap(casesVehicule).map(c => key(...c)), obstacles = new Set([...p.caisses, ...vehicules]);
+  const vehicules = p.vehicules.flatMap(casesVehicule).map(c => key(...c)), obstacles = new Set([...p.caisses, ...vehicules]), trous = p.trous ?? [], boues = p.boues ?? [];
   const buttes = p.buttes ?? [], escaliers = p.escaliers ?? [];
   if (obstacles.size < p.caisses.length + vehicules.length) out.push('Un véhicule est posé sur un autre obstacle.');
   if (vehicules.some(k => buttes.includes(k) || escaliers.includes(k))) out.push('Un véhicule est posé sur une butte ou un escalier.');
+  if (trous.some(k => obstacles.has(k) || buttes.includes(k) || escaliers.includes(k) || boues.includes(k))) out.push('Un trou est sous autre chose.');
+  if (boues.some(k => buttes.includes(k) || escaliers.includes(k))) out.push('De la boue est posée sur une butte ou un escalier.');
   if (escaliers.some(k => buttes.includes(k) || !contreButte(p, ...k.split(',').map(Number)))) out.push('Un escalier n’est pas contre une butte.');
   for (const [nom, cases] of pieces) {
     if (cases.some(k => obstacles.has(k))) out.push(nom + ' est sur un obstacle.');
+    if (cases.some(k => trous.includes(k))) out.push(nom + ' est sur un trou.');
     const autre = cases.map(k => pris.get(k)).find(Boolean);
     if (autre) out.push(`${nom} chevauche ${autre[0].toLowerCase() + autre.slice(1)}.`);
     for (const k of cases) pris.set(k, nom);
@@ -746,7 +773,7 @@ const voisin = (u, p) => dist(u, p) === 1 && ray(u, p, { range: 1, through: true
 // case libre pour poser barbelés, mine ou caisse
 const casePose = (u, p, k) => inside(p.x, p.y) && voisin(u, p) && librePose(p, k);
 const librePose = (p, k) =>
-  !solid(p.x, p.y) &&
+  !plein(p.x, p.y) &&
   !at(p.x, p.y) &&
   !piegeEn(p.x, p.y) &&
   !(s.bomb && s.bomb.x === p.x && s.bomb.y === p.y) &&
@@ -829,12 +856,12 @@ function garderReste(t) {
 function poserDepartBot(t) {
   const k = aPoser(t).find(k => k !== 'Caisse');
   if (!k) return false;
-  const cases = f => Array.from({ length: N * N }, (_, i) => ({ x: i % N, y: Math.floor(i / N) })).filter(p => !solid(p.x, p.y) && f(p));
+  const cases = f => Array.from({ length: N * N }, (_, i) => ({ x: i % N, y: Math.floor(i / N) })).filter(p => !plein(p.x, p.y) && f(p));
   const notes = new Map(), buts = cases(p => site(p.x, p.y)).map(p => [p, routeDistances([p])]);
   for (const z of t === s.attack ? deployZones.defense : deployZones.attack) {
     const a = routeDistances(cases(p => inZone(z, p.x, p.y)));
     for (const [p, b] of buts) {
-      const total = a.get(key(p.x, p.y)), chemin = [...b].filter(([k, d]) => d + a.get(k) === total), largeur = {};
+      const total = a.get(key(p.x, p.y)), chemin = [...b].filter(([k, d]) => d + a.get(k) + coutCase(...k.split(',').map(Number)) === total + coutCase(p.x, p.y)), largeur = {};
       for (const [, d] of chemin) largeur[d] = (largeur[d] || 0) + 1;
       for (const [k, d] of chemin) notes.set(k, (notes.get(k) || 0) + 1 / largeur[d] / (1 + total));
     }
@@ -1244,19 +1271,19 @@ function ray(a, b, { range = 99, through = false, smoke = false, empty = false, 
   return true;
 }
 function paths(u, limit = mobility(u), noOccupied = false) {
-  let q = [{ x: u.x, y: u.y, p: [] }],
+  // files[n] : cases atteintes pour n pas, dans l'ordre ; sans boue, une avance ordinaire de proche en proche
+  let files = [[{ x: u.x, y: u.y, p: [] }]],
     seen = new Map([[key(u.x, u.y), []]]);
-  for (let i = 0; i < q.length; i++) {
-    let { x, y, p } = q[i];
-    if (p.length >= limit) continue;
+  for (let n = 0; n < limit; n++) for (const { x, y, p } of files[n] || []) {
     for (let [dx, dy] of orth) {
       let a = x + dx,
         b = y + dy,
         k = key(a, b);
-      if (solid(a, b) || passageFerme(x, y, a, b) || seen.has(k) || (noOccupied && at(a, b, u.id))) continue;
-      let np = [...p, { x: a, y: b }];
+      if (plein(a, b) || passageFerme(x, y, a, b) || seen.has(k) || (noOccupied && at(a, b, u.id))) continue;
+      let np = [...p, { x: a, y: b }], m = n + coutCase(a, b);
+      if (m > limit) continue;
       seen.set(k, np);
-      q.push({ x: a, y: b, p: np });
+      (files[m] ??= []).push({ x: a, y: b, p: np });
     }
   }
   seen.delete(key(u.x, u.y));
@@ -1288,7 +1315,8 @@ function walkStep(u, p, hook = () => {}) {
   if (
     !canStartWalk(u) ||
     man(u, p) !== 1 ||
-    solid(p.x, p.y) ||
+    plein(p.x, p.y) ||
+    coutCase(p.x, p.y) > movementLeft(u) ||
     passageFerme(u.x, u.y, p.x, p.y) ||
     at(p.x, p.y, u.id)
   )
@@ -1301,10 +1329,10 @@ function walkStep(u, p, hook = () => {}) {
     u.watch = null;
     if (u.tase) u.taseMove = true;
   }
-  s.walk.left--;
+  s.walk.left -= coutCase(p.x, p.y);
   movementStep(u, p);
   hook(u, p);
-  if (s.stage !== 'play' || !alive(u) || !s.walk || s.walk.left === 0) {
+  if (s.stage !== 'play' || !alive(u) || !s.walk || s.walk.left === 0 || (carteDuel()?.boues && !walkPaths(u).size)) {
     walkClose();
     if (s.stage === 'play' && tourFini()) endTurn();
   }
@@ -1711,7 +1739,7 @@ function throwGrenade(u, p, k) {
     !['Explosive', 'Fumigène', 'Flashbang', 'Molotov'].includes(k) ||
     man(u, p) > porteeLancer(u) ||
     man(u, p) === 0 ||
-    solid(p.x, p.y)
+    plein(p.x, p.y)
   )
     return false;
   onToss(u, p, k);
@@ -1959,7 +1987,7 @@ function cibleObjet(u, k, p) {
         ((s.crates.includes(key(p.x, p.y)) && !vehiculesCarte().some(w => w.cells.includes(key(p.x, p.y)))) || !!piegeEn(p.x, p.y))
       );
     case 'Jetpack':
-      return !ici && man(u, p) <= mobility(u) && !solid(p.x, p.y) && !at(p.x, p.y);
+      return !ici && man(u, p) <= mobility(u) && !plein(p.x, p.y) && !at(p.x, p.y);
   }
   return false;
 }
@@ -1978,7 +2006,7 @@ function cheminLasso(v, chemin) {
     vus = new Set([key(v.x, v.y)]);
   for (let q of chemin) {
     if (!q || !Number.isInteger(q.x) || !Number.isInteger(q.y) || !inside(q.x, q.y)) return false;
-    if (man(prev, q) !== 1 || solid(q.x, q.y) || passageFerme(prev.x, prev.y, q.x, q.y) || at(q.x, q.y, v.id)) return false;
+    if (man(prev, q) !== 1 || plein(q.x, q.y) || passageFerme(prev.x, prev.y, q.x, q.y) || at(q.x, q.y, v.id)) return false;
     if (vus.has(key(q.x, q.y))) return false;
     vus.add(key(q.x, q.y));
     prev = q;
@@ -1992,7 +2020,7 @@ function cheminsLasso(v) {
     for (let [dx, dy] of orth) {
       let q = { x: prev.x + dx, y: prev.y + dy },
         k = key(q.x, q.y);
-      if (!inside(q.x, q.y) || solid(q.x, q.y) || passageFerme(prev.x, prev.y, q.x, q.y) || at(q.x, q.y, v.id) || vus.has(k))
+      if (!inside(q.x, q.y) || plein(q.x, q.y) || passageFerme(prev.x, prev.y, q.x, q.y) || at(q.x, q.y, v.id) || vus.has(k))
         continue;
       let c = [...chemin, q];
       out.push(c);
@@ -2324,27 +2352,23 @@ function tactical(u) {
   }
   return best;
 }
+// pas à faire depuis chaque case pour arriver à un des buts ; entrer dans la boue compte 2
 function routeDistances(goals) {
+  // files[n] : cases d'où l'on part à n pas du but pour leurs voisines (leur distance, plus le prix pour y entrer)
   let m = new Map(),
-    q = [];
-  for (let p of goals) {
-    if (solid(p.x, p.y)) continue;
-    let k = key(p.x, p.y);
-    if (!m.has(k)) {
-      m.set(k, 0);
-      q.push(p);
-    }
-  }
-  for (let i = 0; i < q.length; i++) {
-    let p = q[i],
-      d = m.get(key(p.x, p.y));
+    files = [];
+  const ajoute = (x, y, d) => {
+    m.set(key(x, y), d);
+    (files[d + coutCase(x, y)] ??= []).push({ x, y });
+  };
+  for (let p of goals) if (!plein(p.x, p.y) && !m.has(key(p.x, p.y))) ajoute(p.x, p.y, 0);
+  for (let n = 0; n < files.length; n++) for (const p of files[n] || []) {
     for (let [dx, dy] of orth) {
       let x = p.x + dx,
         y = p.y + dy,
         k = key(x, y);
-      if (solid(x, y) || passageFerme(p.x, p.y, x, y) || m.has(k)) continue;
-      m.set(k, d + 1);
-      q.push({ x, y });
+      if (plein(x, y) || passageFerme(p.x, p.y, x, y) || m.has(k)) continue;
+      ajoute(x, y, n);
     }
   }
   return m;

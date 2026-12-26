@@ -472,12 +472,24 @@ function dessinButtes(hauteurs, escaliers, b) {
   const bords = tous.map(([x, y]) => [[!haut(x, y - 1), 0, 0, 100, 0], [!haut(x, y + 1), 0, 100, 100, 100], [!haut(x - 1, y), 0, 0, 0, 100], [!haut(x + 1, y), 100, 0, 100, 100]].filter(l => l[0]).map(([, u, v, w, z]) => `M${P(x) + u} ${P(y) + v}L${P(x) + w} ${P(y) + z}`).join('')).join('');
   return `<g opacity=".33">${tous.map(([x, y]) => carre(P(x) + 14, P(y) + 26, 100, 100, '#0b1319')).join('')}</g>${bas.map(([x, y]) => carre(P(x), P(y) + 100, 100, 16, '#6f746c')).join('')}${marches}${tous.map(([x, y]) => carre(P(x) - 0.5, P(y) - 0.5, 101, 101, '#e4e7de')).join('')}<path d="${bords}" stroke="#0b1319" stroke-width="9" stroke-linecap="square"/>`;
 }
+// trous : fond sombre et paroi claire en haut, pour la profondeur ; boue : tache brune et flaques
+function dessinCreux(cases, b, boue) {
+  const l = [...cases].map(k => k.split(',').map(Number)), a = (x, y) => cases.has(key(x, y)), P = v => (v - b) * 100;
+  const rect = (x, y, w, h, c, r = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"${r ? ` rx="${r}"` : ''}/>`;
+  if (boue) return l.map(([x, y]) => rect(P(x) + 3, P(y) + 3, 94, 94, '#6d5439', 26)
+    + (a(x + 1, y) ? rect(P(x) + 50, P(y) + 3, 100, 94, '#6d5439') : '') + (a(x, y + 1) ? rect(P(x) + 3, P(y) + 50, 94, 100, '#6d5439') : '')).join('')
+    + l.map(([x, y]) => { const s = (x * 7 + y * 13) % 3; return [[30 + s * 6, 32, 20, 8], [66 - s * 5, 58, 24, 9], [34 + s * 9, 80, 15, 6]].map(([u, v, w, h]) => `<ellipse cx="${P(x) + u}" cy="${P(y) + v}" rx="${w}" ry="${h}" fill="#4b3826"/><path d="M${P(x) + u - w * 0.6} ${P(y) + v - h * 0.4}h${w * 0.7}" stroke="#a58a68" stroke-width="3"/>`).join(''); }).join('');
+  const bords = l.map(([x, y]) => [[!a(x, y - 1), 0, 0, 100, 0], [!a(x, y + 1), 0, 100, 100, 100], [!a(x - 1, y), 0, 0, 0, 100], [!a(x + 1, y), 100, 0, 100, 100]].filter(c => c[0]).map(([, u, v, w, z]) => `M${P(x) + u} ${P(y) + v}L${P(x) + w} ${P(y) + z}`).join('')).join('');
+  return l.map(([x, y]) => rect(P(x) - 0.5, P(y) - 0.5, 101, 101, '#0b1319')).join('')
+    + l.filter(([x, y]) => !a(x, y - 1)).map(([x, y]) => rect(P(x), P(y), 100, 26, '#5b625b') + `<path d="M${P(x) + 25} ${P(y)}v26M${P(x) + 62} ${P(y)}v26" stroke="#0b1319" stroke-width="3"/>`).join('')
+    + `<path d="${bords}" stroke="#d5d9cf" stroke-width="7" stroke-linecap="square"/>`;
+}
 // sol d'une carte de mission : dalles, sans image à charger. `sites` (cartes de l'escarmouche) : les lettres A et B peintes comme au Hangar
-function solMission({ w, h: haut, sites = {}, bord: b = 0, hauteurs, escaliers }) {
+function solMission({ w, h: haut, sites = {}, bord: b = 0, relief: { hauteurs, escaliers, trous, boues } = {} }) {
   const L = w * 100,
     H = haut * 100,
     peints = Object.entries(sites).map(([nom, z]) => { const x = (z.x - b + z.w / 2) * 100, y = (z.y - b + z.h / 2) * 100, r = Math.min(95, z.w * 40); return `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#ac3e2c" stroke-width="12" opacity=".85"/><text x="${x}" y="${y + r * 0.48}" fill="#a73728" font-family="Arial,sans-serif" font-size="${r * 1.42}" font-weight="900" text-anchor="middle" opacity=".9">${nom}</text>`; }).join(''),
-    svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${L} ${H}"><defs><linearGradient id="a" x2="1" y2="1"><stop stop-color="#9a9b91"/><stop offset="1" stop-color="#777e7a"/></linearGradient><pattern id="d" width="300" height="200" patternUnits="userSpaceOnUse"><path d="M0 0H300V200H0Z" fill="none" stroke="#333d3a" stroke-width="3" opacity=".3"/><path d="M4 4H296" stroke="#ddd9c6" opacity=".35"/></pattern><radialGradient id="l"><stop stop-color="#ffe3a2" stop-opacity=".3"/><stop offset="1" stop-color="#ffe3a2" stop-opacity="0"/></radialGradient></defs><rect width="${L}" height="${H}" fill="url(#a)"/><rect width="${L}" height="${H}" fill="url(#d)"/>${[0.2, 0.5, 0.8].map(x => `<circle cx="${L * x}" cy="${H / 2}" r="${H * 0.45}" fill="url(#l)"/>`).join('')}${hauteurs ? dessinButtes(hauteurs, escaliers, b) : ''}${peints}</svg>`;
+    svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${L} ${H}"><defs><linearGradient id="a" x2="1" y2="1"><stop stop-color="#9a9b91"/><stop offset="1" stop-color="#777e7a"/></linearGradient><pattern id="d" width="300" height="200" patternUnits="userSpaceOnUse"><path d="M0 0H300V200H0Z" fill="none" stroke="#333d3a" stroke-width="3" opacity=".3"/><path d="M4 4H296" stroke="#ddd9c6" opacity=".35"/></pattern><radialGradient id="l"><stop stop-color="#ffe3a2" stop-opacity=".3"/><stop offset="1" stop-color="#ffe3a2" stop-opacity="0"/></radialGradient></defs><rect width="${L}" height="${H}" fill="url(#a)"/><rect width="${L}" height="${H}" fill="url(#d)"/>${[0.2, 0.5, 0.8].map(x => `<circle cx="${L * x}" cy="${H / 2}" r="${H * 0.45}" fill="url(#l)"/>`).join('')}${boues ? dessinCreux(boues, b, true) : ''}${trous ? dessinCreux(trous, b) : ''}${hauteurs ? dessinButtes(hauteurs, escaliers, b) : ''}${peints}</svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 

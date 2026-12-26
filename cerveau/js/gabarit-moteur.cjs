@@ -79,7 +79,7 @@ if(s.brief&&u.x===CASH.x&&u.y===CASH.y)v+=.6;
 return score})}
 function aiSafePaths(u,foes){let watchers=foes.filter(e=>e.watch!==null&&canWatch(e));if(!watchers.length&&!s.effects.some(e=>e.type==='fire'))return walkPaths(u).values();let from={x:u.x,y:u.y},limit=movementLeft(u),costs=new Map(),best=new Map(),visited=new Set([key(u.x,u.y)]);
 function risk(p){let k=key(p.x,p.y);if(costs.has(k))return costs.get(k);let old={x:u.x,y:u.y};Object.assign(u,p);let value=effect(p.x,p.y,'fire')?6:0;for(let e of watchers)if(direction(e,u)===e.watch&&canAttack(e,u))value+=Math.max(1,attackValue(e,u))*1.7;Object.assign(u,old);costs.set(k,value);return value}
-function walk(p,path,cost){if(path.length>=limit)return;for(let [dx,dy] of orth){let q={x:p.x+dx,y:p.y+dy},k=key(q.x,q.y);if(visited.has(k)||solid(q.x,q.y)||passageFerme(p.x,p.y,q.x,q.y)||at(q.x,q.y,u.id))continue;let np=[...path,q],nc=cost+risk(q)+.20,prev=best.get(k);if(!prev||nc<prev.cost)best.set(k,{path:np,cost:nc});visited.add(k);walk(q,np,nc);visited.delete(k)}}walk(from,[],0);return [...best.values()].map(v=>v.path)}
+function walk(p,path,cost){const reste=limit-coutChemin(path);if(reste<=0)return;for(let [dx,dy] of orth){let q={x:p.x+dx,y:p.y+dy},k=key(q.x,q.y);if(visited.has(k)||plein(q.x,q.y)||coutCase(q.x,q.y)>reste||passageFerme(p.x,p.y,q.x,q.y)||at(q.x,q.y,u.id))continue;let np=[...path,q],nc=cost+risk(q)+.20,prev=best.get(k);if(!prev||nc<prev.cost)best.set(k,{path:np,cost:nc});visited.add(k);walk(q,np,nc);visited.delete(k)}}walk(from,[],0);return [...best.values()].map(v=>v.path)}
 
 function aiCandidates(st,limit){return aiWith(st,()=>{let own=live(s.turn),foes=live(enemy(s.turn)),out=[],add=(a,r)=>out.push({...a,r});for(let u of own){let id=u.id,threat=aiThreat(u,foes);
 if(s.ap===2&&s.bomb&&u.t!==s.attack&&!u.dog&&u.inv.includes('Kit')&&dist(u,s.bomb)===0&&!effect(u.x,u.y,'fire'))add({op:'defuse',id},1000);
@@ -817,13 +817,13 @@ function detours(u){
  const watched=watchedCells(u.t),bad=p=>effect(p.x,p.y,'fire')||watched.has(key(p.x,p.y))||!!piegeContre(u.t,p.x,p.y);
  const risky=[...walkPaths(u)].filter(([,path])=>path.some(bad));
  if(!risky.length)return [];
- const limit=movementLeft(u),safe=new Map([[key(u.x,u.y),[]]]),queue=[{x:u.x,y:u.y,path:[]}];
- for(let i=0;i<queue.length;i++){
-  const {x,y,path}=queue[i];if(path.length>=limit)continue;
+ const limit=movementLeft(u),safe=new Map([[key(u.x,u.y),[]]]),files=[[{x:u.x,y:u.y,path:[]}]];
+ for(let n=0;n<limit;n++)for(const {x,y,path} of files[n]||[]){
   for(const [dx,dy] of orth){
    const q={x:x+dx,y:y+dy},k=key(q.x,q.y);
-   if(solid(q.x,q.y)||passageFerme(x,y,q.x,q.y)||safe.has(k)||at(q.x,q.y,u.id)||bad(q))continue;
-   safe.set(k,[...path,q]);queue.push({...q,path:[...path,q]})
+   const m=n+coutCase(q.x,q.y);
+   if(plein(q.x,q.y)||m>limit||passageFerme(x,y,q.x,q.y)||safe.has(k)||at(q.x,q.y,u.id)||bad(q))continue;
+   safe.set(k,[...path,q]);(files[m]??=[]).push({...q,path:[...path,q]})
   }
  }
  return risky.filter(([k])=>safe.has(k)).map(([k])=>safe.get(k))
@@ -868,7 +868,7 @@ function choices(){
    if(g)continue;
    for(const v of live(t))if(dist(v,u)===1&&itemOK(v,k))add('hand',u,{to:v.id,k});
    if(!u.dog&&kinds.includes(k))for(let dx=-4;dx<=4;dx++)for(let dy=-4;dy<=4;dy++){
-    let p={x:u.x+dx,y:u.y+dy};if(man(u,p)>0&&man(u,p)<=4&&!solid(p.x,p.y))add('grenade',u,{p,k})
+    let p={x:u.x+dx,y:u.y+dy};if(man(u,p)>0&&man(u,p)<=4&&!plein(p.x,p.y))add('grenade',u,{p,k})
    }
   }
   if(peutRecharger(u))add('reload',u);
@@ -1093,4 +1093,4 @@ function verify(){
  rw=[0,0];return {trials,max,ops:tested.size}
 }
 
-module.exports={get rounds(){return rounds},get s(){return s},set s(v){s=v},init,choices,playAction,aiApply,aiLabTick,hand,unit,goods,W,kinds,openShop,prepareRound,om410Choose,om410Shop,OM410_PROFILE,v2Position,deployDefaults,shopBuy,slots,spawn,site,humans,live,alive,enemy,aiCopy,price,accessories,OBJETS,deployZones,inZone,routeDistances,dist,man,key,fresh,check,get known(){return known},get origin(){return origin},setDrill(d){drill=d},setForced(f){forced=f},setOmega(o){omega=o},get history(){return history},setHistory(h){history=h},get plan(){return plan},setPlan(p){plan=p},REGLAGES,CARTES,carteDe,problemesTerrain,CASH,solid,blocked,ray,mobility,damage,endTurn,poserDepart,poserDepartBot,ouvrirPose,aPoser,caseDepart};
+module.exports={get rounds(){return rounds},get s(){return s},set s(v){s=v},init,choices,playAction,aiApply,aiLabTick,hand,unit,goods,W,kinds,openShop,prepareRound,om410Choose,om410Shop,OM410_PROFILE,v2Position,deployDefaults,shopBuy,slots,spawn,site,humans,live,alive,enemy,aiCopy,price,accessories,OBJETS,deployZones,inZone,routeDistances,dist,man,key,fresh,check,get known(){return known},get origin(){return origin},setDrill(d){drill=d},setForced(f){forced=f},setOmega(o){omega=o},get history(){return history},setHistory(h){history=h},get plan(){return plan},setPlan(p){plan=p},REGLAGES,CARTES,carteDe,carteSpeciale,problemesTerrain,CASH,solid,blocked,ray,mobility,damage,endTurn,plein,trou,coutCase,ray,poserDepart,poserDepartBot,ouvrirPose,aPoser,caseDepart};

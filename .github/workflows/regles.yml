@@ -55,6 +55,8 @@ jobs:
         run: node js/test-drapeaux.cjs
       - name: Terrain en hauteur (règles de la butte, en test)
         run: node js/test-butte.cjs
+      - name: Trous et boue
+        run: node js/test-trous.cjs
       - name: Objets qui restent d'une manche à l'autre (achats de Barry)
         run: node js/test-rounds.cjs
       - name: Objets (série 1) - scénarios et moteur Rust identique avec objets

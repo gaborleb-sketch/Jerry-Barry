@@ -6,7 +6,7 @@ let ok=0,ko=0;const T=(nom,c,detail='')=>{c?ok++:ko++;console.log((c?'  ok  ':' 
 const k=E.key,cases=(x0,y0,n)=>Array.from({length:n*n},(_,i)=>({x:x0+i%n,y:y0+(i/n|0)}));
 E.fresh(false);const hangar=E.s.walls.join();
 E.fresh(false,{carte:'toString'});T('carte inconnue : le Hangar',!E.s.carte&&E.s.walls.join()===hangar);
-T('huit cartes',Object.keys(E.CARTES).length===8);
+T('neuf cartes',Object.keys(E.CARTES).length===9);
 for(const [cle,c] of Object.entries(E.CARTES)){
  E.fresh(false,{carte:cle});E.prepareRound(true);
  const N=c.taille,tout=cases(c.bord,c.bord,N),t=(nom,v,d)=>T(`${cle} : ${nom}`,v,d);
@@ -18,7 +18,7 @@ for(const [cle,c] of Object.entries(E.CARTES)){
  t('agents placés sur le plateau, un par case',E.s.units.every(u=>!E.solid(u.x,u.y))&&new Set(E.s.units.map(u=>k(u.x,u.y))).size===10);
  t('au moins 4 places libres par zone de départ, 2 zones par camp',[...att,...def].every(z=>z.length>=4)&&att.length===2&&def.length===2);
  t('sites entiers et de même taille',A.length===B.length&&A.length>=4);
- const libres=tout.filter(p=>!E.solid(p.x,p.y)),d=E.routeDistances([E.CASH]);
+ const libres=tout.filter(p=>!E.plein(p.x,p.y)),d=E.routeDistances([E.CASH]);
  t('aucune case enfermée',libres.every(p=>d.has(k(p.x,p.y))),libres.filter(p=>!d.has(k(p.x,p.y))).map(p=>k(p.x,p.y)).join(' '));
  const vus=[];for(const a of att.flat())for(const q of def.flat())if(E.ray(a,q,{empty:true,through:true}))vus.push(k(a.x,a.y)+'>'+k(q.x,q.y));
  t('les départs ne se voient pas',!vus.length,vus.join(' '));
@@ -26,7 +26,7 @@ for(const [cle,c] of Object.entries(E.CARTES)){
  t('la défense arrive au site avant l’attaque',['A','B'].every((n,i)=>loin(def.flat(),[A,B][i])+2<=loin(att.flat(),[A,B][i])));
  const eq=[[att.flat(),A],[att.flat(),B]].map(x=>loin(...x)),eqd=[[def.flat(),A],[def.flat(),B]].map(x=>loin(...x));
  // Terrain 1 est le dessin de Gabin, gardé tel quel : un pas d'écart entre ses deux sites
- const ecart=['terrain1','butte1'].includes(cle)?1:0;t('A et B à la même distance',Math.abs(eq[0]-eq[1])<=ecart&&Math.abs(eqd[0]-eqd[1])<=ecart,eq+' / '+eqd);
+ const ecart=['terrain1','butte1','gouffre1'].includes(cle)?1:0;t('A et B à la même distance',Math.abs(eq[0]-eq[1])<=ecart&&Math.abs(eqd[0]-eqd[1])<=ecart,eq+' / '+eqd);
  const m=[loin(att.flat(),[E.CASH]),loin(def.flat(),[E.CASH])];t('mallette à égale distance, à 3 pas près',Math.abs(m[0]-m[1])<=3,m.join());
 }
 // ---------- terrains dessinés par les joueurs ----------

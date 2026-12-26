@@ -12,16 +12,17 @@ const DETOUR_MINE: u16 = 8;
 const DETOUR_BARBELES: u16 = 2;
 fn bfs(s: &State, goals: &[usize], pour: Option<u8>) -> Box<[u8; 289]> {
   let mut cout = [0u16; 289];
-  if let Some(t) = pour { for o in &s.pieges { if o.owner != t && inside(o.x, o.y) { cout[idx(o.x, o.y)] = if o.mine { DETOUR_MINE } else { DETOUR_BARBELES } } } }
+  for &(x, y) in carte().boues { cout[idx(x, y)] = 1 }
+  if let Some(t) = pour { for o in &s.pieges { if o.owner != t && inside(o.x, o.y) { cout[idx(o.x, o.y)] += if o.mine { DETOUR_MINE } else { DETOUR_BARBELES } } } }
   let mut d = [u16::MAX; 289];
   let mut tas = std::collections::BinaryHeap::new();
-  for &g in goals { let (x, y) = ((g % 17) as i32, (g / 17) as i32); if !s.solid(x, y) && d[g] == u16::MAX { d[g] = 0; tas.push(std::cmp::Reverse((0u16, g))) } }
+  for &g in goals { let (x, y) = ((g % 17) as i32, (g / 17) as i32); if !s.plein(x, y) && d[g] == u16::MAX { d[g] = 0; tas.push(std::cmp::Reverse((0u16, g))) } }
   while let Some(std::cmp::Reverse((dc, c))) = tas.pop() {
     if dc > d[c] { continue }
     let (x, y) = ((c % 17) as i32, (c / 17) as i32);
     for (dx, dy) in ORTH {
       let (a, b) = (x + dx, y + dy);
-      if s.solid(a, b) || passage_ferme(x, y, a, b) { continue }
+      if s.plein(a, b) || passage_ferme(x, y, a, b) { continue }
       let k = idx(a, b);
       // la distance se mesure depuis la case de départ vers le but : le coût du piège est payé en quittant le but vers lui,
       // c'est-à-dire quand on entre dans la case piégée sur le chemin aller.
