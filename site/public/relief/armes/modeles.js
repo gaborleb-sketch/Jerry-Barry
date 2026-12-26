@@ -36,7 +36,7 @@ const barillet = () => [P(rouleau(0.074, 0.074, 0.11, 14), '#d98a1f', ou(0, 0, 0
 export const ARMES = {
   // le premier prix : petit, trapu, sans prétention
   Pistolet: {
-    canon: [0, 0.165, 0.42], recul: { z: 0.1, r: 0.7 }, tenue: { p: [-0.27, 0.15, 0.2], r: [-0.95, 0.12, 0] }, visee: { p: [-0.12, 0.27, 0.36], r: [0, 0, 0] },
+    canon: [0, 0.165, 0.42], recul: { z: 0.1, r: 0.7 }, tenue: { p: [-0.29, 0.15, 0.22], r: [-0.95, 0.12, 0] }, visee: { p: [-0.14, 0.24, 0.47], r: [0, 0, 0] },
     fixe: pistolet, mobiles: { culasse: [culasse, [0, 0, 0]] }
   },
   // deux longs revolvers dorés : la seule arme qui occupe les deux mains séparément
@@ -61,7 +61,7 @@ export const ARMES = {
   },
   // fusil d'assaut : grand chargeur banane orange, poignée de transport, crosse ajourée
   Assaut: {
-    canon: [0, 0.13, 0.72], appui: [0, 0.05, 0.44], recul: { z: 0.07, r: 0.22 }, tenue: { p: [-0.2, 0.13, 0.22], r: [0.3, 0.55, 0] }, visee: { p: [-0.2, 0.26, 0.26], r: [0, 0.03, 0] },
+    canon: [0, 0.13, 0.72], appui: [0, 0.05, 0.44], recul: { z: 0.07, r: 0.22 }, tenue: { p: [-0.2, 0.13, 0.22], r: [0.3, 0.55, 0] }, visee: { p: [-0.21, 0.21, 0.29], r: [0, 0.03, 0] },
     fixe: () => [
       P(profil([[-0.09, -0.14], [0.01, -0.15], [0.055, 0.06], [-0.05, 0.06]], 0.07), C.canon, null, mat),
       P(profil([[-0.11, 0.05], [0.31, 0.045], [0.35, 0.08], [0.35, 0.19], [0.29, 0.215], [-0.07, 0.215], [-0.13, 0.16]], 0.105, { rond: 0.02 }), C.acierFonce, null, brille),
@@ -189,7 +189,7 @@ function ecu() { // centre au milieu, face vers +z
     P(lisse(bombe(0.315, 0.075, 0.02, c, 6, 1, 0)), C.jaune, ou(0, -0.1, 0.018), satin),
     ...[-2, -1, 0, 1, 2].map(i => { const x = i * 0.125; return P(plat([[-0.045, -0.07], [0.005, -0.07], [0.045, 0.07], [-0.005, 0.07]], 0.012, { rond: 0.002, coin: 0.004, n: 1 }), K.noir, ou(x, -0.1, 0.034 - x * x * c, 0, Math.atan(2 * x * c)), mat); }),
     ...[[-0.27, 0.37], [0.27, 0.37], [-0.27, -0.36], [0.27, -0.36]].map(([x, y]) => P(perle(0.024), C.acierClair, ou(x, y, 0.022 - x * x * c), brille)),
-    P(fil([[-0.09, 0.02, -0.02], [-0.09, 0.02, -0.09], [0, 0.02, -0.11], [0.09, 0.02, -0.09], [0.09, 0.02, -0.02]], 0.02, 8), C.cuir, null, mat), // poignée, tenue par la main gauche
+    P(fil([[-0.1, 0.02, -0.02], [-0.1, 0.02, -0.14], [0, 0.02, -0.18], [0.1, 0.02, -0.14], [0.1, 0.02, -0.02]], 0.02, 8), C.cuir, null, mat), // poignée, tenue par la main gauche
     ...[[-0.14, 0.08, 0.5], [0.2, -0.24, -0.6]].map(([x, y, r]) => P(pave(0.1, 0.012, 0.012), C.acierClair, ou(x, y, 0.022 - x * x * c, 0, 0, r), mat)) // éraflures
   ];
 }
