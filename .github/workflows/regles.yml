@@ -21,7 +21,7 @@ jobs:
       - name: Rejouer les parties de référence
         run: node tests/parties-reference.mjs verifier
       - name: Mode compteur de tours (moteur et salon en ligne)
-        run: node tests/compteur-tours.mjs && node --import ./tests/faux/chargeur.mjs tests/salon-tours.mjs
+        run: node tests/compteur-tours.mjs && node tests/placement.mjs && node --import ./tests/faux/chargeur.mjs tests/salon-tours.mjs
       - name: Campagne Guerre secrète (missions, quartier général, sauvegardes, IA, combats de 1v3 à 5v15)
         run: node tests/campagne.mjs
       - name: Campagne RPG (contenu, combat, progression, sauvegardes, longues parties)
@@ -47,8 +47,18 @@ jobs:
         run: cargo build --release
       - name: Tests des règles du cerveau
         run: node js/regles.cjs
-      - name: Moteur Rust identique aux règles du jeu
+      - name: Moteur Rust identique aux règles du jeu (Hangar et cartes d'essai)
         run: node js/verifier.cjs
+      - name: Cartes d'essai de l'escarmouche (dessin, distances, départs, sites)
+        run: node js/test-cartes.cjs
+      - name: Drapeaux et armure du milieu (règles, en test)
+        run: node js/test-drapeaux.cjs
+      - name: Terrain en hauteur (règles de la butte, en test)
+        run: node js/test-butte.cjs
+      - name: Trous et boue
+        run: node js/test-trous.cjs
+      - name: Objets qui restent d'une manche à l'autre (achats de Barry)
+        run: node js/test-rounds.cjs
       - name: Objets (série 1) - scénarios et moteur Rust identique avec objets
         run: node js/test-objets.cjs
       - name: Rythme et tir réaliste - scénarios et moteur Rust identique en tir réaliste

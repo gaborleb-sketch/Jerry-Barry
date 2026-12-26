@@ -380,7 +380,7 @@ Rpg = (() => {
       let best = null,
         ici = note({ x: u.x, y: u.y });
       for (const c of paths(u).values()) {
-        if (c.some(q => effect(q.x, q.y, 'fire') || piegeEn(q.x, q.y))) continue;
+        if (c.some(q => effect(q.x, q.y, 'fire') || piegeContre(u.t, q.x, q.y))) continue;
         const v = note(c.at(-1));
         if (v > ici + 1e-9) [best, ici] = [c, v];
       }
@@ -480,7 +480,7 @@ Rpg = (() => {
     }
     for (const u of live(t)) {
       if (s.mission.tour > 1 && Effets.CONDITIONS.isole[1](u) && live(t).length > 1) stresser(u, cfg().stress.isolement);
-      if (s.mission.tour > 8) stresser(u, cfg().stress.longueur);
+      if (s.mission.tour - (s.mission.reveil || 0) > 8) stresser(u, cfg().stress.longueur);
       evenement(u, 'debutTour');
     }
     if (t === s.mission.camp) {
@@ -545,7 +545,7 @@ Rpg = (() => {
   }
 
   // ---------- objectifs ----------
-  const pointEn = (u, p) => (s.mission.points || []).find(q => !q.fait && q.x === p.x && q.y === p.y && (man(u, q) === 0 || (man(u, q) === 1 && !blocked(u.x, u.y, q.x, q.y))));
+  const pointEn = (u, p) => (s.mission.points || []).find(q => !q.fait && (q.site ? q.x >= 0 && man(u, p) === 0 && inZone(q.site, p.x, p.y) : q.x === p.x && q.y === p.y) && (q.site || man(u, q) === 0 || (man(u, q) === 1 && !blocked(u.x, u.y, q.x, q.y))));
   function lacherObjectif(u) {
     for (const p of s.mission.points || [])
       if (p.porteur === u.id) {
@@ -555,6 +555,7 @@ Rpg = (() => {
   }
   function interagir(u, p) {
     const q = pointEn(u, p);
+    if (q.genre === 'bombe') poserBombe(u, q);
     q.fait = true;
     if (u.rpg?.stats) u.rpg.stats.objectifs++;
     if (q.genre === 'dossier') q.porteur = u.id;
@@ -566,7 +567,14 @@ Rpg = (() => {
       s.units.push(o);
       q.unite = o.id;
     }
-    signaler(u, { terminal: 'SABOTÉ', dossier: 'RÉCUPÉRÉ', otage: 'LIBÉRÉ' }[q.genre] || 'FAIT', q.nom);
+    // points d'intérêt : ils servent à toute l'équipe présente
+    if (q.genre === 'soins') for (const v of live(u.t)) v.hp = Math.max(v.hp, Math.min(pvMax(v), v.hp + 1));
+    if (q.genre === 'gilets') for (const v of live(u.t).filter(v => !v.dog)) {
+      v.armorMax = Math.max(1, v.armorMax || 0);
+      v.armor = Math.max(v.armor, Math.min(v.armorMax, v.armor + 1));
+    }
+    if (q.genre === 'alarme') s.mission.vagues = s.mission.vagues.slice(0, 1);
+    signaler(u, { bombe: 'BOMBE POSÉE', soins: '+1 PV POUR TOUS', gilets: '+1 ARMURE POUR TOUS', alarme: 'ALARME COUPÉE', coffre: 'OUVERT', terminal: 'SABOTÉ', dossier: 'RÉCUPÉRÉ', otage: 'LIBÉRÉ' }[q.genre] || 'FAIT', q.nom);
     if (objectifsFaits(s.mission))
       for (const v of live(u.t)) {
         stresser(v, cfg().stress.objectif);
@@ -611,7 +619,7 @@ Rpg = (() => {
       return !!q && !u.vip && paUnite(u) >= coutActif(u, id, p);
     }
     const ici = p.x === u.x && p.y === u.y;
-    if (id === 'evacuer') return ici && dansSortie(u) && s.mission.tour > 1;
+    if (id === 'evacuer') return ici && dansSortie(u) && (s.mission.tour > 1 || enCalme());
     const a = APTITUDES[id].actif,
       v = a.cible === 'à terre' ? s.units.find(x => x.aTerre && x.x === p.x && x.y === p.y) : at(p.x, p.y),
       d = dist(u, p);
@@ -653,10 +661,11 @@ Rpg = (() => {
       return true;
     }
     if (id === 'interagir') {
-      const n = consommerCout(u, 'interagir', pointEn(u, p).cout || 1);
+      const calme = enCalme(),
+        n = consommerCout(u, 'interagir', pointEn(u, p).cout || 1);
       interagir(u, p);
       check();
-      spend(n, u);
+      spend(calme ? 0 : n, u); // bombe posée au calme : le combat commence, avec un tour complet
       return true;
     }
     if (id === 'evacuer') {

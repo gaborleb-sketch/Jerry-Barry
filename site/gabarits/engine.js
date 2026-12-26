@@ -22,6 +22,7 @@ function apply(t,a){requireIt(a&&typeof a==='object'&&typeof a.op==='string');fx
 if(s.stage==='shop'){requireIt(t===s.shopTeam);if(a.op==='shopDone'){nextShop();phase();return}if(a.op==='shopReset'){requireIt(shopReset(t),'Annulation indisponible.');return}let u=actor(t,a);requireIt(!u.dog);
 if(a.op==='buy'){let k=a.k;requireIt(typeof k==='string'&&(Object.hasOwn(W,k)&&k!=='Chien'||Object.hasOwn(accessories,k)||Object.hasOwn(OBJETS,k)||['Légère','Lourde'].includes(k)));let old=JSON.stringify(u);shopBuy(u,k);requireIt(JSON.stringify(u)!==old,'Achat impossible.');return}
 if(a.op==='transfer'){let v=unit(a.to);requireIt(v&&v.t===t&&!v.dog&&v!==u);requireIt(['weapon','armor','item'].includes(a.kind));if(a.kind==='item')requireIt(Number.isInteger(a.index)&&a.index>=0&&a.index<u.inv.length&&free(v)>0&&!(u.inv[a.index]===SHOES&&v.inv.includes(SHOES)));transferShop(u,v,a.kind,a.index);return}reject('Action indisponible en boutique.')}
+if(s.stage==='pose'){requireIt(t===s.shopTeam,'À l’autre camp de poser.');if(a.op==='poser'){requireIt(typeof a.k==='string'&&jouerPose(t,a.k,coord(a)),'Impossible de poser ça ici.');phase();return}if(a.op==='garder'){garderReste(t);phase();return}reject('Action indisponible pendant la pose.')}
 if(s.stage==='deploy'){requireIt(t===s.shopTeam);if(a.op==='deployDone'){nextDeploy();phase();return}let u=actor(t,a);if(a.op==='deploy'){let p=coord(a);requireIt(spawn(t===s.attack,p.x,p.y)&&!solid(p.x,p.y)&&!at(p.x,p.y,u.id));Object.assign(u,p);return}if(a.op==='deployShield'){requireIt(u.w==='Bouclier'&&[0,2,4,6].includes(a.d));u.shield=a.d;return}reject('Action indisponible au déploiement.')}
 requireIt(s.stage==='play'&&t===s.turn,'Ce n’est pas ton tour.');
 if(a.op==='surrender'){requireIt(abandon(t),'Abandon impossible.');return}if(a.op==='end'){requireIt(canPass(),'Interdit de passer son tour : une de tes unités peut encore se déplacer.');endTurn();return}if(a.op==='walkDone'){requireIt(finishWalk(),'Aucun déplacement en cours.');return}
@@ -34,7 +35,7 @@ case 'grenade':requireIt(!u.dog&&throwGrenade(u,coord(a),a.k),'Grenade impossibl
 case 'watch':requireIt(activateWatch(u,a.d),'Surveillance impossible : choisis une direction sans ennemi que tu peux déjà toucher.');return;
 case 'reload':requireIt(peutRecharger(u));u.loaded=true;u.watch=null;spend();return;
 case 'rotate':requireIt([0,2,4,6].includes(a.d)&&peutTourner(u,a.d));u.shield=a.d;u.watch=null;spend();return;
-case 'cash':requireIt(collectCash(u),'Ramasser la mallette nécessite 2 actions et une unité sur sa case.');return;
+case 'cash':requireIt(collectCash(u),s.test?.armure?'L’armure du milieu demande 1 action, sur sa case, et de ne pas avoir déjà une armure lourde.':'Ramasser la mallette nécessite 2 actions et une unité sur sa case.');return;
 case 'pickup':requireIt(typeof a.k==='string'&&pickup(u,a.k));return;
 case 'hand':requireIt(typeof a.k==='string'&&hand(u,unit(a.to),a.k));return;
 case 'plant':requireIt(t===s.attack&&!u.dog&&!gene(u)&&carry(u)&&site(u.x,u.y)&&!s.bomb&&s.ap===2);plant(u);return;

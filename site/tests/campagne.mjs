@@ -10,7 +10,7 @@ const source = `'use strict';${lire('regles/regles.js')}
 function noteCause(){}function onKill(){}function onToss(){}function onObjet(){}function render(){}schedule=()=>{};
 ${JSON.parse(lire('campagne/ordre.json')).donnees.map(f => lire('campagne/' + f + '.js')).join('\n')}
 return {Missions,Campagne,IaCampagne,W,Agents,Rpg,Equilibrage,Effets,TRAITS,APTITUDES,IMPLANTS,MODIFS,ENNEMIS,ennemi,get s(){return s},set s(v){s=v},lancerMission,nextDeploy,endTurn,abandon,live,humans,unit,solid,move,spend,fresh,
- actionCell,routeDistances,key,mobility,statsArme,spawn,inside,enemy,kill,check,tourIA,select:id=>{selected=id},
+ actionCell,enCalme,casesVues,cheminEquipe,pasEquipe,avancerEquipe,attack,spend,routeDistances,at,blocked,portesSalle,passerPorte,key,mobility,statsArme,spawn,inside,enemy,kill,check,tourIA,select:id=>{selected=id},
  avec(etat,f){const garde=[s,selected,mode,fx];s=structuredClone(etat);try{return f()}finally{[s,selected,mode,fx]=garde}}}`;
 const charger = () => new Function(source)();
 let ok = 0, ko = 0;
@@ -41,6 +41,233 @@ function simuler(E, niveaux, max = 1200) {
     assert.ok(E.humans(E.s.mission.ia).filter(u => u.hp > 0).length <= 15, 'plus de 15 ennemis');
   }
   return { trace: trace.join('\n'), actions, pire, tour: E.s.mission.tour, victoire: E.s.mission.resultat.victoire };
+}
+
+console.log('Bâtiment en salles');
+for (const cote of [12, 10]) {
+  const partir = () => {
+    const E = charger();
+    E.lancerMission(E.Missions.batiment(cote), { camp: 'J', escouade: escouade(5) });
+    E.nextDeploy();
+    return E;
+  };
+  const vider = E => {
+    for (const u of E.live('B')) u.hp = 0;
+    E.check();
+  };
+  const aller = (E, nom) => E.passerPorte(E.portesSalle().find(d => E.s.mission.salles[d.vers].nom === nom));
+  test(`${cote} × ${cote} : chaque salle, par chaque porte : tout le monde a sa case, rien n’est bloqué`, () => {
+    let portes = 0;
+    for (const [i, salle] of partir().s.mission.salles.entries())
+      for (const [v, voisine] of partir().s.mission.salles.entries()) {
+        if (Math.abs(salle.x - voisine.x) + Math.abs(salle.y - voisine.y) !== 1) continue;
+        const E = partir(), m = E.s.mission;
+        m.ici = v;
+        assert.ok(E.passerPorte(E.portesSalle().find(d => d.vers === i)));
+        portes++;
+        const J = E.live('J'), B = E.live('B'), r = E.routeDistances([J[0]]);
+        assert.equal(J.length, 5);
+        assert.equal(B.length, salle.ennemis.length);
+        assert.equal(new Set([...J, ...B].map(u => E.key(u.x, u.y))).size, J.length + B.length);
+        for (const u of [...J, ...B, ...m.points.filter(p => p.salle === i).map(p => p.site || p)]) assert.ok(!E.solid(u.x, u.y) && r.has(E.key(u.x, u.y)), salle.nom);
+        for (const d of E.portesSalle()) for (const c of d.cases) assert.ok(r.has(E.key(c.x, c.y)), 'porte bloquée : ' + salle.nom);
+        for (const b of B) assert.ok(J.every(a => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) >= 4), 'garde trop près : ' + salle.nom);
+        assert.equal(E.enCalme(), !B.length);
+        assert.ok(E.s.turn === 'J' && E.s.ap === 2);
+      }
+    assert.equal(portes, 14);
+  });
+  test(`${cote} × ${cote} : porte fermée pendant le combat, blessures gardées, salle laissée en l’état`, () => {
+    const E = partir();
+    assert.ok(E.enCalme());
+    assert.equal(aller(E, 'Infirmerie'), false, 'pas de porte directe');
+    assert.ok(aller(E, 'Hall'));
+    assert.equal(aller(E, 'Cour'), false, 'porte fermée tant qu’il reste un garde');
+    const u = E.humans('J')[1];
+    u.hp = 1;
+    E.s.crates.pop();
+    const caisses = JSON.stringify(E.s.crates);
+    vider(E);
+    assert.ok(E.enCalme());
+    u.aTerre = { reste: 2 };
+    assert.equal(aller(E, 'Cour'), false, 'on ne laisse pas un agent à terre');
+    delete u.aTerre;
+    assert.ok(aller(E, 'Cour') && aller(E, 'Hall'));
+    assert.equal(E.humans('J')[1].hp, 1);
+    assert.equal(JSON.stringify(E.s.crates), caisses);
+    assert.ok(E.enCalme() && E.humans('B').length === 5, 'gardes toujours à terre');
+  });
+  test(`${cote} × ${cote} : règles de conception : deux chemins séparés au moins, pas de longue ligne droite à découvert`, () => {
+    const orth = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+    for (const [i, salle] of partir().s.mission.salles.entries()) {
+      const E = partir(), m = E.s.mission;
+      if (i !== m.ici) {
+        m.ici = m.salles.findIndex(q => Math.abs(q.x - salle.x) + Math.abs(q.y - salle.y) === 1);
+        E.passerPorte(E.portesSalle().find(d => d.vers === i));
+      }
+      const libre = (x, y) => E.inside(x, y) && !E.solid(x, y), passe = (x, y, a, b) => libre(a, b) && !E.blocked(x, y, a, b);
+      // aucune case ne suffit à couper une porte d'une autre, ni une porte de l'objectif
+      const point = m.points.find(p => p.salle === i),
+        buts = [...E.portesSalle().map(d => d.cases), ...(point ? [point.site ? [0, 1, 2, 3].map(k => ({ x: point.site.x + (k % 2), y: point.site.y + (k >> 1) })) : [{ x: point.x, y: point.y }]] : [])];
+      const exempts = new Set(buts.flat().map(p => E.key(p.x, p.y)));
+      for (let c = 0; c < cote * cote; c++) {
+        const bx = c % cote, by = (c / cote) | 0;
+        if (!libre(bx, by) || exempts.has(E.key(bx, by))) continue;
+        const vu = new Set([E.key(buts[0][0].x, buts[0][0].y)]), file = [buts[0][0]];
+        for (const p of file) for (const [dx, dy] of orth) {
+          const x = p.x + dx, y = p.y + dy, k = E.key(x, y);
+          if (!vu.has(k) && !(x === bx && y === by) && passe(p.x, p.y, x, y)) vu.add(k), file.push({ x, y });
+        }
+        for (const l of buts) assert.ok(l.some(p => vu.has(E.key(p.x, p.y))), `${salle.nom} : tout passe par ${bx},${by}`);
+      }
+      for (let y = 0; y < cote; y++) for (let x = 0; x < cote; x++) for (const [dx, dy] of [[1, 0], [0, 1]]) {
+        let n = libre(x, y) ? 1 : 0, a = x, b = y;
+        while (n && passe(a, b, a + dx, b + dy)) a += dx, b += dy, n++;
+        assert.ok(n <= (cote === 12 ? 8 : 6), `${salle.nom} : ${n} cases à découvert`);
+      }
+    }
+  });
+  // l'équipe dans la salle des serveurs, vidée, J1 sur le site
+  const auSite = () => {
+    const E = partir();
+    for (const nom of ['Hall', 'Serveurs']) {
+      assert.ok(aller(E, nom));
+      vider(E);
+    }
+    const u = E.humans('J')[0], q = E.s.mission.points.find(p => p.genre === 'bombe');
+    Object.assign(u, { x: q.site.x, y: q.site.y });
+    E.s.mission.rpg = structuredClone(E.Equilibrage.DEFAUTS);
+    return { E, u, q, m: E.s.mission };
+  };
+  const tour = E => { E.endTurn(); E.endTurn(); };
+  test(`${cote} × ${cote} : la bombe se pose sur le site seulement, réveille les renforts, et saute trois tours plus tard`, () => {
+    const { E, u, m } = auSite(), ici = { x: u.x, y: u.y };
+    assert.equal(E.s.stage, 'play', 'vider la salle ne suffit pas');
+    Object.assign(u, { x: 0, y: cote / 2 });
+    assert.equal(E.Rpg.activer(u, 'interagir', { x: u.x, y: u.y }), false, 'pas hors du site');
+    Object.assign(u, ici);
+    assert.ok(E.Rpg.activer(u, 'interagir', ici));
+    assert.ok(m.bombe.reste === 3 && !E.enCalme() && E.s.turn === 'J' && E.s.ap === 2);
+    assert.equal(E.live('B').length, 2);
+    for (const b of E.live('B')) assert.ok(E.live('J').every(a => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) >= 3), 'un renfort surgit dans l’équipe');
+    for (const reste of [2, 1]) {
+      tour(E);
+      assert.equal(m.bombe.reste, reste);
+      assert.equal(E.s.stage, 'play');
+    }
+    assert.equal(E.live('B').length, 6);
+    tour(E);
+    assert.ok(m.resultat.victoire);
+  });
+  test(`${cote} × ${cote} : un garde seul près de la bombe la désamorce, et on peut la reposer`, () => {
+    const { E, u, q, m } = auSite(), ici = { x: u.x, y: u.y };
+    E.Rpg.activer(u, 'interagir', ici);
+    const b = E.live('B')[0];
+    E.live('J').forEach((v, i) => Object.assign(v, { x: 0, y: i }));
+    Object.assign(b, ici);
+    tour(E);
+    assert.ok(!m.bombe && !q.fait && E.s.stage === 'play');
+    b.hp = 0;
+    Object.assign(u, ici);
+    assert.ok(E.Rpg.activer(u, 'interagir', ici));
+    assert.equal(m.bombe.reste, 3);
+  });
+  test(`${cote} × ${cote} : soins, gilets et alarme servent à toute l’équipe`, () => {
+    const { E, u, m } = auSite();
+    assert.ok(aller(E, 'Sécurité'));
+    const prendre = genre => {
+      vider(E);
+      const p = m.points.find(p => p.genre === genre);
+      Object.assign(u, { x: p.x, y: p.y });
+      assert.ok(E.Rpg.activer(u, 'interagir', { x: p.x, y: p.y }), genre);
+    };
+    prendre('alarme');
+    assert.equal(m.vagues.length, 1, 'un seul groupe de renforts');
+    aller(E, 'Infirmerie');
+    for (const v of E.humans('J')) v.hp = 1;
+    prendre('soins');
+    assert.ok(E.humans('J').every(v => v.hp === 2));
+    aller(E, 'Réserve');
+    for (const v of E.humans('J')) v.armor = 0;
+    prendre('gilets');
+    assert.ok(E.humans('J').every(v => v.armor === 1));
+  });
+  test(`${cote} × ${cote} : au calme, personne ne reste sur la case d’un agent à terre`, () => {
+    const { E, u } = auSite(), v = E.humans('J')[1];
+    Object.assign(v, { hp: 0, x: u.x + 1, y: u.y, aTerre: { reste: 3 } });
+    const w = E.humans('J')[2];
+    Object.assign(w, { x: v.x, y: v.y });
+    E.avancerEquipe([]);
+    assert.ok(!E.at(v.x, v.y));
+    assert.ok(E.Rpg.cibles(u, 'relever').length === 1);
+  });
+}
+
+console.log('Très grande carte');
+{
+  const partir = () => {
+    const E = charger(), m = E.Missions.grande();
+    E.lancerMission(m, { camp: 'J', escouade: escouade(5) });
+    E.nextDeploy();
+    return E;
+  };
+  const poserEn = (E, id, x, y) => Object.assign(E.s.units.find(u => u.id === id), { x, y });
+  test('carte valide, ennemis en 5 groupes qui dorment, départ hors de vue', () => {
+    const E = partir(), r = E.routeDistances([{ x: 0, y: 12 }]), vues = E.casesVues();
+    for (const p of [...E.s.units, ...E.s.mission.points]) assert.ok(r.has(E.key(p.x, p.y)), JSON.stringify(p));
+    assert.equal(new Set(E.humans('B').map(u => u.groupe)).size, 5);
+    assert.ok(E.humans('B').every(u => u.dort) && E.enCalme());
+    assert.ok(E.humans('J').every(u => !vues.has(E.key(u.x, u.y))));
+  });
+  test('hors de vue, l’équipe marche sans dépenser d’action et s’arrête avant d’être vue', () => {
+    const E = partir(), u = E.humans('J')[0], vues = E.casesVues(), { chemin } = E.cheminEquipe(u, { x: 11, y: 12 }, vues);
+    assert.ok(chemin.length > 5 && chemin.every(p => !vues.has(E.key(p.x, p.y))));
+    for (const q of chemin) {
+      E.avancerEquipe(E.pasEquipe(u, q, vues));
+      const ici = E.live('J').map(v => E.key(v.x, v.y));
+      assert.equal(new Set(ici).size, 5, 'deux agents sur la même case');
+      assert.ok(E.live('J').every(v => !E.solid(v.x, v.y)));
+    }
+    assert.ok(E.enCalme() && E.s.ap === 2 && E.s.mission.tour === 1);
+    // une case hors de vue mais derrière un passage gardé : on s'arrête juste avant
+    let bloquees = 0;
+    for (let y = 0; y < 30; y++) for (let x = 0; x < 36; x++) if (!E.solid(x, y) && !vues.has(E.key(x, y))) {
+      const r = E.cheminEquipe(u, { x, y }, vues);
+      assert.ok(r.chemin.every(p => !vues.has(E.key(p.x, p.y))));
+      bloquees += r.arret;
+    }
+    assert.ok(bloquees > 0);
+    assert.ok(E.cheminEquipe(u, E.s.mission.points[0], vues).chemin.some(p => vues.has(E.key(p.x, p.y))), 'une case rouge touchée exprès est atteinte');
+    const d = E.routeDistances([u]);
+    assert.ok(E.live('J').every(v => d.get(E.key(v.x, v.y)) <= 6), 'l’équipe suit');
+  });
+  test('vu : tout le groupe se réveille, lui seul, et le joueur a un tour complet', () => {
+    const E = partir(), g = E.humans('B').find(u => u.groupe === 3);
+    E.s.ap = 1;
+    poserEn(E, 'J1', g.x - 3, g.y);
+    E.avancerEquipe([]);
+    assert.ok(!E.enCalme() && E.s.ap === 2 && E.s.turn === 'J');
+    for (const u of E.humans('B')) assert.equal(!!u.dort, u.groupe !== 3, u.id);
+  });
+  test('un tir s’entend, et le calme revient quand le groupe est éliminé', () => {
+    const E = partir(), [a, b] = E.humans('B').filter(u => u.groupe === 1);
+    b.hp = 0;
+    a.hp = 1;
+    poserEn(E, 'J1', a.x - 2, a.y);
+    const j = E.humans('J')[0];
+    assert.ok(E.attack(j, { x: a.x, y: a.y }, 'shoot'));
+    E.check();
+    assert.ok(a.hp <= 0 && E.enCalme());
+    E.spend(1, j);
+    assert.ok(E.s.turn === 'J' && E.s.ap === 2 && E.s.mission.calme);
+  });
+  test('un groupe qui dort ne joue pas', () => {
+    const E = partir(), avant = JSON.stringify(E.humans('B').map(u => [u.x, u.y]));
+    E.endTurn();
+    assert.equal(E.IaCampagne.choisir('normal', E.avec).op, 'end');
+    E.endTurn();
+    assert.equal(JSON.stringify(E.humans('B').map(u => [u.x, u.y])), avant);
+  });
 }
 
 console.log('Cartes et missions');

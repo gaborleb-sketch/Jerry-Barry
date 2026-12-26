@@ -90,6 +90,37 @@ body.duel>header{display:none}
 .duel #app .versionBar button{background:none;text-decoration:underline;font-weight:400;font-size:var(--t1);padding:0 6px}
 .duel #app .versionBar button.ready{background:var(--jaune);text-decoration:none;font-weight:700}
 
+/* ---------- mes terrains : le choix dans le menu, puis l'éditeur (terrain.js) ---------- */
+.duel #app .modeChoix .segs:has(>:nth-child(5)){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.duel #app .mesTerrains .segs{flex-wrap:wrap}
+.duel #app .mesTerrains .segs button{flex:1 1 30%}
+.duel #app .mesTerrains p:empty{display:none}
+:where(.duel #app) .actionsTerrain,:where(.duel #app) .gestionTerrain{display:flex;flex-wrap:wrap;gap:6px}
+:where(.duel #app) .atelier{min-height:100dvh;padding:0 0 24px}
+:where(.duel #app) .barreTerrain{display:flex;align-items:center;gap:10px;padding:8px}
+.duel #app .barreTerrain h1{flex:1;min-width:0;font-size:var(--t3);text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:where(.duel #app) .corpsTerrain{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(300px,1fr);gap:clamp(12px,3vw,40px);max-width:1180px;margin:auto;padding:0 8px;align-items:start}
+:where(.duel #app) .corpsTerrain figure{margin:0 auto;width:min(100%,calc(100dvh - 76px));touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
+:where(.duel #app) .corpsTerrain .menuMap{width:100%;margin:0;border:0;border-radius:0}
+.duel #app .chantier *{pointer-events:none;-webkit-user-drag:none}
+:where(.duel #app) .chantier .miniZone{z-index:3;font:400 16px var(--titre);letter-spacing:0;text-shadow:none;color:var(--encre);border:0;overflow:visible}
+:where(.duel #app) .chantier .miniZone.attack{background:#ffcf5acc}:where(.duel #app) .chantier .miniZone.defense{background:#fffc}
+:where(.duel #app) .chantier .piece{position:absolute;z-index:9;box-shadow:inset 0 0 0 3px var(--blanc),0 0 0 1px var(--encre)}
+:where(.duel #app) .chantier .trait{position:absolute;z-index:10;height:8px;margin-top:-4px;background:var(--jaune);box-shadow:0 0 0 1px var(--encre)}
+:where(.duel #app) .chantier .trait.debout{width:8px;height:auto;margin:0 0 0 -4px}
+:where(.duel #app) .atelier .reglages{gap:14px}
+:where(.duel #app) .atelier .outils{display:grid;grid-template-columns:repeat(4,1fr);gap:3px}
+.duel #app .atelier .outils button{padding-inline:4px}
+.duel #app .atelier .outils button[aria-pressed=true]{background:var(--encre);color:var(--blanc)}
+.duel #app .atelier .aideOutil{min-height:2.8em}
+.duel #app .atelier .etatTerrain{min-height:4.2em}
+.duel #app .atelier .segs button{padding-inline:4px}
+.duel #app .atelier .taillesTerrain{display:grid;grid-template-columns:repeat(3,1fr)}
+@media(max-width:760px) and (orientation:portrait){
+ :where(.duel #app) .corpsTerrain{grid-template-columns:minmax(0,1fr);gap:8px}
+ :where(.duel #app) .atelier .reglages{gap:8px}
+}
+
 /* ---------- plein écran : passage de main, attente ---------- */
 :where(.duel #app) .affiche{min-height:calc(100dvh - 76px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;text-align:center}
 .duel #app .affiche h1{font-size:clamp(38px,7vw,88px);text-shadow:.05em .05em 0 var(--encre)}
@@ -570,8 +601,21 @@ body.mobile.gameScreen{height:100dvh;min-height:0;display:flex;flex-direction:co
  .mobile #app.gameScreen:has(.carteMission) .barre{left:min(60vw,calc(100dvh*1.42 - 4px))}
  .mobile #app .commande>.conseil{left:auto;width:calc(100vw - min(60vw,calc(100dvh*1.42 - 4px)))}
 }
-.mobile #app.gameScreen .boardPane.loupe{align-items:flex-start;justify-content:flex-start;overflow:hidden}
-.mobile #app.gameScreen .boardPane.loupe .boardShell{flex:none;max-width:none}
+/* caméra : le plateau dépasse de l'écran, camera.js le place */
+.mobile #app.gameScreen .boardPane.loupe{position:relative;align-items:flex-start;justify-content:flex-start;overflow:hidden;touch-action:none}
+.mobile #app.gameScreen .boardPane.loupe .boardShell{flex:none;max-width:none;padding:0;margin:0;transform-origin:0 0;will-change:transform}
+.mobile #app.gameScreen .boardPane.loupe :is(.boardCols,.boardRows){display:none}
+.mobile #app.gameScreen .loupe .board{box-shadow:none}
+.mobile #app .miniCarte{position:absolute;z-index:30;top:6px;right:6px;border:2px solid var(--encre);line-height:0;touch-action:none;cursor:pointer}
+.mobile #app .miniCarte[data-coin="1"]{right:auto;left:6px}
+.mobile #app .miniCarte[data-coin="2"]{top:auto;bottom:6px}
+.mobile #app .miniCarte[data-coin="3"]{top:auto;bottom:6px;right:auto;left:6px}
+.mobile #app .miniCarte i{position:absolute;box-shadow:0 0 0 2px var(--blanc),0 0 0 3px var(--encre);pointer-events:none}
+.mobile #app .horsVue{position:absolute;z-index:29;translate:-50% -50%;width:48px;height:48px;min-height:0;padding:0;display:grid;place-items:center;background:none;border:0;color:var(--blanc);clip-path:none}
+.mobile #app .horsVue>*{grid-area:1/1}
+.mobile #app .horsVue i{width:48px;height:36px;background:var(--rouge);clip-path:polygon(0 0,68% 0,100% 50%,68% 100%,0 100%);filter:none}
+.mobile #app .horsVue[data-t=J] i{background:var(--bleu)}
+.mobile #app .horsVue b{font:400 16px var(--titre);color:var(--blanc);position:relative}
 .duel #app .vie b{font:700 14px/1 var(--texte)}
 .mobile #app .tuile.aptitude b{line-height:1.05;overflow-wrap:normal;hyphens:auto}
 .duelMission.mobile #app .zone .geste b{font-size:16px}
@@ -597,3 +641,30 @@ body.mobile.gameScreen{height:100dvh;min-height:0;display:flex;flex-direction:co
 /* sur ordinateur, finir le tour reste visible même quand l'agent a beaucoup d'aptitudes */
 .duelMission:not(.mobile) #app .commande>.cloture{position:sticky;bottom:-8px;z-index:4;padding:8px 0;background:var(--rouge)}
 .duelMission[data-camp=J]:not(.mobile) #app .commande>.cloture{background:var(--bleu)}
+@media (orientation:portrait){.mobile #app.gameScreen .boardPane.loupe{margin-inline:-4px}}
+/* drapeaux et armure du milieu (en test) : la toile a la couleur de son camp */
+.drapeau{position:absolute;inset:6%;z-index:7;pointer-events:none}
+.drapeau svg{display:block;width:100%;height:100%;overflow:visible}
+.drapeau .toile{fill:var(--bleu);stroke:var(--blanc);stroke-width:1.6;stroke-linejoin:round}
+.drapeau.B .toile{fill:var(--rouge)}
+.drapeau .hampe{stroke:var(--encre);stroke-width:2.6;stroke-linecap:round}
+.drapeau.garde{inset:0 0 auto auto;width:52%;height:52%;z-index:9}
+.drapeau.vole{inset:-22% -14% auto auto;width:74%;height:74%;z-index:9}
+.board .armureMilieu.partie svg{opacity:.3}
+.board .armureMilieu .retourArmure{position:absolute;inset:0;display:grid;place-items:center;font:400 var(--t2) var(--titre);color:var(--encre)}
+.board .armureMilieu.occupied .retourArmure{display:none}
+.board>.cell:has(.drapeau.vole),.board .pawn:has(.drapeau.vole){overflow:visible;z-index:12}
+/* pose des objets : la case visée, et le dernier objet posé */
+.board>.cell.aPoser{background:var(--jaune)!important}
+.board>.cell.posee{outline:2px solid var(--blanc);outline-offset:-2px}
+/* un piège ne touche que le camp d'en face : le fond dit à qui il est */
+#app .board .cell.piegeJ .trapIcon{background:var(--bleu)}#app .board .cell.piegeB .trapIcon{background:var(--rouge)}
+/* couleur d'un obstacle, dans l'éditeur et dans les règles : ce qu'il bloque */
+body.duel{--obs-rouge:#d5342b;--obs-jaune:#ffcf5a;--obs-violet:#a565f0}
+.duel #app .chantier .couleurs{position:absolute;inset:0;width:100%;height:100%;z-index:4;fill:none;stroke-width:.1;overflow:visible}
+.chantier .couleurs .rouge{stroke:var(--obs-rouge);stroke-width:.16;stroke-linecap:square}.chantier .couleurs .jaune{stroke:var(--obs-jaune)}.chantier .couleurs .violet{stroke:var(--obs-violet)}
+.duel #app .atelier .outils button[data-couleur]::before,.obstacle::before{content:"";display:inline-block;width:.75em;height:.75em;margin-right:.4em;background:var(--obs);box-shadow:0 0 0 1px var(--encre)}
+.duel #app .atelier [data-couleur=rouge],.obstacle.rouge{--obs:var(--obs-rouge)}.duel #app .atelier [data-couleur=jaune],.obstacle.jaune{--obs:var(--obs-jaune)}.duel #app .atelier [data-couleur=violet],.obstacle.violet{--obs:var(--obs-violet)}
+.obstacle{font-weight:inherit}.duel #app .atelier .aideOutil .obstacle{display:block}
+.duel #app .chantier .couleurs{z-index:8}
+.duel #app .atelier .modelesTerrain{display:grid;grid-template-columns:repeat(3,1fr)}

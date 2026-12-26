@@ -54,11 +54,25 @@ const prixObjet = k => accessories[k] ?? OBJETS[k];
 // Dimensions du plateau : N × N en escarmouche, celles de la carte en mission de campagne (voir MISSIONS plus bas).
 // Petit plateau (essai, 25 décembre) : `s.bord` = nombre de rangées retirées tout autour (1 → 15 × 15). Les cases
 // restantes gardent leurs coordonnées : murs, sites, véhicules et mallette ne bougent pas.
-const bord = () => (s?.mission ? 0 : s?.bord | 0);
-const largeurCarte = () => s?.mission?.carte.w ?? N - 2 * bord(),
-  hauteurCarte = () => s?.mission?.carte.h ?? N - 2 * bord();
+// Carte de l'escarmouche (essai, 25 décembre) : `s.carte` = une clé de CARTES (plus bas) ou le texte d'un terrain dessiné
+// par un joueur (voir TERRAINS DES JOUEURS) ; absent = le Hangar 17. Retenue par état : `inside` est appelé sans cesse.
+let etatVu = null,
+  carteVue = null;
+const carteDuel = () => {
+  if (!s?.carte || s.mission) return null;
+  if (s !== etatVu) {
+    carteVue = carteDe(s.carte);
+    etatVu = s;
+  }
+  return carteVue;
+};
+const bord = () => (s?.mission ? 0 : (carteDuel()?.bord ?? s?.bord) | 0);
+const largeurCarte = () => s?.mission?.carte.w ?? carteDuel()?.taille ?? N - 2 * bord(),
+  hauteurCarte = () => s?.mission?.carte.h ?? carteDuel()?.taille ?? N - 2 * bord();
 // nom d'une case tel qu'il est écrit autour du plateau
-const nomCase = (x, y) => String.fromCharCode(65 + x - bord()) + (y + 1 - bord());
+// colonnes A à Z, puis AA, AB… sur une très grande carte
+const lettreColonne = i => (i > 25 ? 'A' : '') + String.fromCharCode(65 + (i % 26));
+const nomCase = (x, y) => lettreColonne(x - bord()) + (y + 1 - bord());
 const inside = (x, y) => x >= bord() && y >= bord() && x < bord() + largeurCarte() && y < bord() + hauteurCarte(),
   key = (x, y) => `${x},${y}`,
   edge = (x, y, a, b) => {
@@ -138,10 +152,206 @@ const vehicles = [
   }
 ];
 const vehicleCells = vehicles.flatMap(v => v.cells);
-const vehiculesCarte = () => s?.mission?.carte.vehicules ?? vehicles;
+const vehiculesCarte = () => s?.mission?.carte.vehicules ?? carteDuel()?.vehicules ?? vehicles;
 const baseCrates = [...['0,3', '6,1', '9,1', '16,2', '5,9', '15,10', '10,14', '0,16'], ...vehicleCells];
+// CARTES D'ESSAI DE L'ESCARMOUCHE (25 décembre). Une carte est un carré de `taille` cases posé dans la grille 17 × 17, à
+//  partir de la case (bord, bord) : les cases gardent des coordonnées de 0 à 16, comme sur le petit plateau.
+//  { nom, taille, bord, segments, caisses, vehicules, sites: { A, B }, zones: { attack, defense }, mallette }
+//  Le cerveau Rust les lit ici, à la compilation (cerveau/js/regles-rust.cjs) : l'ordre des clés est leur numéro.
+//  Règles de dessin : docs/DECISIONS.md. Contrôle : cerveau/js/test-cartes.cjs.
+const VEHICULES = { camion: [3, 1, 'truck.svg', 'Camionnette de livraison'], fourgon: [3, 1, 'van.svg', 'Fourgon de maintenance'], voiture: [1, 2, 'car.svg', 'Voiture de service'] };
+// TERRAIN EN HAUTEUR (26 décembre, en test) : un plan peut avoir `buttes` et `escaliers`, deux listes de cases 'x,y'.
+//  - Une butte a la forme qu'on veut. On y monte et on en descend seulement par un escalier : une case basse contre la
+//    butte. Le jetpack passe partout.
+//  - D'en haut, les armes à feu portent une case plus loin (pas le lance-flammes, ni le corps à corps).
+//  - Une butte arrête les tirs entre deux cases basses. D'en haut ou vers le haut, on tire normalement.
+//  Miroir dans cerveau/src/engine.rs (`haut`, `passage_ferme`, `portee`). Seul le niveau difficile sait y jouer.
+// côtés d'une butte qu'on ne franchit pas à pied : ni voisin en haut, ni escalier
+function rebordsDe(hauteurs, escaliers) {
+  const out = new Set();
+  for (const k of hauteurs) {
+    const [i, j] = k.split(',').map(Number);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!hauteurs.has(key(i + dx, j + dy)) && !escaliers.has(key(i + dx, j + dy))) out.add(edge(i, j, i + dx, j + dy));
+  }
+  return out;
+}
+const enHauteur = (x, y) => !!carteDuel()?.hauteurs?.has(key(x, y));
+// peut-on passer à pied d'une case à sa voisine ? ni mur, ni rebord de butte
+const passageFerme = (x, y, a, b) => blocked(x, y, a, b) || !!carteDuel()?.rebords?.has(edge(x, y, a, b));
+// TROUS ET BOUE (26 décembre, en test) : un plan peut avoir `trous` et `boues`, deux listes de cases 'x,y'.
+//  - Un trou : on n'y entre pas, on n'y pose rien et on n'y lance pas de grenade, mais on tire par-dessus. Rien ne le
+//    détruit. Le jetpack passe au-dessus.
+//  - La boue (terrain difficile) : y entrer à pied compte pour 2 cases. Le jetpack et le lasso ne la sentent pas.
+//  Miroir dans cerveau/src/engine.rs (`trou`, `cout_case`). Seul le niveau difficile sait y jouer.
+const trou = (x, y) => !!carteDuel()?.trous?.has(key(x, y));
+const coutCase = (x, y) => (carteDuel()?.boues?.has(key(x, y)) ? 2 : 1);
+const coutChemin = p => p.reduce((n, q) => n + coutCase(q.x, q.y), 0);
+// case où l'on ne peut pas se tenir : hors du plateau, caisse, véhicule ou trou. Pour les tirs, c'est `solid`.
+const plein = (x, y) => solid(x, y) || trou(x, y);
+// une carte avec du relief, des trous ou de la boue : seul Barry difficile sait y jouer
+const carteSpeciale = c => !!(c?.hauteurs || c?.trous || c?.boues);
+// les plans sont écrits à partir de 0 ; ils sont décalés ici
+function carteEssai(nom, taille, bord, { murs, caisses, vehicules = [], A, B, attaque, defense, mallette, buttes = [], escaliers = [], trous = [], boues = [] }) {
+  const decale = l => l.map(k => key(...k.split(',').map(v => +v + bord))), hauteurs = new Set(decale(buttes)), marches = new Set(decale(escaliers));
+  const z = ([x, y, w, h], site) => ({ x: x + bord, y: y + bord, w, h, ...(site ? { site } : {}) });
+  return {
+    nom, taille, bord,
+    segments: murs.map(m => m.map(v => v + bord)),
+    vehicules: vehicules.map(([genre, x, y]) => {
+      const [w, h, asset, name] = VEHICULES[genre];
+      return { x: x + bord, y: y + bord, w, h, asset, name, cells: Array.from({ length: w * h }, (_, i) => key(x + bord + (i % w), y + bord + ((i / w) | 0))) };
+    }),
+    caisses: decale(caisses),
+    sites: { A: z(A), B: z(B) },
+    zones: { attack: attaque.map(l => z(l, l[4])), defense: defense.map(l => z(l, l[4])) },
+    mallette: { x: mallette[0] + bord, y: mallette[1] + bord },
+    // terrain en hauteur : absent d'une carte sans butte
+    ...(hauteurs.size ? { hauteurs, escaliers: marches, rebords: rebordsDe(hauteurs, marches) } : {}),
+    // absents d'une carte qui n'en a pas
+    ...(trous.length ? { trous: new Set(decale(trous)) } : {}),
+    ...(boues.length ? { boues: new Set(decale(boues)) } : {})
+  };
+}
+const CARTES = {
+  carrefour12: carteEssai('Le Carrefour', 12, 2, {
+    murs: [[4, 4, 7, 4], [5, 8, 8, 8], [8, 4, 8, 7], [4, 5, 4, 8], [10, 6, 12, 6], [0, 6, 2, 6], [6, 7, 6, 9], [6, 3, 6, 5], [4, 2, 6, 2], [6, 10, 8, 10]],
+    caisses: ['2,0', '7,0', '2,1', '7,1', '3,2', '4,2', '8,4', '9,4', '10,4', '1,7', '2,7', '3,7', '7,9', '8,9', '4,10', '9,10', '4,11', '9,11'],
+    vehicules: [], A: [8, 1, 3, 3], B: [1, 8, 3, 3], mallette: [5, 5],
+    attaque: [[0, 3, 2, 3, 'B'], [10, 6, 2, 3, 'A']], defense: [[3, 0, 3, 2, 'A'], [6, 10, 3, 2, 'B']]
+  }),
+  carrefour10: carteEssai('Le Carrefour', 10, 3, {
+    murs: [[3, 3, 6, 3], [4, 7, 7, 7], [7, 3, 7, 6], [3, 4, 3, 7], [2, 2, 5, 2], [5, 8, 8, 8], [8, 5, 10, 5], [0, 5, 2, 5], [3, 4, 5, 4], [5, 6, 7, 6], [6, 1, 6, 4], [4, 6, 4, 9]],
+    caisses: ['1,0', '7,0', '1,1', '7,3', '8,3', '1,6', '2,6', '8,8', '2,9', '8,9'],
+    vehicules: [], A: [7, 1, 2, 2], B: [1, 7, 2, 2], mallette: [4, 4],
+    attaque: [[0, 2, 2, 3, 'B'], [8, 5, 2, 3, 'A']], defense: [[2, 0, 3, 2, 'A'], [5, 8, 3, 2, 'B']]
+  }),
+  voies12: carteEssai('Les Trois Voies', 12, 2, {
+    murs: [[4, 4, 4, 6], [8, 4, 8, 6], [4, 7, 4, 9], [8, 7, 8, 9], [5, 10, 5, 12], [7, 10, 7, 12], [3, 6, 3, 7], [9, 6, 9, 7], [1, 9, 3, 9], [9, 9, 11, 9], [3, 7, 3, 10], [9, 7, 9, 10], [6, 7, 8, 7], [4, 7, 6, 7]],
+    caisses: ['2,0', '9,0', '2,1', '9,1', '4,2', '5,2', '6,2', '7,2', '5,3', '6,3', '3,5', '8,5', '0,7', '1,7', '4,7', '7,7', '10,7', '11,7'],
+    vehicules: [], A: [9, 4, 2, 3], B: [1, 4, 2, 3], mallette: [5, 5],
+    attaque: [[1, 10, 3, 2, 'B'], [8, 10, 3, 2, 'A']], defense: [[3, 0, 3, 2, 'B'], [6, 0, 3, 2, 'A']]
+  }),
+  voies10: carteEssai('Les Trois Voies', 10, 3, {
+    murs: [[3, 3, 3, 5], [7, 3, 7, 5], [3, 6, 3, 8], [7, 6, 7, 8], [5, 0, 5, 3], [5, 2, 8, 2], [2, 2, 5, 2], [1, 5, 2, 5], [8, 5, 9, 5]],
+    caisses: ['0,0', '9,0', '2,3', '3,3', '6,3', '7,3', '4,5', '5,5', '0,7', '9,7', '4,8', '5,8', '4,9', '5,9'],
+    vehicules: [], A: [8, 3, 2, 2], B: [0, 3, 2, 2], mallette: [4, 4],
+    attaque: [[0, 8, 3, 2, 'B'], [7, 8, 3, 2, 'A']], defense: [[2, 0, 3, 2, 'B'], [5, 0, 3, 2, 'A']]
+  }),
+  // La Place : terrain dégagé, l'attaque part du coin en haut à gauche et la défense du coin en bas à droite (les deux
+  // moitiés de chaque départ se touchent), A et B vers les deux autres coins, miroir exact le long de la diagonale
+  place13: carteEssai('La Place', 13, 2, {
+    murs: [],
+    caisses: ['5,1', '8,2', '5,4', '7,4', '1,5', '4,5', '8,6', '4,7', '7,7', '11,7', '2,8', '6,8', '7,11'],
+    vehicules: [], A: [9, 3, 3, 3], B: [3, 9, 3, 3], mallette: [6, 6],
+    attaque: [[0, 0, 4, 2, 'A'], [0, 2, 4, 2, 'B']], defense: [[9, 9, 4, 2, 'A'], [9, 11, 4, 2, 'B']]
+  }),
+  place11: carteEssai('La Place', 11, 3, {
+    murs: [],
+    caisses: ['6,1', '5,2', '4,4', '6,4', '2,5', '10,5', '1,6', '4,6', '7,6', '6,7', '5,10'],
+    vehicules: [], A: [8, 3, 2, 2], B: [3, 8, 2, 2], mallette: [5, 5],
+    attaque: [[0, 0, 4, 2, 'A'], [0, 2, 4, 2, 'B']], defense: [[7, 7, 4, 2, 'A'], [7, 9, 4, 2, 'B']]
+  }),
+  // Terrain 1 : dessiné par Gabin dans l'éditeur, recopié tel quel. C'est la carte d'essai des drapeaux.
+  terrain1: carteEssai('Terrain 1', 15, 1, {
+    murs: [[0, 2, 3, 2], [12, 2, 15, 2], [0, 13, 3, 13], [12, 13, 15, 13], [6, 5, 7, 5], [9, 5, 10, 5], [6, 9, 7, 9], [9, 9, 10, 9], [6, 5, 6, 7], [6, 8, 6, 9], [10, 5, 10, 6], [10, 7, 10, 9]],
+    caisses: ['5,2', '12,3', '0,4', '1,4', '1,8', '12,10', '13,10', '8,11', '8,12', '4,13'],
+    vehicules: [['voiture', 10, 2], ['voiture', 4, 5], ['camion', 3, 9]], A: [11, 5, 3, 3], B: [1, 5, 3, 3], mallette: [7, 7],
+    attaque: [[0, 13, 3, 2, 'B'], [12, 13, 3, 2, 'A']], defense: [[0, 0, 3, 2, 'B'], [12, 0, 3, 2, 'A']]
+  }),
+  // Terrain 1 avec une butte à la place de la maison du milieu : essai du terrain en hauteur
+  butte1: carteEssai('Terrain 1, la butte', 15, 1, {
+    murs: [[0, 2, 3, 2], [12, 2, 15, 2], [0, 13, 3, 13], [12, 13, 15, 13]],
+    caisses: ['5,2', '12,3', '0,4', '1,4', '1,8', '12,10', '13,10', '8,11', '8,12', '4,13'],
+    vehicules: [['voiture', 10, 2], ['voiture', 4, 5], ['camion', 3, 9]], A: [11, 5, 3, 3], B: [1, 5, 3, 3], mallette: [7, 7],
+    attaque: [[0, 13, 3, 2, 'B'], [12, 13, 3, 2, 'A']], defense: [[0, 0, 3, 2, 'B'], [12, 0, 3, 2, 'A']],
+    buttes: ['6,6', '7,6', '8,6', '6,7', '7,7', '8,7', '6,8', '7,8', '8,8'], escaliers: ['7,5', '7,9', '5,7', '9,7']
+  }),
+  // Terrain 1 avec des trous à la place de la maison du milieu : on se tire dessus par-dessus, et on entre au milieu par la boue (en haut, en bas) ou à sec (sur les côtés)
+  gouffre1: carteEssai('Terrain 1, les trous', 15, 1, {
+    murs: [[0, 2, 3, 2], [12, 2, 15, 2], [0, 13, 3, 13], [12, 13, 15, 13]],
+    caisses: ['5,2', '12,3', '0,4', '1,4', '1,8', '12,10', '13,10', '8,11', '8,12', '4,13', '6,5', '8,9'],
+    vehicules: [['voiture', 10, 2], ['voiture', 4, 5], ['camion', 3, 9]], A: [11, 5, 3, 3], B: [1, 5, 3, 3], mallette: [7, 7],
+    attaque: [[0, 13, 3, 2, 'B'], [12, 13, 3, 2, 'A']], defense: [[0, 0, 3, 2, 'B'], [12, 0, 3, 2, 'A']],
+    trous: ['5,6', '6,6', '8,6', '9,6', '5,8', '6,8', '8,8', '9,8'], boues: ['7,5', '7,9']
+  })
+};
+// TERRAINS DES JOUEURS (25 décembre) : l'éditeur (site/public/terrain.js) produit un plan écrit comme ceux de CARTES,
+//  { nom, taille, murs, caisses, vehicules, A, B, attaque: [z, z], defense: [z, z], mallette, buttes, escaliers, trous, boues }
+//  (les quatre derniers facultatifs), gardé en texte JSON dans
+//  `s.carte`. Il est entièrement contrôlé ici, page et serveur : un plan mal formé ou injouable est refusé.
+const BORDS = { 17: 0, 15: 1, 13: 2, 12: 2, 11: 3, 10: 3 };
+const PIECES = [['A', p => p.A, 'Le site A'], ['B', p => p.B, 'Le site B'], ['attaque0', p => p.attaque[0], 'Un départ de l’attaque'], ['attaque1', p => p.attaque[1], 'Un départ de l’attaque'], ['defense0', p => p.defense[0], 'Un départ de la défense'], ['defense1', p => p.defense[1], 'Un départ de la défense'], ['mallette', p => [...p.mallette, 1, 1], 'La mallette']];
+function terrainLisible(p) {
+  const n = p?.taille, ent = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, liste = (l, max, f) => Array.isArray(l) && l.length <= max && l.every(f);
+  if (!Object.hasOwn(BORDS, n) || typeof p.nom !== 'string' || !p.nom.trim() || p.nom.length > 24) return false;
+  const rect = (z, min, max) => Array.isArray(z) && z.length === 4 && ent(z[0], 0, n - 1) && ent(z[1], 0, n - 1) && ent(z[2], 1, 4) && ent(z[3], 1, 4) && z[0] + z[2] <= n && z[1] + z[3] <= n && z[2] * z[3] >= min && z[2] * z[3] <= max;
+  return rect(p.A, 4, 9) && rect(p.B, 4, 9) && [p.attaque, p.defense].every(l => Array.isArray(l) && l.length === 2 && l.every(z => rect(z, 5, 8))) &&
+    Array.isArray(p.mallette) && p.mallette.length === 2 && p.mallette.every(v => ent(v, 0, n - 1)) &&
+    liste(p.murs, 300, m => Array.isArray(m) && m.length === 4 && m.every(v => ent(v, 0, n)) && ((m[0] === m[2] && m[1] < m[3] && m[0] > 0 && m[0] < n) || (m[1] === m[3] && m[0] < m[2] && m[1] > 0 && m[1] < n))) &&
+    [p.caisses, p.buttes ?? [], p.escaliers ?? [], p.trous ?? [], p.boues ?? []].every(l => liste(l, n * n, k => typeof k === 'string' && /^\d\d?,\d\d?$/.test(k) && k.split(',').every(v => String(+v) === v && +v < n)) && new Set(l).size === l.length) &&
+    liste(p.vehicules, 12, v => Array.isArray(v) && v.length === 3 && Object.hasOwn(VEHICULES, v[0]) && ent(v[1], 0, n - VEHICULES[v[0]][0]) && ent(v[2], 0, n - VEHICULES[v[0]][1]));
+}
+const casesDe = ([x, y, w, h]) => Array.from({ length: w * h }, (_, i) => [x + (i % w), y + ((i / w) | 0)]);
+const casesVehicule = ([genre, x, y]) => casesDe([x, y, ...VEHICULES[genre].slice(0, 2)]);
+// nombre de pas depuis des cases d'un plan (rien n'est encore joué : pas d'état `s` ici)
+function pasTerrain(p, depart) {
+  const n = p.taille, plein = new Set([...p.caisses, ...(p.trous ?? []), ...p.vehicules.flatMap(casesVehicule).map(c => key(...c))]), boue = new Set(p.boues), murs = new Set([...mursDepuis(p.murs), ...rebordsDe(new Set(p.buttes), new Set(p.escaliers))]), d = new Map(), files = [[]];
+  // une file par nombre de pas : la boue compte double, les cases sortent quand même de la plus proche à la plus loin
+  const ajoute = (x, y, v) => { if (x >= 0 && y >= 0 && x < n && y < n && !plein.has(key(x, y)) && !d.has(key(x, y))) { d.set(key(x, y), v); (files[v] ??= []).push([x, y]); } };
+  for (const c of depart) ajoute(...c, 0);
+  for (let i = 0; i < files.length; i++) for (const [x, y] of files[i] || []) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!murs.has(edge(x, y, x + a, y + b))) ajoute(x + a, y + b, i + (boue.has(key(x + a, y + b)) ? 2 : 1));
+  return d;
+}
+// un escalier se pose sur une case basse qui touche une butte par un côté
+const contreButte = (p, x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => (p.buttes ?? []).includes(key(x + a, y + b)));
+// ce qui empêche de jouer un terrain, en phrases pour le joueur ; liste vide : on peut jouer
+function problemesTerrain(p) {
+  if (!terrainLisible(p)) return ['Ce terrain est illisible.'];
+  const out = [], pris = new Map(), pieces = PIECES.map(([, f, nom]) => [nom, casesDe(f(p)).map(c => key(...c))]);
+  const vehicules = p.vehicules.flatMap(casesVehicule).map(c => key(...c)), obstacles = new Set([...p.caisses, ...vehicules]), trous = p.trous ?? [], boues = p.boues ?? [];
+  const buttes = p.buttes ?? [], escaliers = p.escaliers ?? [];
+  if (obstacles.size < p.caisses.length + vehicules.length) out.push('Un véhicule est posé sur un autre obstacle.');
+  if (vehicules.some(k => buttes.includes(k) || escaliers.includes(k))) out.push('Un véhicule est posé sur une butte ou un escalier.');
+  if (trous.some(k => obstacles.has(k) || buttes.includes(k) || escaliers.includes(k) || boues.includes(k))) out.push('Un trou est sous autre chose.');
+  if (boues.some(k => buttes.includes(k) || escaliers.includes(k))) out.push('De la boue est posée sur une butte ou un escalier.');
+  if (escaliers.some(k => buttes.includes(k) || !contreButte(p, ...k.split(',').map(Number)))) out.push('Un escalier n’est pas contre une butte.');
+  for (const [nom, cases] of pieces) {
+    if (cases.some(k => obstacles.has(k))) out.push(nom + ' est sur un obstacle.');
+    if (cases.some(k => trous.includes(k))) out.push(nom + ' est sur un trou.');
+    const autre = cases.map(k => pris.get(k)).find(Boolean);
+    if (autre) out.push(`${nom} chevauche ${autre[0].toLowerCase() + autre.slice(1)}.`);
+    for (const k of cases) pris.set(k, nom);
+  }
+  if (out.length) return [...new Set(out)];
+  const d = pasTerrain(p, [p.mallette]);
+  const coupes = pieces.filter(([, cases]) => cases.some(k => !d.has(k)));
+  // tout le reste est hors d'atteinte de la mallette : c'est elle qui est enfermée
+  if (coupes.length === pieces.length - 1) return ['La mallette est coupée du reste du terrain.'];
+  for (const [nom] of coupes) out.push(`${nom} est coupé du reste du terrain.`);
+  return [...new Set(out)];
+}
+const terrainsConnus = new Map();
+function carteDe(c) {
+  if (typeof c !== 'string') return null;
+  if (Object.hasOwn(CARTES, c)) return CARTES[c];
+  if (c[0] !== '{' || c.length > 9000) return null;
+  if (!terrainsConnus.has(c)) {
+    let p = null;
+    try { p = JSON.parse(c); } catch {}
+    if (terrainsConnus.size > 60) terrainsConnus.clear();
+    terrainsConnus.set(c, p && !problemesTerrain(p).length ? carteJoueur(p) : null);
+  }
+  return terrainsConnus.get(c);
+}
+// chaque camp a un départ tourné vers A et un vers B : on prend la répartition la plus courte
+function carteJoueur(p) {
+  const milieu = z => [z[0] + z[2] / 2, z[1] + z[3] / 2], ecart = (a, b) => Math.abs(milieu(a)[0] - milieu(b)[0]) + Math.abs(milieu(a)[1] - milieu(b)[1]);
+  const vers = ([u, v]) => (ecart(u, p.A) + ecart(v, p.B) <= ecart(u, p.B) + ecart(v, p.A) ? [[...u, 'A'], [...v, 'B']] : [[...u, 'B'], [...v, 'A']]);
+  return carteEssai(p.nom.trim(), p.taille, BORDS[p.taille], { ...p, attaque: vers(p.attaque), defense: vers(p.defense) });
+}
+const caissesDepart = c => (c ? [...c.caisses, ...c.vehicules.flatMap(v => v.cells)] : baseCrates.filter(k => inside(...k.split(',').map(Number))));
 const site = (x, y) =>
-  s?.mission ? '' : x >= 13 && x <= 15 && y >= 3 && y <= 5 ? 'A' : x >= 1 && x <= 3 && y >= 12 && y <= 14 ? 'B' : '';
+  s?.mission ? '' : carteDuel() ? (inZone(carteDuel().sites.A, x, y) ? 'A' : inZone(carteDuel().sites.B, x, y) ? 'B' : '') : x >= 13 && x <= 15 && y >= 3 && y <= 5 ? 'A' : x >= 1 && x <= 3 && y >= 12 && y <= 14 ? 'B' : '';
 // Sur le petit plateau, les deux zones qui touchaient le bord glissent d'une case : toujours 16 cases par camp.
 const zonesDepart = b => ({
   'attack': [
@@ -155,9 +365,18 @@ const zonesDepart = b => ({
 });
 const zonesParBord = [zonesDepart(0), zonesDepart(1)];
 const deployZones = {
-  get attack() { return zonesParBord[bord()].attack; },
-  get defense() { return zonesParBord[bord()].defense; }
+  get attack() { return (carteDuel()?.zones ?? zonesParBord[bord()]).attack; },
+  get defense() { return (carteDuel()?.zones ?? zonesParBord[bord()]).defense; }
 };
+// cases d'un site de bombe ('A', 'B', ou les deux), pour les IA de la page
+const casesSitesConnues = new Map();
+function casesSites(k = '') {
+  const cle = (s?.mission ? 'mission' : s?.carte || '') + k;
+  if (casesSitesConnues.size > 200) casesSitesConnues.clear();
+  if (!casesSitesConnues.has(cle))
+    casesSitesConnues.set(cle, Array.from({ length: N * N }, (_, i) => ({ x: i % N, y: Math.floor(i / N) })).filter(p => (k ? site(p.x, p.y) === k : site(p.x, p.y))));
+  return casesSitesConnues.get(cle);
+}
 const inZone = (z, x, y) => x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h;
 const spawn = (attack, x, y) =>
   s?.mission
@@ -404,7 +623,59 @@ function pay(t, n) {
   ledger()[t].shop += n;
   s.money[t] -= n;
 }
-const CASH = { x: 9, y: 7, reward: 500, cost: 2 };
+const CASH = {
+  get x() { return carteDuel()?.mallette.x ?? 9; },
+  get y() { return carteDuel()?.mallette.y ?? 7; },
+  reward: 500, cost: 2
+};
+// DRAPEAUX ET ARMURE DU MILIEU (25 décembre, en test, réglages « Drapeaux » et « Au milieu ») : `s.test` = { drapeau, armure }.
+// Sans ce réglage, rien de ce qui suit n'existe dans l'état.
+// Drapeaux : chacun a le sien dans un de ses départs (`s.drapeaux[camp]` = { x, y, bx, by, p } : où il est, sa base, qui le
+// porte). Un humain qui passe sur le drapeau adverse le prend, sans action. S'il entre avec dans un de ses propres départs,
+// son camp gagne la manche. S'il meurt, le drapeau tombe là ; l'autre camp le renvoie à sa base en passant dessus.
+// Armure du milieu : à la place de la mallette, une armure lourde (1 action). `s.armureMilieu` : 0 = elle est là, sinon le
+// nombre de fins de tour avant son retour. C'est ce qui donne envie de tenir le milieu.
+const ARMURE_MILIEU = { cost: 1, retour: 6 };
+const auMilieu = u => u.x === CASH.x && u.y === CASH.y;
+// l'unité peut-elle prendre, tout de suite, ce qui se trouve au milieu (mallette ou armure) ?
+const peutPrendreMilieu = u =>
+  !gene(u) && auMilieu(u) && (s.test?.armure ? s.armureMilieu === 0 && !u.dog && u.armor < 2 && s.ap >= ARMURE_MILIEU.cost : !!s.brief && s.ap >= CASH.cost);
+function poserDrapeaux() {
+  const role = t => (t === s.attack ? 'attack' : 'defense'),
+    libres = z => {
+      const l = [];
+      for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) if (!solid(x, y)) l.push({ x, y });
+      const ecart = c => Math.abs(2 * (c.x - z.x) - z.w + 1) + Math.abs(2 * (c.y - z.y) - z.h + 1);
+      return l.sort((a, b) => ecart(a) - ecart(b))[0];
+    },
+    pose = c => ({ x: c.x, y: c.y, bx: c.x, by: c.y, p: null }),
+    def = enemy(s.attack);
+  // l'attaque change de départ toutes les 2 manches (chaque camp a donc les mêmes) ; la défense prend celui qui en est le plus loin
+  const a = libres(deployZones.attack[((s.round - 1) >> 1) % 2]),
+    [d, e] = deployZones.defense.map(libres);
+  s.drapeaux = { [s.attack]: pose(a), [def]: pose(man(a, e) > man(a, d) ? e : d) };
+}
+// une unité vient d'entrer sur une case (marche, jetpack, lasso)
+function entrerDrapeau(u) {
+  if (!s.drapeaux || s.stage !== 'play' || !alive(u) || u.dog) return;
+  const mien = s.drapeaux[u.t],
+    leur = s.drapeaux[enemy(u.t)],
+    dessus = d => !d.p && d.x === u.x && d.y === u.y;
+  if (dessus(mien) && (mien.x !== mien.bx || mien.y !== mien.by)) {
+    Object.assign(mien, { x: mien.bx, y: mien.by });
+    animate(u, u, 'rpg', 'DRAPEAU SAUVÉ');
+    log(`${u.id} renvoie son drapeau à sa base.`);
+  }
+  if (dessus(leur)) {
+    leur.p = u.id;
+    animate(u, u, 'rpg', 'DRAPEAU PRIS');
+    log(`${u.id} prend le drapeau de ${names[enemy(u.t)]}.`);
+  }
+  if (leur.p !== u.id) return;
+  leur.x = u.x;
+  leur.y = u.y;
+  if (spawn(u.t === s.attack, u.x, u.y)) finish(u.t, 'drapeau rapporté');
+}
 const ARMURES = { 'Légère': 100, 'Lourde': 250 };
 let inspectedGround = null;
 let moving = false;
@@ -450,6 +721,7 @@ const rpg = () => (Rpg !== null && s?.mission?.rpg ? Rpg : null);
 const paUnite = u => s.ap + (u?.pa || 0);
 const tourFini = () => s.ap <= 0 && !live(s.turn).some(u => u.pa > 0 && !u.epuise);
 function payer(n, u) {
+  if (enCalme()) return void live(s.mission.camp).forEach(v => delete v.epuise); // personne ne t'a vu : rien ne coûte d'action
   if (u?.pa) {
     const k = Math.min(u.pa, n);
     u.pa -= k;
@@ -461,7 +733,11 @@ const porteeLancer = u => 4 + (rpg()?.stat(u, 'lancer') || 0);
 // coût d'une action ('ramassage', 'grenade', 'relever', 'interagir'…), puis paiement
 const coutAction = (u, quoi, n = 1) => rpg()?.cout(u, quoi, n) ?? n;
 const spendPour = (u, quoi, n = 1) => spend(rpg()?.consommerCout(u, quoi, n) ?? n, u);
-const statsArme = u => rpg()?.arme(u) ?? statsArmeBase(u);
+const statsArme = u => {
+  const w = rpg()?.arme(u) ?? statsArmeBase(u);
+  return surButte(u) ? { ...w, r: w.r + 1 } : w;
+};
+const surButte = u => !u.dog && !['Nonos', 'Bouclier', 'Flammes'].includes(u.w) && enHauteur(u.x, u.y);
 const statsArmeBase = u => (u.mods ? { ...W[u.w], d: W[u.w].d + (u.mods.d || 0), r: W[u.w].r + (u.mods.r || 0), m: W[u.w].m + (u.mods.m || 0) } : W[u.w]);
 // points de vie maximum (hors stéroïde) et actions par tour : valeurs normales sauf réglage de campagne
 const pvMax = u => (u.dog ? 1 : 2) + (u.mods?.pv || 0) + (rpg()?.stat(u, 'pv') || 0);
@@ -478,6 +754,8 @@ const objetDuCamp = (u, k) => (k === 'Bombe' ? u.t === s.attack : k === 'Kit' ? 
 // Dopant actif ou taser : l'unité ne peut que se déplacer (et frapper au poing si elle est dopée).
 const gene = u => !!(u && (u.dope > 0 || u.tase || u.epuise));
 const piegeEn = (x, y) => s.pieges.find(o => o.x === x && o.y === y);
+// un piège ne fait rien aux agents de celui qui l'a posé (26 décembre) ; miroir dans engine.rs, `piege_contre`
+const piegeContre = (t, x, y) => s.pieges.find(o => o.x === x && o.y === y && o.owner !== t);
 // Un état enregistré avant les objets (partie sauvegardée, replay, salon en cours) reçoit les champs manquants.
 function completerEtat() {
   if (!s || typeof s !== 'object') return;
@@ -493,14 +771,105 @@ function completerEtat() {
 // case voisine (8 directions) sans mur entre les deux ; la case visée peut être une caisse
 const voisin = (u, p) => dist(u, p) === 1 && ray(u, p, { range: 1, through: true, smoke: true, empty: true });
 // case libre pour poser barbelés, mine ou caisse
-const casePose = (u, p, k) =>
-  inside(p.x, p.y) &&
-  voisin(u, p) &&
-  !solid(p.x, p.y) &&
+const casePose = (u, p, k) => inside(p.x, p.y) && voisin(u, p) && librePose(p, k);
+const librePose = (p, k) =>
+  !plein(p.x, p.y) &&
   !at(p.x, p.y) &&
   !piegeEn(p.x, p.y) &&
   !(s.bomb && s.bomb.x === p.x && s.bomb.y === p.y) &&
+  !(k === 'Caisse' && s.drapeaux && teams.some(t => s.drapeaux[t].x === p.x && s.drapeaux[t].y === p.y)) &&
   !(k === 'Caisse' && (s.drops.some(o => o.x === p.x && o.y === p.y) || (!s.mission && p.x === CASH.x && p.y === CASH.y)));
+// POSE DES OBJETS (26 décembre, en test) : après les achats et avant le placement des agents, chaque camp pose à tour de rôle
+// une mine, des barbelés ou une caisse, partout sauf dans les départs et les 5 premières lignes de l'adversaire (`chezLui`).
+// L'attaque commence. Tout est visible des deux camps, rien ne se reprend, et une mine posée là est
+// déjà armée. On peut garder le reste pour la manche. Étape `pose`, sautée si personne n'a rien à poser : `s.shopTeam` = à qui
+// de poser, `s.pose` = { fini: { J, B }, derniere: { t, k, x, y } }, effacé à la fin. Escarmouche seulement.
+const POSABLES = ['Mine', 'Barbelés', 'Caisse'];
+const ecartZones = (l, x, y) => Math.min(...l.map(z => Math.max(z.x - x, x - z.x - z.w + 1, z.y - y, y - z.y - z.h + 1, 0)));
+// trop près de l'adversaire de `t` : les 5 premières lignes de son côté quand ses départs sont tous en haut ou tous en bas ;
+// sinon (départs sur les côtés ou dans un coin), les cases à moins de 4 cases d'un départ (3 sur les petites cartes)
+const LIGNES_ADVERSES = 5;
+function chezLui(t, x, y) {
+  const zs = t === s.attack ? deployZones.defense : deployZones.attack, b = bord(), h = hauteurCarte();
+  if (zs.every(z => z.y <= b)) return y < b + LIGNES_ADVERSES;
+  if (zs.every(z => z.y + z.h >= b + h)) return y >= b + h - LIGNES_ADVERSES;
+  return ecartZones(zs, x, y) <= (h < 13 ? 2 : 3);
+}
+function caseDepart(t, k, p) {
+  if (s.mission || !POSABLES.includes(k) || !inside(p.x, p.y) || spawn(true, p.x, p.y) || spawn(false, p.x, p.y) || (t && chezLui(t, p.x, p.y)) || !librePose(p, k)) return false;
+  if (k !== 'Caisse') return true;
+  // une caisse ne doit pas fermer le dernier passage : départs, sites et milieu restent reliés
+  s.crates.push(key(p.x, p.y));
+  const d = routeDistances([CASH]);
+  s.crates.pop();
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++)
+    if ((spawn(true, x, y) || spawn(false, x, y) || site(x, y)) && !solid(x, y) && !(x === p.x && y === p.y) && !d.has(key(x, y))) return false;
+  return true;
+}
+function poserDepart(t, k, p) {
+  const u = humans(t).find(u => alive(u) && u.inv.includes(k));
+  if (!u || !caseDepart(t, k, p)) return false;
+  u.inv.splice(u.inv.indexOf(k), 1);
+  if (k === 'Caisse') {
+    s.crates.push(key(p.x, p.y));
+    s.posees.push(key(p.x, p.y));
+  } else s.pieges.push({ k, x: p.x, y: p.y, owner: t, source: u.id, arme: k === 'Mine' });
+  s.pose.derniere = { t, k, x: p.x, y: p.y };
+  log(`${names[t]} : ${k} en ${nomCase(p.x, p.y)}.`);
+  return true;
+}
+const aPoser = t => humans(t).flatMap(u => u.inv.filter(k => POSABLES.includes(k)));
+function ouvrirPose() {
+  s.stage = 'pose';
+  s.pose = { fini: {}, derniere: null };
+  s.shopTeam = enemy(s.attack);
+  suitePose();
+}
+// au camp d'en face, sauf s'il n'a plus rien à poser ; quand les deux ont fini, les agents se placent
+function suitePose() {
+  const encore = t => !s.mission && !s.pose.fini[t] && aPoser(t).length > 0;
+  for (;;) {
+    const t = [enemy(s.shopTeam), s.shopTeam].find(encore);
+    if (!t) break;
+    s.shopTeam = t;
+    if (!s.ai || t !== 'B') return;
+    if (!poserDepartBot(t)) s.pose.fini[t] = true;
+  }
+  delete s.pose;
+  s.shopTeam = 'J';
+  s.stage = s.ai ? 'deploy' : 'handoff';
+  if (s.ai) selected = humans('J')[0].id;
+  else s.nextStage = 'deploy';
+}
+function jouerPose(t, k, p) {
+  if (s.stage !== 'pose' || t !== s.shopTeam || !poserDepart(t, k, p)) return false;
+  suitePose();
+  return true;
+}
+function garderReste(t) {
+  if (s.stage !== 'pose' || t !== s.shopTeam) return false;
+  s.pose.fini[t] = true;
+  suitePose();
+  return true;
+}
+// Barry pose un objet, mine ou barbelés, là où passent le plus de chemins courts de l'adversaire vers les cases des sites
+function poserDepartBot(t) {
+  const k = aPoser(t).find(k => k !== 'Caisse');
+  if (!k) return false;
+  const cases = f => Array.from({ length: N * N }, (_, i) => ({ x: i % N, y: Math.floor(i / N) })).filter(p => !plein(p.x, p.y) && f(p));
+  const notes = new Map(), buts = cases(p => site(p.x, p.y)).map(p => [p, routeDistances([p])]);
+  for (const z of t === s.attack ? deployZones.defense : deployZones.attack) {
+    const a = routeDistances(cases(p => inZone(z, p.x, p.y)));
+    for (const [p, b] of buts) {
+      const total = a.get(key(p.x, p.y)), chemin = [...b].filter(([k, d]) => d + a.get(k) + coutCase(...k.split(',').map(Number)) === total + coutCase(p.x, p.y)), largeur = {};
+      for (const [, d] of chemin) largeur[d] = (largeur[d] || 0) + 1;
+      for (const [k, d] of chemin) notes.set(k, (notes.get(k) || 0) + 1 / largeur[d] / (1 + total));
+    }
+  }
+  const choix = [...notes].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([k]) => k.split(',').map(Number));
+  const c = choix.find(([x, y]) => caseDepart(t, k, { x, y }));
+  return !!c && poserDepart(t, k, { x: c[0], y: c[1] });
+}
 // MODE DE JEU (13 décembre) : « chrono » (chronomètre en temps réel, par défaut, inchangé) ou « tours » (compteur de tours).
 // Compteur de tours : il part de `avant` (40) et baisse de 1 à la fin de chaque tour des ATTAQUANTS ; à la pose de la
 // bombe il repart à `apres` (40) et baisse de 1 à la fin de chaque tour des DÉFENSEURS. Les actions, réactions et
@@ -524,7 +893,9 @@ function modePartie(o) {
   if (!o || typeof o !== 'object') return null;
   const rythme = Object.hasOwn(RYTHMES, o.rythme) ? o.rythme : 'lent',
     realiste = o.realiste === true,
-    petit = o.taille === 15 ? { taille: 15 } : null;
+    enTest = o.drapeau === true || o.armure === true ? { drapeau: o.drapeau === true, armure: o.armure === true } : null,
+    carte = carteDe(o.carte) ? { carte: o.carte } : o.taille === 15 ? { taille: 15 } : null,
+    petit = carte || enTest ? { ...carte, ...enTest } : null;
   if (o.mode !== 'tours') return rythme === 'lent' && !realiste && !petit ? null : { mode: 'chrono', rythme, realiste, ...petit };
   const d = RYTHMES[rythme].tours,
     n = v => (Number.isInteger(+v) && +v >= 1 && +v <= 99 && v !== '' && v !== null && v !== undefined ? +v : d);
@@ -546,7 +917,7 @@ function fresh(ai = true, options) {
       : optionsPartie
         ? modePartie(optionsPartie)
         : s
-          ? modePartie({ mode: s.mode, ...s.toursMax, rythme: s.rythme, realiste: s.realiste, taille: s.bord ? 15 : 17 })
+          ? modePartie({ mode: s.mode, ...s.toursMax, rythme: s.rythme, realiste: s.realiste, taille: s.bord ? 15 : 17, carte: s.carte, ...s.test })
           : null;
   moving = false;
   epoch++;
@@ -582,6 +953,8 @@ function fresh(ai = true, options) {
   if (choix && choix.rythme !== 'lent') s.rythme = choix.rythme;
   if (choix?.realiste) s.realiste = true;
   if (choix?.taille === 15) s.bord = 1;
+  if (choix?.carte) s.carte = choix.carte;
+  if (choix?.drapeau || choix?.armure) s.test = { drapeau: choix.drapeau, armure: choix.armure };
   for (const t of teams)
     for (let i = 1; i <= 5; i++)
       s.units.push({
@@ -606,7 +979,26 @@ function fresh(ai = true, options) {
       });
   prepareRound(true);
 }
+// OBJETS QUI RESTENT (26 décembre, en test) : mines pas encore explosées, barbelés et caisses posés gardent leur case à la
+// manche suivante. Les équipes changent de bout : ce qui se trouve alors dans un départ, ou dans la zone interdite de
+// l'adversaire de son propriétaire (`chezLui`), est retiré, comme une caisse qui fermerait un passage. Le reste du décor
+// revient à neuf. Une caisse n'appartient à personne.
+function remettreObjets(pieges, posees) {
+  let perdus = 0;
+  for (const k of posees) {
+    const [x, y] = k.split(',').map(Number);
+    if (caseDepart(null, 'Caisse', { x, y })) {
+      s.crates.push(k);
+      s.posees.push(k);
+    } else perdus++;
+  }
+  for (const o of pieges)
+    if (caseDepart(o.owner, o.k, o)) s.pieges.push({ ...o, arme: o.k === 'Mine' });
+    else perdus++;
+  if (perdus) log(perdus === 1 ? 'Un objet trop près d’un départ est retiré.' : `${perdus} objets trop près d’un départ sont retirés.`);
+}
 function prepareRound(first = false) {
+  const restes = first ? [[], []] : [s.pieges || [], s.posees || []];
   s.insurance = { seq: 0, lost: [], settled: false };
   s.walk = null;
   inspectedGround = null;
@@ -620,14 +1012,17 @@ function prepareRound(first = false) {
   s.stage = 'shop';
   s.shopTeam = 'J';
   s.roundWinner = null;
-  s.walls = [...baseWalls];
-  s.crates = baseCrates.filter(k => inside(...k.split(',').map(Number)));
+  s.walls = carteDuel() ? mursDepuis(carteDuel().segments) : [...baseWalls];
+  s.crates = caissesDepart(carteDuel());
   s.effects = [];
   s.pending = [];
   s.drops = [];
+  delete s.pose;
   s.pieges = [];
   s.posees = [];
-  s.brief = true;
+  s.brief = !s.test?.armure;
+  if (s.test?.armure) s.armureMilieu = 0;
+  if (s.test?.drapeau) poserDrapeaux();
   s.bomb = null;
   s.clock = { attack: chronoDepart(), defuse: chronoDepart() };
   s.turnTime = 40;
@@ -644,6 +1039,7 @@ function prepareRound(first = false) {
     u.inv = u.inv.filter(v => v !== 'Bombe');
     Object.assign(u, { hp: 2, x: -1, y: -1, loaded: true, cad: 0, watch: null, blind: 0, dope: 0, dopeHp: 0, tase: 0, taseMove: false });
   }
+  remettreObjets(...restes);
   const def = humans(enemy(s.attack));
   let kit = def.find(u => free(u) > 0);
   if (kit) kit.inv.push('Kit');
@@ -803,18 +1199,12 @@ function nextShop() {
     aiShop('B');
     for (let u of humans('B')) delete u.shopOrigin;
     deployDefaults('B');
-    s.stage = 'deploy';
-    s.shopTeam = 'J';
-    selected = humans('J')[0].id;
+    ouvrirPose();
   } else if (t === 'J') {
     s.stage = 'handoff';
     s.nextStage = 'shop';
     s.shopTeam = 'B';
-  } else {
-    s.stage = 'handoff';
-    s.nextStage = 'deploy';
-    s.shopTeam = 'J';
-  }
+  } else ouvrirPose();
   render();
 }
 function nextDeploy() {
@@ -848,6 +1238,7 @@ function ray(a, b, { range = 99, through = false, smoke = false, empty = false, 
     ix = 0,
     iy = 0;
   if (!smoke && effect(x, y, 'smoke')) return false;
+  const h = carteDuel()?.hauteurs, butte = h && !h.has(key(a.x, a.y)) && !h.has(key(b.x, b.y)); // la butte cache entre deux cases basses
   while (ix < nx || iy < ny) {
     const c = (1 + 2 * ix) * ny - (1 + 2 * iy) * nx,
       dx = c <= 0 ? sx : 0,
@@ -858,6 +1249,7 @@ function ray(a, b, { range = 99, through = false, smoke = false, empty = false, 
       ny2 = y + dy,
       fin = ix === nx && iy === ny;
     if (solid(nx2, ny2) && !(empty && fin && s.crates.includes(key(nx2, ny2)))) return false;
+    if (butte && h.has(key(nx2, ny2))) return false;
     if (dx && dy) {
       if (
         blocked(x, y, nx2, y) ||
@@ -879,19 +1271,19 @@ function ray(a, b, { range = 99, through = false, smoke = false, empty = false, 
   return true;
 }
 function paths(u, limit = mobility(u), noOccupied = false) {
-  let q = [{ x: u.x, y: u.y, p: [] }],
+  // files[n] : cases atteintes pour n pas, dans l'ordre ; sans boue, une avance ordinaire de proche en proche
+  let files = [[{ x: u.x, y: u.y, p: [] }]],
     seen = new Map([[key(u.x, u.y), []]]);
-  for (let i = 0; i < q.length; i++) {
-    let { x, y, p } = q[i];
-    if (p.length >= limit) continue;
+  for (let n = 0; n < limit; n++) for (const { x, y, p } of files[n] || []) {
     for (let [dx, dy] of orth) {
       let a = x + dx,
         b = y + dy,
         k = key(a, b);
-      if (solid(a, b) || blocked(x, y, a, b) || seen.has(k) || (noOccupied && at(a, b, u.id))) continue;
-      let np = [...p, { x: a, y: b }];
+      if (plein(a, b) || passageFerme(x, y, a, b) || seen.has(k) || (noOccupied && at(a, b, u.id))) continue;
+      let np = [...p, { x: a, y: b }], m = n + coutCase(a, b);
+      if (m > limit) continue;
       seen.set(k, np);
-      q.push({ x: a, y: b, p: np });
+      (files[m] ??= []).push({ x: a, y: b, p: np });
     }
   }
   seen.delete(key(u.x, u.y));
@@ -923,8 +1315,9 @@ function walkStep(u, p, hook = () => {}) {
   if (
     !canStartWalk(u) ||
     man(u, p) !== 1 ||
-    solid(p.x, p.y) ||
-    blocked(u.x, u.y, p.x, p.y) ||
+    plein(p.x, p.y) ||
+    coutCase(p.x, p.y) > movementLeft(u) ||
+    passageFerme(u.x, u.y, p.x, p.y) ||
     at(p.x, p.y, u.id)
   )
     return false;
@@ -936,10 +1329,10 @@ function walkStep(u, p, hook = () => {}) {
     u.watch = null;
     if (u.tase) u.taseMove = true;
   }
-  s.walk.left--;
+  s.walk.left -= coutCase(p.x, p.y);
   movementStep(u, p);
   hook(u, p);
-  if (s.stage !== 'play' || !alive(u) || s.walk.left === 0) {
+  if (s.stage !== 'play' || !alive(u) || !s.walk || s.walk.left === 0 || (carteDuel()?.boues && !walkPaths(u).size)) {
     walkClose();
     if (s.stage === 'play' && tourFini()) endTurn();
   }
@@ -994,6 +1387,10 @@ function kill(u, source, knife = false) {
   }
   if (!u.dog && u.armor > 0) insureLoss(u.t, 'Armure restante', u.armor * 100);
   u.inv = [];
+  if (s.drapeaux) for (const t of teams) if (s.drapeaux[t].p === u.id) {
+    s.drapeaux[t].p = null;
+    log(`Le drapeau de ${names[t]} est à terre.`);
+  }
   if (source && source.t !== u.t)
     earn(source.t, u.dog ? 'dogs' : knife ? 'knife' : 'kills', u.dog ? 0 : knife ? 150 : 50);
   log(`${u.id} éliminé.`);
@@ -1001,6 +1398,7 @@ function kill(u, source, knife = false) {
 }
 function damage(u, d, source, { knife = false, ballistic = false, from = null, pierce = false, feu = false, souffle = false } = {}) {
   if (!alive(u)) return;
+  if (u.dort) reveiller(u.groupe);
   if (u.w === 'Bouclier' && (from || source)) {
     let dr = direction(u, from || source);
     if ([u.shield, (u.shield + 1) % 8, (u.shield + 7) % 8].includes(dr)) {
@@ -1052,6 +1450,7 @@ function finish(t, why) {
 }
 function check() {
   if (s.stage !== 'play') return;
+  retourAuCalme();
   if (s.mission) return verifierMission();
   let def = enemy(s.attack),
     a = humans(s.attack).some(alive),
@@ -1092,6 +1491,7 @@ function canAttack(u, p, kind = 'shoot') {
   return (u.w === 'Roquettes' || !!v) && ray(u, p, { range: statsArme(u).r, empty: u.w === 'Roquettes', libre: realiste() });
 }
 function explosion(p, source, d = 2) {
+  bruit(p);
   const cells = area(p);
   animate(p, p, 'fire', 'BOUM');
   for (const v of s.units)
@@ -1177,6 +1577,7 @@ function attack(u, p, kind = 'shoot', reaction = false) {
   if (!canAttack(u, p, kind)) return false;
   let v = reaction && p.id ? unit(p.id) : at(p.x, p.y, u.id);
   u.watch = null;
+  if (!['knife', 'poing'].includes(kind)) bruit(u);
   noteCause(kind === 'knife' ? 'Couteau' : kind === 'poing' ? 'Poing' : u.w);
   animate(u, p, kind === 'knife' ? 'knife' : kind === 'poing' ? 'punch' : u.w === 'Flammes' ? 'flameJet' : 'shot');
   if (kind === 'poing') {
@@ -1247,6 +1648,8 @@ function movementStep(u, q) {
   if (e) damage(u, 1, unit(e.source) || { t: e.owner }, { pierce: !!e.flame, from: { x: u.x, y: u.y }, feu: true });
   entrerPiege(u);
   reactions();
+  entrerDrapeau(u);
+  reperage();
   if (!alive(u) && occupied) {
     u.x = prev.x;
     u.y = prev.y;
@@ -1336,7 +1739,7 @@ function throwGrenade(u, p, k) {
     !['Explosive', 'Fumigène', 'Flashbang', 'Molotov'].includes(k) ||
     man(u, p) > porteeLancer(u) ||
     man(u, p) === 0 ||
-    solid(p.x, p.y)
+    plein(p.x, p.y)
   )
     return false;
   onToss(u, p, k);
@@ -1422,6 +1825,7 @@ function endTurn() {
       return;
     }
   }
+  if (s.armureMilieu > 0) s.armureMilieu--;
   s.turn = enemy(t);
   s.ap = actionsTour(s.turn);
   s.turnTime = 40;
@@ -1433,7 +1837,15 @@ function endTurn() {
   schedule();
 }
 function collectCash(u) {
-  if (gene(u) || s.ap < CASH.cost || !s.brief || u.x !== CASH.x || u.y !== CASH.y) return false;
+  if (!peutPrendreMilieu(u)) return false;
+  if (s.test?.armure) {
+    s.armureMilieu = ARMURE_MILIEU.retour;
+    u.armor = 2;
+    u.watch = null;
+    log(u.id + ' prend l’armure du milieu.');
+    spend(ARMURE_MILIEU.cost);
+    return true;
+  }
   s.brief = false;
   earn(u.t, 'brief', CASH.reward);
   u.watch = null;
@@ -1534,7 +1946,7 @@ const soinsMax = pvMax;
 // effets de la case où une unité entre (déplacement, lasso, atterrissage du jetpack)
 function entrerPiege(u) {
   if (!alive(u)) return;
-  let o = piegeEn(u.x, u.y);
+  let o = piegeContre(u.t, u.x, u.y);
   if (!o) return;
   let source = unit(o.source) || { t: o.owner };
   if (o.k === 'Barbelés') {
@@ -1575,7 +1987,7 @@ function cibleObjet(u, k, p) {
         ((s.crates.includes(key(p.x, p.y)) && !vehiculesCarte().some(w => w.cells.includes(key(p.x, p.y)))) || !!piegeEn(p.x, p.y))
       );
     case 'Jetpack':
-      return !ici && man(u, p) <= mobility(u) && !solid(p.x, p.y) && !at(p.x, p.y);
+      return !ici && man(u, p) <= mobility(u) && !plein(p.x, p.y) && !at(p.x, p.y);
   }
   return false;
 }
@@ -1594,7 +2006,7 @@ function cheminLasso(v, chemin) {
     vus = new Set([key(v.x, v.y)]);
   for (let q of chemin) {
     if (!q || !Number.isInteger(q.x) || !Number.isInteger(q.y) || !inside(q.x, q.y)) return false;
-    if (man(prev, q) !== 1 || solid(q.x, q.y) || blocked(prev.x, prev.y, q.x, q.y) || at(q.x, q.y, v.id)) return false;
+    if (man(prev, q) !== 1 || plein(q.x, q.y) || passageFerme(prev.x, prev.y, q.x, q.y) || at(q.x, q.y, v.id)) return false;
     if (vus.has(key(q.x, q.y))) return false;
     vus.add(key(q.x, q.y));
     prev = q;
@@ -1608,7 +2020,7 @@ function cheminsLasso(v) {
     for (let [dx, dy] of orth) {
       let q = { x: prev.x + dx, y: prev.y + dy },
         k = key(q.x, q.y);
-      if (!inside(q.x, q.y) || solid(q.x, q.y) || blocked(prev.x, prev.y, q.x, q.y) || at(q.x, q.y, v.id) || vus.has(k))
+      if (!inside(q.x, q.y) || plein(q.x, q.y) || passageFerme(prev.x, prev.y, q.x, q.y) || at(q.x, q.y, v.id) || vus.has(k))
         continue;
       let c = [...chemin, q];
       out.push(c);
@@ -1824,6 +2236,7 @@ function actionCell(x, y) {
     render();
     return;
   }
+  if (u && mode === 'move' && enCalme()) return void marcheEquipe(u, p);
   if (u && mode === 'move' && man(u, p) === 1 && walkPaths(u).has(key(x, y))) {
     localWalk(u, p);
     return;
@@ -1939,27 +2352,23 @@ function tactical(u) {
   }
   return best;
 }
+// pas à faire depuis chaque case pour arriver à un des buts ; entrer dans la boue compte 2
 function routeDistances(goals) {
+  // files[n] : cases d'où l'on part à n pas du but pour leurs voisines (leur distance, plus le prix pour y entrer)
   let m = new Map(),
-    q = [];
-  for (let p of goals) {
-    if (solid(p.x, p.y)) continue;
-    let k = key(p.x, p.y);
-    if (!m.has(k)) {
-      m.set(k, 0);
-      q.push(p);
-    }
-  }
-  for (let i = 0; i < q.length; i++) {
-    let p = q[i],
-      d = m.get(key(p.x, p.y));
+    files = [];
+  const ajoute = (x, y, d) => {
+    m.set(key(x, y), d);
+    (files[d + coutCase(x, y)] ??= []).push({ x, y });
+  };
+  for (let p of goals) if (!plein(p.x, p.y) && !m.has(key(p.x, p.y))) ajoute(p.x, p.y, 0);
+  for (let n = 0; n < files.length; n++) for (const p of files[n] || []) {
     for (let [dx, dy] of orth) {
       let x = p.x + dx,
         y = p.y + dy,
         k = key(x, y);
-      if (solid(x, y) || blocked(p.x, p.y, x, y) || m.has(k)) continue;
-      m.set(k, d + 1);
-      q.push({ x, y });
+      if (plein(x, y) || passageFerme(p.x, p.y, x, y) || m.has(k)) continue;
+      ajoute(x, y, n);
     }
   }
   return m;
@@ -1980,6 +2389,8 @@ const CONDITIONS_MISSION = {
   'tenir': (m, c) => m.tour > c.tours,
   'temps écoulé': (m, c) => m.tour > c.tours,
   // points d'intérêt (terminal, dossier, otage) tous réglés ; `m.extraction` demande en plus d'évacuer (verifierMission)
+  // bombe posée : compte à rebours fini, ou plus personne pour la désamorcer
+  'bombe explosée': m => !!m.bombe && (m.bombe.reste <= 0 || (!live(m.ia).length && !m.renforts.length)),
   'objectifs remplis': m => !m.extraction && objectifsFaits(m),
   // zone tenue : un agent dedans et aucun ennemi, à la fin de `c.tours` tours du joueur de suite
   'zone tenue': (m, c) => (m.tenue || 0) >= c.tours,
@@ -2010,7 +2421,7 @@ function uniteMission(t, n, o = {}) {
     taseMove: false,
     ...(o.agent ? { agent: o.agent } : {}),
     // campagne RPG : profil (traits, aptitudes…), modification d'arme ou d'armure, visage, comportement de l'IA
-    ...Object.fromEntries(['rpg', 'wm', 'am', 'look', 'nom', 'conduite', 'type'].filter(k => o[k]).map(k => [k, structuredClone(o[k])])),
+    ...Object.fromEntries(['rpg', 'wm', 'am', 'look', 'nom', 'conduite', 'type', 'groupe', 'dort'].filter(k => o[k]).map(k => [k, structuredClone(o[k])])),
     ...(o.mods && Object.keys(o.mods).length ? { mods: { ...o.mods } } : {})
   };
 }
@@ -2040,7 +2451,7 @@ function lancerMission(mission, { camp = 'J', escouade, niveau = 'normal' }) {
   const ennemis = mission.ennemis;
   if (!teams.includes(camp)) throw new Error('Camp inconnu.');
   if (!escouade?.length || escouade.length > MISSION_MAX_JOUEUR) throw new Error(`Une escouade compte de 1 à ${MISSION_MAX_JOUEUR} agents.`);
-  if (!ennemis.length || ennemis.length > MISSION_MAX_ENNEMIS) throw new Error(`Une mission compte de 1 à ${MISSION_MAX_ENNEMIS} ennemis au départ.`);
+  if ((!ennemis.length && !mission.salles) || ennemis.length > MISSION_MAX_ENNEMIS) throw new Error(`Une mission compte de 1 à ${MISSION_MAX_ENNEMIS} ennemis au départ.`);
   for (const c of [...mission.victoire, ...mission.defaite])
     if (!Object.hasOwn(CONDITIONS_MISSION, c.type)) throw new Error('Condition inconnue : ' + c.type);
   const m = JSON.parse(JSON.stringify(mission)),
@@ -2096,11 +2507,235 @@ function lancerMission(mission, { camp = 'J', escouade, niveau = 'normal' }) {
       s.units.push(u);
     });
   }
+  if (m.salles) installerSalle(m.ici);
+  if (m.groupes || m.salles) s.mission.calme = true;
   rpg()?.debutMission();
   selected = humans(camp)[0].id;
   mode = 'move';
   log('Mission : ' + m.nom + '.');
   render();
+}
+// GRANDES CARTES (25 décembre, à l'essai) : `mission.groupes`, et chaque ennemi porte `groupe` (un numéro) et `dort`.
+//  Un groupe qui dort ne joue pas. Il se réveille en entier s'il voit un agent (6 cases, murs et fumée cachent), s'il
+//  entend un tir ou une explosion (8 cases, à travers les murs) ou si l'un d'eux est touché.
+//  Tant qu'aucun ennemi n'est réveillé, c'est le calme : rien ne coûte d'action, les tours ne passent pas, et l'équipe
+//  marche ensemble (`cheminEquipe`, `pasEquipe`). Le réveil rend un tour complet au joueur : il n'est jamais surpris.
+const VUE_GUET = 6,
+  BRUIT_TIR = 8;
+const guetteurs = () => (s.mission?.groupes ? live(s.mission.ia).filter(u => u.dort) : []);
+const enCalme = () => !!(s?.mission?.groupes || s?.mission?.salles) && s.stage === 'play' && !s.mission.bombe && !live(s.mission.ia).some(u => !u.dort);
+const repere = (u, p) => ray(u, p, { range: VUE_GUET, through: true, libre: true });
+function reveiller(...groupes) {
+  const m = s.mission,
+    debout = guetteurs().filter(u => groupes.includes(u.groupe));
+  if (!debout.length) return;
+  for (const u of debout) {
+    delete u.dort;
+    animate(u, u, 'rpg', 'ALERTE');
+  }
+  log(`Repérés : ${debout.length} ennemi(s) en alerte.`);
+  if (m.calme) debutCombat();
+}
+// fin du calme : un tour complet pour le joueur
+function debutCombat() {
+  const m = s.mission;
+  m.calme = false;
+  m.reveil = m.tour; // la fatigue et le stress des longs combats se comptent à partir d'ici
+  walkClose();
+  s.ap = actionsTour(m.camp);
+  rpg()?.debutTour(m.camp);
+}
+function reperage() {
+  if (!s.mission?.groupes || s.stage !== 'play') return;
+  const agents = live(s.mission.camp),
+    vus = guetteurs().filter(u => agents.some(a => repere(u, a)));
+  if (vus.length) reveiller(...vus.map(u => u.groupe));
+}
+function bruit(p) {
+  const l = guetteurs().filter(u => (u.x - p.x) ** 2 + (u.y - p.y) ** 2 <= BRUIT_TIR * BRUIT_TIR);
+  if (l.length) reveiller(...l.map(u => u.groupe));
+}
+// dernier ennemi en alerte tombé : l'équipe souffle, recharge et repart
+function retourAuCalme() {
+  const m = s.mission;
+  if (!m || m.calme || !enCalme()) return;
+  m.calme = true;
+  walkClose();
+  s.effects = [];
+  s.pending = [];
+  s.ap = actionsTour(s.turn);
+  for (const u of live(m.camp)) {
+    Object.assign(u, { watch: null, loaded: true, blind: 0, tase: 0, taseMove: false });
+    delete u.epuise;
+  }
+  log('Plus personne en alerte.');
+}
+// cases où un groupe qui dort verrait un agent
+function casesVues() {
+  const out = new Set();
+  for (const u of guetteurs())
+    for (let y = u.y - VUE_GUET; y <= u.y + VUE_GUET; y++)
+      for (let x = u.x - VUE_GUET; x <= u.x + VUE_GUET; x++) if (!out.has(key(x, y)) && !solid(x, y) && repere(u, { x, y })) out.add(key(x, y));
+  return out;
+}
+const evite = (x, y) => !!piegeContre(s.mission?.camp, x, y) || effect(x, y, 'fire');
+// Chemin du meneur vers la case touchée, ou la plus proche où l'on peut aller. Il contourne ce que l'ennemi voit ;
+// s'il n'y a pas d'autre passage, il s'arrête juste avant (`arret`), sauf si la case touchée est elle-même vue.
+function cheminEquipe(u, p, vues = casesVues()) {
+  const cout = new Map([[key(u.x, u.y), 0]]),
+    avant = new Map(),
+    files = [[{ x: u.x, y: u.y }]];
+  let but = { x: u.x, y: u.y };
+  for (let n = 0; n < files.length; n++)
+    for (const q of files[n] || []) {
+      const k = key(q.x, q.y);
+      if (cout.get(k) !== n) continue;
+      if (man(q, p) < man(but, p)) but = q;
+      for (const [dx, dy] of orth) {
+        const x = q.x + dx,
+          y = q.y + dy,
+          k2 = key(x, y),
+          v = at(x, y);
+        if (solid(x, y) || blocked(q.x, q.y, x, y) || evite(x, y) || (v && v.t !== u.t)) continue;
+        const c = n + (vues.has(k2) ? 60 : 1);
+        if (c >= (cout.get(k2) ?? Infinity)) continue;
+        cout.set(k2, c);
+        avant.set(k2, q);
+        (files[c] ||= []).push({ x, y });
+      }
+    }
+  const chemin = [];
+  for (let q = but; q && (q.x !== u.x || q.y !== u.y); q = avant.get(key(q.x, q.y))) chemin.unshift(q);
+  if (s.units.some(v => v.aTerre && v.x === but.x && v.y === but.y)) chemin.pop(); // à côté d'un agent à terre, pour le relever
+  const rouge = vues.has(key(p.x, p.y)) ? -1 : chemin.findIndex(q => vues.has(key(q.x, q.y)));
+  return { chemin: rouge < 0 ? chemin : chemin.slice(0, rouge), arret: rouge >= 0 };
+}
+// Un pas de l'équipe : le meneur va en q, les autres se rapprochent de lui sans se montrer. Rend [[unité, case]…].
+function pasEquipe(u, q, vues) {
+  const pas = [[u, q]],
+    pris = new Set(s.units.filter(alive).map(v => key(v.x, v.y))),
+    devant = at(q.x, q.y, u.id);
+  if (devant) pas.push([devant, { x: u.x, y: u.y }]);
+  else pris.delete(key(u.x, u.y));
+  pris.add(key(q.x, q.y));
+  const loin = routeDistances([q]),
+    d = v => loin.get(key(v.x, v.y)) ?? 999;
+  for (const v of live(u.t).filter(v => v !== u && v !== devant).sort((a, b) => d(a) - d(b))) {
+    if (d(v) <= 2) continue;
+    const c = orth.map(([dx, dy]) => ({ x: v.x + dx, y: v.y + dy })).filter(c => d(c) < d(v) && !blocked(v.x, v.y, c.x, c.y) && !pris.has(key(c.x, c.y)) && !evite(c.x, c.y) && !vues.has(key(c.x, c.y)))[0];
+    if (!c) continue;
+    pris.delete(key(v.x, v.y));
+    pris.add(key(c.x, c.y));
+    pas.push([v, c]);
+  }
+  return pas;
+}
+function avancerEquipe(pas) {
+  walkClose();
+  for (const [v, c] of pas) Object.assign(v, c);
+  // personne ne reste sur la case d'un agent à terre : il faut qu'elle soit libre pour le relever
+  if (enCalme())
+    for (const v of live(s.mission.camp).filter(v => s.units.some(o => o.aTerre && o.x === v.x && o.y === v.y))) {
+      const c = [...routeDistances([v]).keys()].map(k => k.split(',').map(Number)).find(([x, y]) => !solid(x, y) && !at(x, y) && !evite(x, y) && !s.units.some(o => o.aTerre && o.x === x && o.y === y));
+      if (c) Object.assign(v, { x: c[0], y: c[1] });
+    }
+  reperage();
+  check();
+}
+// SALLES (25 décembre, à l'essai) : `mission.salles`, un bâtiment fait de petites cartes entières, reliées par des portes.
+//  salle : { nom, x, y (place sur le plan), carte, ennemis: [unités avec leur case], etat? }. `mission.ici` : la salle
+//  jouée ; `carte` et `s.units` sont toujours ceux de cette salle. Deux salles voisines sur le plan ont une porte de
+//  deux cases au milieu de leur mur commun.
+//  Une porte se passe au calme seulement, tous ensemble, sans laisser un agent à terre. Entrer dans une salle gardée
+//  lance le combat, et le joueur commence. Blessures, armures, objets et capacités suivent l'équipe ; une salle quittée
+//  reste comme on l'a laissée.
+function portesSalle() {
+  const m = s?.mission;
+  if (!m?.salles) return [];
+  const { w, h } = m.carte,
+    ici = m.salles[m.ici];
+  return m.salles.flatMap((salle, vers) => {
+    const dx = salle.x - ici.x,
+      dy = salle.y - ici.y;
+    if (Math.abs(dx) + Math.abs(dy) !== 1) return [];
+    const cases = [0, 1].map(i => (dx ? { x: dx > 0 ? w - 1 : 0, y: h / 2 - 1 + i } : { x: w / 2 - 1 + i, y: dy > 0 ? h - 1 : 0 }));
+    return [{ vers, dx, dy, cases }];
+  });
+}
+// BOMBE (25 décembre, à l'essai) : un point `genre: 'bombe'` avec un `site` (rectangle au sol). Un agent la pose sur une case
+//  du site. L'alarme sonne alors : les gardes de `mission.vagues` arrivent, un groupe tout de suite, les suivants à chaque
+//  tour. Elle explose au début du 3e tour qui suit. Si un garde est à côté d'elle (`mission.zone`, 3 × 3) sans aucun
+//  agent au début du tour du joueur, il la désamorce : il faut la reposer.
+const DUREE_BOMBE = 3;
+function poserBombe(u, q) {
+  const m = s.mission,
+    calme = enCalme();
+  q.fait = true;
+  m.bombe = { x: u.x, y: u.y, reste: DUREE_BOMBE };
+  const x = Math.max(0, u.x - 1),
+    y = Math.max(0, u.y - 1);
+  m.zone = { x, y, w: Math.min(m.carte.w, u.x + 2) - x, h: Math.min(m.carte.h, u.y + 2) - y };
+  m.tenue = m.perdue = 0;
+  (m.vagues || []).forEach((v, i) => m.renforts.push({ ...v, tour: m.tour + i }));
+  m.vagues = [];
+  log('Bombe posée. L’alarme sonne.');
+  arriverRenforts();
+  if (calme) debutCombat();
+}
+function minuterBombe() {
+  const m = s.mission;
+  if (!m.bombe) return;
+  if (!m.perdue) {
+    m.bombe.reste--;
+    if (m.bombe.reste <= 0) animate(m.bombe, m.bombe, 'fire', 'BOUM');
+    return;
+  }
+  animate(m.bombe, m.bombe, 'rpg', 'DÉSAMORCÉE');
+  log('Bombe désamorcée. Il faut la reposer.');
+  m.points.find(p => p.genre === 'bombe').fait = false;
+  m.bombe = m.zone = null;
+}
+const porteEn = p => portesSalle().find(d => d.cases.some(c => c.x === p.x && c.y === p.y));
+const aRelever = () => s.units.find(u => u.t === s.mission.camp && u.aTerre);
+function installerSalle(i) {
+  const m = s.mission,
+    salle = m.salles[i],
+    e = salle.etat;
+  m.ici = i;
+  m.carte = salle.carte;
+  s.walls = e?.walls || mursDepuis(m.carte.segments);
+  s.crates = e?.crates || [...m.carte.caisses, ...m.carte.vehicules.flatMap(v => v.cells)];
+  s.drops = e?.drops || [];
+  s.pieges = e?.pieges || [];
+  s.posees = e?.posees || [];
+  s.effects = [];
+  s.pending = [];
+  for (const p of m.points || []) Object.assign(p, p.salle === i ? { x: p.la[0], y: p.la[1] } : { x: -9, y: -9 });
+  const gardes = e ? e.units : salle.ennemis.map(o => uniteMission(m.ia, ++m.numero, o));
+  if (!e) for (const u of gardes) rpg()?.preparer(u);
+  salle.vue = true;
+  delete salle.etat;
+  s.units.push(...gardes);
+}
+function passerPorte(porte) {
+  const m = s.mission;
+  if (!enCalme() || !porte || aRelever()) return false;
+  const equipe = s.units.filter(u => u.t === m.camp),
+    meneur = current(),
+    ordre = equipe.filter(alive).sort((a, b) => (b === meneur) - (a === meneur));
+  walkClose();
+  m.salles[m.ici].etat = { walls: s.walls, crates: s.crates, drops: s.drops, pieges: s.pieges, posees: s.posees, units: s.units.filter(u => u.t !== m.camp) };
+  for (const u of equipe) Object.assign(u, { x: -9, y: -9 });
+  s.units = equipe;
+  m.zones.joueur = []; // la zone de départ n'existe que dans la première salle
+  installerSalle(porte.vers);
+  const seuil = portesSalle().find(d => d.dx === -porte.dx && d.dy === -porte.dy).cases,
+    places = [...routeDistances(seuil).keys()].map(k => k.split(',').map(Number)).filter(([x, y]) => !at(x, y) && !evite(x, y));
+  ordre.forEach((u, i) => Object.assign(u, { x: places[i][0], y: places[i][1] }));
+  log('Salle : ' + m.salles[m.ici].nom + '.');
+  if (!enCalme()) debutCombat();
+  check();
+  return true;
 }
 function verifierMission() {
   const m = s.mission;
@@ -2135,7 +2770,14 @@ function debutTourMission() {
     m.tenue = dans(m.camp) && !dans(m.ia) ? (m.tenue || 0) + 1 : 0;
     m.perdue = dans(m.ia) && !dans(m.camp) ? (m.perdue || 0) + 1 : 0;
   }
-  const vide = !humans(m.ia).some(alive);
+  minuterBombe();
+  if (m.bombe?.reste <= 0) return check();
+  arriverRenforts();
+  check();
+}
+function arriverRenforts() {
+  const m = s.mission,
+    vide = !humans(m.ia).some(alive);
   let avance = vide && !m.renforts.some(r => r.tour <= m.tour);
   const reste = [];
   for (const r of m.renforts) {
@@ -2147,7 +2789,11 @@ function debutTourMission() {
     const unites = [...r.unites];
     let arrives = 0;
     while (unites.length && humans(m.ia).filter(alive).length < MISSION_MAX_ENNEMIS) {
-      const p = placesZones(r.zones || m.zones.ennemi)[0];
+      const places = placesZones(r.zones || m.zones.ennemi),
+        pres = p => Math.min(...live(m.camp).map(u => man(u, p)));
+      // `loin` : jamais au milieu de l'équipe, mais par la porte la plus éloignée d'elle
+      const portes = r.loin ? places.filter(p => r.zones.some(z => inZone(z, p.x, p.y))).sort((a, b) => pres(b) - pres(a)) : [];
+      const p = portes[0] || places[0];
       if (!p) break;
       const u = uniteMission(m.ia, ++m.numero, { ...unites.shift(), ...p });
       rpg()?.preparer(u);
@@ -2158,5 +2804,4 @@ function debutTourMission() {
     if (unites.length) reste.push({ ...r, tour: m.tour + 1, unites });
   }
   m.renforts = reste;
-  check();
 }

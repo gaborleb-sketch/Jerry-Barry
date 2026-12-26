@@ -35,12 +35,16 @@ const Laboratoire = (() => {
     i.onchange = () => f(type === 'number' ? Number(i.value) : i.value);
     return i;
   }
-  function neuf() {
-    L = Campagne.creer({ sansTutoriel: true, preset: 'experimentale', graine: 7 });
+  function campagneEssai() {
+    const L = Campagne.creer({ sansTutoriel: true, preset: 'experimentale', graine: 7 });
     Object.assign(L, { essai: true, budget: 100000 });
     L.agents = [];
     for (const id of ['berserker', 'medecin', 'titan', 'commandant', 'predateur']) Campagne.inscrire(L, Archetypes.construire(L, id).agent);
     L.escouade = L.agents.map(a => a.id);
+    return L;
+  }
+  function neuf() {
+    L = campagneEssai();
     photo = null;
   }
   function ouvrir() {
@@ -357,5 +361,5 @@ const Laboratoire = (() => {
     QG.cadre('Règles et réglages', contenu);
   }
   const equilibre = () => reglages(L, null);
-  return { ouvrir, reglages, noter: l => (dernier = [...l]), get campagne() { return L; } };
+  return { campagneEssai, ouvrir, reglages, noter: l => (dernier = [...l]), get campagne() { return L; } };
 })();

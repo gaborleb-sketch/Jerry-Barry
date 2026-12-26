@@ -189,3 +189,95 @@ La rubrique Équipements regroupe visuellement les armures, les accessoires et l
 - **Ce qui ne bouge pas :** murs, portes, véhicules, sites, mallette, et les distances entre eux.
 - **Ce qui change :** trois caisses du bord disparaissent ; la zone de départ de la défense près de A descend d'une case, celle de l'attaque près de A se décale d'une case vers la gauche. Toujours 16 cases par camp.
 - **À décider par Gabin après essai :** garder le choix, passer tout le monde en 15 × 15, ou revenir en arrière. L'équilibre attaque / défense n'a pas été mesuré.
+
+## 25 décembre 2026 — La caméra devient un réglage
+
+- **Avis de Gabin après essai :** la caméra est « un peu galère ». Elle reste possible, mais comme réglage.
+- **« Entière » par défaut** : le plateau s'affiche en entier, comme avant. « Rapprochée » se choisit dans le menu de partie, et le téléphone s'en souvient.
+- **En vue rapprochée :** un doigt joue, deux doigts regardent, la mini-carte montre tout le monde, une flèche signale un ennemi hors de vue qui peut tirer.
+
+## 25 décembre 2026 — Très grande carte : marcher ensemble, se battre par morceaux (en test)
+
+- **Demande de Gabin :** voir ce que donnerait une carte beaucoup plus grande pour l'histoire.
+- **On ne traverse pas 36 cases agent par agent.** Tant que personne ne t'a vu, un toucher fait marcher toute l'équipe et rien ne coûte d'action.
+- **Les ennemis attendent en groupes.** Un seul groupe se bat à la fois, sauf si un tir en réveille un autre. Le combat garde donc sa taille habituelle.
+- **Pas de surprise :** les cases vues par l'ennemi sont rouges, l'équipe s'arrête avant d'y entrer, et tu joues en premier si tu es repéré.
+- **On ne conduit pas la caméra :** elle suit l'équipe, puis se cale sur le combat.
+
+## 25 décembre 2026 — Bâtiment en salles : une salle, un écran (en test)
+
+- **Demande de Gabin :** ne pas voir tout le terrain lui paraît étrange. Essayer des salles de 12 × 12 et de 10 × 10 reliées par des portes.
+- **Une salle tient toujours entière à l'écran**, donc pas de caméra. Un grand lieu est fait de plusieurs salles.
+- **On passe une porte tous ensemble, au calme seulement.** Portes fermées tant qu'il reste un garde, et on ne laisse pas un agent à terre.
+- **Le joueur commence** en entrant dans une salle gardée, et les gardes sont placés loin des portes.
+- **Le plan annonce les gardes et les objectifs :** choisir son chemin est une vraie décision. Par le hall, c'est court mais gardé ; par la réserve, plus long avec de petits combats.
+- **Blessures, armures et objets suivent l'équipe.** Une salle quittée reste comme on l'a laissée.
+- **À décider par Gabin après essai :** 12 × 12 ou 10 × 10, et salles ou très grande carte.
+
+## 25 décembre 2026 — Règles pour dessiner une carte de combat (en test)
+
+- **Demande de Gabin :** se renseigner sur les bonnes cartes d'escarmouche, puis refaire les salles autour d'une bombe à poser, avec un centre qui compte et des points d'intérêt, en 12 × 12 et en 10 × 10.
+- **Sources :** surtout Counter-Strike (wiki de Valve) et les jeux de figurines (Goonhammer), lues par extraits. Peu de choses existent sur le tour par tour : les règles ci-dessous sont une adaptation.
+- **Un centre qui compte :** il coupe la vue, et c'est là que se trouve ce qu'il y a à prendre.
+- **Toujours deux chemins séparés au moins** entre deux portes, et entre une porte et l'objectif. Aucune case ne suffit à tout bloquer.
+- **Pas de longue ligne droite à découvert :** 8 cases au plus en 12 × 12, 6 en 10 × 10.
+- **Un abri près de chaque porte**, et des abris au centre qui protègent d'un côté, jamais de tous.
+- **Le site de la bombe a deux portes, plus un accès réservé aux renforts.** Il est dessiné au sol.
+- **Poser la bombe ne finit pas la mission :** l'attaquant devient défenseur pendant 3 tours. Les renforts entrent par la porte la plus éloignée de l'équipe.
+- **Le détour rapporte :** le hall est court mais le plus gardé ; l'autre chemin donne gilets, soins et alarme coupée.
+
+## 25 décembre 2026 — Cartes d'essai du 1 contre 1 et éditeur de terrain (en test)
+
+- **Demande de Gabin :** avant de refaire les cartes de l'histoire, des cartes d'essai pour le 1 contre 1 contre le bot ; puis pouvoir construire son propre terrain.
+- **Deux plans, deux tailles :** le Carrefour (les sites en vis-à-vis, le centre entre les deux) et les Trois Voies (l'attaque d'un côté, la défense de l'autre, trois couloirs). Le Hangar ne change pas.
+- **L'équilibre se mesure :** le bot joue contre lui-même. Une première version donnait 23 à 36 % des manches à l'attaque, parce que la défense partait à une case des sites. En la reculant à 3 ou 4 pas, on arrive entre 52 et 65 %.
+- **Repères retenus :** attaque à 5 à 7 pas de son site, défense à 3 ou 4, au moins 6 pas entre les camps, et les départs ne se voient pas.
+- **Un terrain de joueur est libre mais jouable :** sites, départs et mallette existent toujours, on ne fait que les déplacer. Rien ne se chevauche et tout est accessible, sinon la partie ne se lance pas. Le reste (équilibre, lignes de vue) est laissé au joueur, l'éditeur donne seulement les distances.
+- **Barry reçoit le plan entier** à chaque tour au lieu d'être entraîné sur une carte : il calcule ses chemins sur le terrain qu'on lui donne.
+
+## 25 décembre 2026 — La Place : une carte ouverte, un seul départ par camp (en test)
+
+- **Avis de Gabin sur le Carrefour et les Trois Voies :** le milieu libre lui plaît, mais c'est trop fermé. Il veut un seul départ par camp, face à face, pour que rien n'indique vers quel site on va.
+- **Précision de Gabin :** les départs sont dans deux coins opposés, l'attaque en haut à gauche, la défense en bas à droite. Deux premières versions (haut et bas, puis gauche et droite) ont été remplacées.
+- **Miroir exact le long de la diagonale :** A et B, vers les deux autres coins, sont à la même distance de chaque départ. Un nombre impair de cases (13 ou 11) met la mallette pile au centre.
+- **Aucun mur :** des caisses seulement, un véhicule casserait le miroir. Elles coupent aussi les diagonales entre les départs, pour qu'aucun tir à longue portée ne parte dès le début.
+
+## 25 décembre 2026 — Drapeaux et armure du milieu (en test)
+
+- **Demande de Gabin :** une raison de rester au milieu, avec une armure à la place de la mallette, et une deuxième façon de gagner : un drapeau dans un des départs de chaque camp, à ramener dans un des siens. Barry difficile doit savoir y jouer. L'essai se fait sur sa carte, Terrain 1.
+- **Le drapeau gagne la manche, pas le match :** comme la bombe. À confirmer par Gabin.
+- **Gestes :** voler et sauver un drapeau ne coûte pas d'action, il suffit de passer dessus. Un chien ne peut pas. Porteur mort, drapeau à terre.
+- **L'armure revient**, sinon le milieu ne servirait qu'une fois, comme la mallette. Un délai de 6 tours au lieu de 3 a été essayé : il n'équilibre pas mieux, on garde 3.
+- **Le risque de drapeau se compte à part dans le bot :** au début, il s'ajoutait à la note de la position. Avec la bombe posée, cette note était déjà au maximum, et Barry laissait rentrer un voleur qu'il pouvait abattre. Maintenant ce risque réduit la note finale. Au placement, il laisse aussi quelqu'un dans le départ où est son drapeau.
+- **Facile et Normal n'y jouent pas :** Normal est gelé, et Facile ne verrait pas les drapeaux. Mieux vaut l'interdire que laisser gagner sans adversaire.
+
+## 26 décembre 2026 — Le drapeau devient une option, l'armure du milieu est abandonnée
+
+- **Décision de Gabin :** la partie normale reste avec la bombe et la mallette. Le drapeau sera peut-être une condition de victoire dans l'histoire, ou une possibilité dans les réglages du début de partie.
+- **Fait :** le réglage « Drapeaux » reste, coupé par défaut partout. L'armure n'est plus proposée. Son code reste inactif dans les règles, il ne change rien aux parties.
+
+## 26 décembre 2026 — Poser ses objets avant la manche, à tour de rôle (à l'essai)
+
+- **Demande de Gabin :** pouvoir poser dans sa moitié du terrain, avant la manche, tout ce qui se pose : mines, barbelés, caisses.
+- **Décision de Gabin, après un premier essai où la pose était cachée :** les camps posent chacun leur tour, et chacun voit ce que l'autre pose.
+- **Choix faits pour l'essai :** un objet à la fois, l'attaque commence, un objet posé ne se reprend pas, on peut garder le reste. Les agents se placent après, en secret. La pose ne coûte aucune action. La campagne n'est pas concernée.
+
+## 26 décembre 2026 — Poser partout sauf chez l'adversaire, et essai d'un terrain en hauteur
+
+- **Décision de Gabin :** poser dans sa seule moitié gênait surtout son propre camp. Chacun pose maintenant partout, sauf dans les 5 premières lignes de l'adversaire. Cela remplace la règle « sa moitié ».
+- **Choix fait pour l'essai :** quand les départs adverses ne sont pas tous sur le même bord (haut ou bas), les 5 lignes n'ont pas de sens ; on interdit alors les cases proches de ses départs.
+- **Demande de Gabin :** regarder ce que donnerait un terrain en hauteur.
+- **Choix faits pour l'essai :** une carte à part, la butte, une case de portée en plus d'en haut, montée par deux rampes. À garder, changer ou retirer après essai.
+- **Décision de Gabin, le même jour :** des escaliers aussi sur les côtés de la butte, et des buttes et escaliers à poser dans l'éditeur de terrain.
+
+## 26 décembre 2026 — Les objets restent d'une manche à l'autre et avantagent leur camp (à l'essai)
+
+- **Demandes de Gabin :** les caisses et barbelés posés restent aux manches suivantes ; les barbelés avantagent celui qui les a mis ; Barry s'équipe pour les enlever quand il en voit beaucoup.
+- **Choix faits pour l'essai :** la règle vaut aussi pour les mines. Un piège ne touche que le camp d'en face. Le terrain n'est pas retourné, les équipes changent de bout ; la règle des 5 lignes s'applique de nouveau à chaque manche, donc un objet trop près du nouveau départ adverse est retiré, sans remboursement. Les caisses et véhicules du décor détruits reviennent à chaque manche.
+
+## 26 décembre 2026 — Types d'obstacles : trous et boue (à l'essai)
+
+- **Demande de Gabin :** des obstacles distingués par couleur, comme dans les jeux Star Wars, et des terrains difficiles, à mettre dans l'éditeur.
+- **Choix :** rouge = mur (ni passer ni tirer, indestructible) ; jaune = caisse, véhicule (ni passer ni tirer, destructible) ; violet = trou (pas passer, tirer oui, indestructible) ; boue = passer en comptant double.
+- **Les couleurs restent dans l'éditeur et les règles.** Sur le plateau, le rouge et le bleu désignent déjà les camps : là, c'est le dessin qui fait reconnaître l'obstacle.
+- **À décider plus tard :** buisson (on y entre, il cache), vitre (on voit, un tir la casse), barbelés qui arrêtent l'agent.

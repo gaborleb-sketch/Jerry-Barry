@@ -14,7 +14,7 @@ impl Niveau for Difficile {
   fn acheter(s: &State, me: u8, style: &econ::Style) -> (Vec<(usize, u8)>, String) { econ::shop(s, me, style) }
   fn deployer(s: &State, me: u8, plan: &mut ai::Plan, graine: u64, memoire: &[f32; 2]) -> Vec<(usize, usize, i32)> { econ::deploy(s, me, plan, graine, memoire) }
   fn site_proche(s: &State, x: i32, y: i32) -> usize {
-    let maps = [ai::route(s, 1000), ai::route(s, 1001)];
+    let maps = [ai::route(s, 1000, s.attack), ai::route(s, 1001, s.attack)];
     if ai::rd(&maps[0], x, y) <= ai::rd(&maps[1], x, y) { 0 } else { 1 }
   }
   fn jouer(s: &State, plan: &mut ai::Plan, graine: u64, r: &Reflexion) -> (Vec<Act>, f32, usize, String) {

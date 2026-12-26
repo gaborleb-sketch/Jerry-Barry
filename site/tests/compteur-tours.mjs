@@ -25,6 +25,19 @@ function partie(options, unites, reglages = {}) {
   const chemins = o => partie(o, [['J1', 1, 7], ['B1', 15, 7]]).legalPaths('B1').map(p => p.at(-1));
   T('plateau 15 : on ne marche pas sur le bord retiré', chemins({ taille: 15 }).every(p => p.x <= 15) && chemins(null).some(p => p.x === 16));
 }
+// Cartes d'essai (dessin vérifié par cerveau/js/test-cartes.cjs) : le serveur des salons les joue aussi.
+for (const [carte, bord, taille] of [['carrefour12', 2, 12], ['carrefour10', 3, 10], ['voies12', 2, 12], ['voies10', 3, 10], ['place13', 2, 13], ['place11', 3, 11], ['terrain1', 1, 15]]) {
+  const st = game(null, { carte }).get(), dedans = p => [p.x, p.y].every(v => v >= bord && v < bord + taille);
+  T(`${carte} : la partie retient sa carte et ses agents sont dessus`, st.carte === carte && st.units.every(u => u.x < 0 || dedans(u)));
+  T(`${carte} : on ne sort pas du plateau`, partie({ carte }, [['J1', bord, 9], ['B1', bord + taille - 1, 9]]).legalPaths('B1').every(p => p.every(dedans)));
+}
+{
+  const da = game(null, { carte: 'terrain1', drapeau: true, armure: true }).get(), sans = game(null, { carte: 'terrain1' }).get();
+  T('drapeaux et armure (en test) : posés par le serveur', !!da.drapeaux?.J && !!da.drapeaux?.B && da.armureMilieu === 0 && da.brief === false);
+  T('sans ces réglages : aucune trace dans la partie', !sans.test && !sans.drapeaux && !('armureMilieu' in sans) && sans.brief === true);
+  T('réglage mal écrit : ignoré', !game(null, { drapeau: 'oui', armure: 1 }).get().test);
+}
+T('carte inconnue : le Hangar', game(null, { carte: 'toString' }).get().carte === undefined);
 // Un vrai tour : deux déplacements d'une case (aucune action spéciale).
 function tour(g) {
   const t = g.get().turn;

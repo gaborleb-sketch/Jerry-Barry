@@ -24,16 +24,16 @@ fn bfs(s: &State, goals: &[usize]) -> Box<[u8; 289]> {
   }
   d
 }
-thread_local! { static ROUTES: RefCell<HashMap<([u64; 5], u16), std::rc::Rc<[u8; 289]>>> = RefCell::new(HashMap::new()); }
+thread_local! { static ROUTES: RefCell<HashMap<([u64; 5], u32), std::rc::Rc<[u8; 289]>>> = RefCell::new(HashMap::new()); }
 /// Distances vers un site (goal 1000 = A, 1001 = B) ou vers une case.
 pub fn route(s: &State, goal: u16) -> std::rc::Rc<[u8; 289]> {
   ROUTES.with(|r| {
     let mut r = r.borrow_mut();
-    if let Some(m) = r.get(&(s.crates.0, goal)) { return m.clone() }
+    if let Some(m) = r.get(&(s.crates.0, goal as u32 + 2000 * numero_carte() as u32)) { return m.clone() }
     if r.len() > 4000 { r.clear() }
     let goals: Vec<usize> = if goal >= 1000 { (0..289).filter(|&i| site((i % 17) as i32, (i / 17) as i32) == SITES[(goal - 1000) as usize]).collect() } else { vec![goal as usize] };
     let m: std::rc::Rc<[u8; 289]> = std::rc::Rc::new(*bfs(s, &goals));
-    r.insert((s.crates.0, goal), m.clone());
+    r.insert((s.crates.0, goal as u32 + 2000 * numero_carte() as u32), m.clone());
     m
   })
 }

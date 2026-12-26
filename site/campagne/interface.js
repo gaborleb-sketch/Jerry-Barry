@@ -140,11 +140,22 @@ const QG = (() => {
           entree('Nouvelle campagne', 'Choisir sa faction et sa difficulté', creation, false, derniere ? '' : 'principal'),
           entree('Charger une partie', parties.length ? pluriel(parties.length, 'sauvegarde') : 'Aucune sauvegarde', chargement, !parties.length),
           entree('Campagne de démonstration', 'Une base déjà bien remplie, pour tout essayer sans attendre', () => ouvrir(Demonstration.creer())),
+          entree('Très grande carte (essai)', 'Une mission sur 36 cases par 30, avec des groupes ennemis à éviter ou à surprendre', () => essayer(Missions.grande())),
+          entree('Bâtiment en salles de 12 × 12 (essai)', 'Pose la bombe et tiens 3 tours. Six salles entières à l’écran, tu choisis ton chemin', () => essayer(Missions.batiment(12))),
+          entree('Bâtiment en salles de 10 × 10 (essai)', 'Le même bâtiment en plus serré, avec des cases plus grandes', () => essayer(Missions.batiment(10))),
           entree('Laboratoire', 'Créer des agents et tester des combats, sans toucher aux sauvegardes', () => Laboratoire.ouvrir()),
           bouton('Retour à l’accueil', () => accueil.choix(), 'discret')
         )
       )
     );
+  }
+  // missions d'essai (très grande carte, salles), avec l'escouade du laboratoire ; rien n'est enregistré
+  const retourEssai = () => (c?.grande ? menuCampagne() : Laboratoire.ouvrir());
+  function essayer(m) {
+    c = Laboratoire.campagneEssai();
+    c.grande = true;
+    c.tableau = [m];
+    lancer(m.id);
   }
   function chargement() {
     const lignes = magasin.liste().map(p => {
@@ -288,6 +299,8 @@ const QG = (() => {
   function lancer(id) {
     nettoyerCombat();
     if (!Campagne.partir(c, id)) return Salles.operations();
+    avisMarche = '';
+    if (s.mission.salles) nextDeploy(); // la première salle est vide : rien à placer
     sauver();
     entrerCombat();
   }
@@ -301,7 +314,7 @@ const QG = (() => {
     nettoyerCombat();
     s = null;
     $('app').replaceChildren();
-    if (c?.essai) return Laboratoire.ouvrir();
+    if (c?.essai) return retourEssai();
     menuCampagne();
   }
   // Conseils de la première mission, un à la fois, au moment où ils servent.
@@ -349,7 +362,7 @@ const QG = (() => {
   }
   const RAISONS = {
     'ennemis éliminés': 'Tous les ennemis sont éliminés.', 'escouade éliminée': 'Ton escouade est hors de combat.', 'évacuation': 'Objectif rempli, tout le monde est rentré.', repli: 'L’escouade s’est repliée sans remplir l’objectif.',
-    'zone tenue': 'La zone est à toi.', 'zone perdue': 'La zone est tombée.', tenir: 'La position a tenu.', 'objectifs remplis': 'Tous les objectifs sont remplis.', 'otage perdu': 'L’otage n’a pas survécu.'
+    'zone tenue': 'La zone est à toi.', 'zone perdue': 'La zone est tombée.', tenir: 'La position a tenu.', 'objectifs remplis': 'Tous les objectifs sont remplis.', 'bombe explosée': 'La bombe a sauté.', 'otage perdu': 'L’otage n’a pas survécu.'
   };
   const SORT = { vivant: '', recupere: 'Récupéré au sol', perdu: 'Mort', rapatrie: 'Rapatrié, équipement perdu' };
   // Le bilan est calculé puis appliqué et enregistré tout de suite, une seule fois : l'animation n'est qu'un affichage.
@@ -429,7 +442,7 @@ const QG = (() => {
         b.butin && h('p.butin', 'Butin rapporté : ' + Campagne.nomPiece(b.butin) + (b.butin.mod ? '. ' + Effets.texte(MODIFS[b.butin.mod]).join(' ') : '') + ' Il t’attend au stock.'),
         r.liens.length > 0 && h('ul.nouveauxLiens', ...r.liens.map(l => h('li' + (RELATIONS[l.type].bon ? '.bon' : ''), h('b', RELATIONS[l.type].titre || RELATIONS[l.type].nom), l.texte))),
         r.notes.length > 0 && h('p.note', 'Pendant ce temps à la base : ' + r.notes.join(' ')),
-        bouton(essai ? 'Retour au laboratoire' : 'Retour à la base', () => (essai ? Laboratoire.ouvrir() : Salles.base()), 'principal grand')
+        bouton(c.grande ? 'Retour au menu' : essai ? 'Retour au laboratoire' : 'Retour à la base', () => (essai ? retourEssai() : Salles.base()), 'principal grand')
       )
     );
     const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -445,12 +458,148 @@ const QG = (() => {
   return { menu: menuCampagne, sauver, habiller, quitterCombat, texteNouveau, cadre, lancer, bouton, euros, pluriel, ouvrir, poser, entrerCombat, nettoyerCombat, entete, dire: x => void (avis = x || ''), get campagne() { return c; } };
 })();
 
-// sol d'une carte de mission : dalles, sans image à charger
-function solMission({ w, h: haut }) {
+// terrain en hauteur : dessus clair, bord sombre, ombre du côté bas ; les marches s'éclaircissent vers le haut
+function dessinButtes(hauteurs, escaliers, b) {
+  const tous = [...hauteurs].map(k => k.split(',').map(Number)), haut = (x, y) => hauteurs.has(key(x, y)), carre = (x, y, w, h, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
+  const P = v => (v - b) * 100, bas = tous.filter(([x, y]) => !haut(x, y + 1));
+  const marches = [...escaliers].map(k => {
+    const [x, y] = k.split(',').map(Number), [dx, dy] = [[0, -1], [0, 1], [-1, 0], [1, 0]].find(([u, v]) => haut(x + u, y + v)) || [0, -1];
+    return ['#8a8f86', '#a3a89f', '#bcc1b7', '#d5d9cf'].map((c, i) => {
+      const r = dy ? [P(x) + 8, P(y) + (dy > 0 ? i : 3 - i) * 25, 84, 25] : [P(x) + (dx > 0 ? i : 3 - i) * 25, P(y) + 8, 25, 84];
+      return `<rect x="${r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}" fill="${c}" stroke="#0b1319" stroke-width="3"/>`;
+    }).join('');
+  }).join('');
+  const bords = tous.map(([x, y]) => [[!haut(x, y - 1), 0, 0, 100, 0], [!haut(x, y + 1), 0, 100, 100, 100], [!haut(x - 1, y), 0, 0, 0, 100], [!haut(x + 1, y), 100, 0, 100, 100]].filter(l => l[0]).map(([, u, v, w, z]) => `M${P(x) + u} ${P(y) + v}L${P(x) + w} ${P(y) + z}`).join('')).join('');
+  return `<g opacity=".33">${tous.map(([x, y]) => carre(P(x) + 14, P(y) + 26, 100, 100, '#0b1319')).join('')}</g>${bas.map(([x, y]) => carre(P(x), P(y) + 100, 100, 16, '#6f746c')).join('')}${marches}${tous.map(([x, y]) => carre(P(x) - 0.5, P(y) - 0.5, 101, 101, '#e4e7de')).join('')}<path d="${bords}" stroke="#0b1319" stroke-width="9" stroke-linecap="square"/>`;
+}
+// trous : fond sombre et paroi claire en haut, pour la profondeur ; boue : tache brune et flaques
+function dessinCreux(cases, b, boue) {
+  const l = [...cases].map(k => k.split(',').map(Number)), a = (x, y) => cases.has(key(x, y)), P = v => (v - b) * 100;
+  const rect = (x, y, w, h, c, r = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"${r ? ` rx="${r}"` : ''}/>`;
+  if (boue) return l.map(([x, y]) => rect(P(x) + 3, P(y) + 3, 94, 94, '#6d5439', 26)
+    + (a(x + 1, y) ? rect(P(x) + 50, P(y) + 3, 100, 94, '#6d5439') : '') + (a(x, y + 1) ? rect(P(x) + 3, P(y) + 50, 94, 100, '#6d5439') : '')).join('')
+    + l.map(([x, y]) => { const s = (x * 7 + y * 13) % 3; return [[30 + s * 6, 32, 20, 8], [66 - s * 5, 58, 24, 9], [34 + s * 9, 80, 15, 6]].map(([u, v, w, h]) => `<ellipse cx="${P(x) + u}" cy="${P(y) + v}" rx="${w}" ry="${h}" fill="#4b3826"/><path d="M${P(x) + u - w * 0.6} ${P(y) + v - h * 0.4}h${w * 0.7}" stroke="#a58a68" stroke-width="3"/>`).join(''); }).join('');
+  const bords = l.map(([x, y]) => [[!a(x, y - 1), 0, 0, 100, 0], [!a(x, y + 1), 0, 100, 100, 100], [!a(x - 1, y), 0, 0, 0, 100], [!a(x + 1, y), 100, 0, 100, 100]].filter(c => c[0]).map(([, u, v, w, z]) => `M${P(x) + u} ${P(y) + v}L${P(x) + w} ${P(y) + z}`).join('')).join('');
+  return l.map(([x, y]) => rect(P(x) - 0.5, P(y) - 0.5, 101, 101, '#0b1319')).join('')
+    + l.filter(([x, y]) => !a(x, y - 1)).map(([x, y]) => rect(P(x), P(y), 100, 26, '#5b625b') + `<path d="M${P(x) + 25} ${P(y)}v26M${P(x) + 62} ${P(y)}v26" stroke="#0b1319" stroke-width="3"/>`).join('')
+    + `<path d="${bords}" stroke="#d5d9cf" stroke-width="7" stroke-linecap="square"/>`;
+}
+// sol d'une carte de mission : dalles, sans image à charger. `sites` (cartes de l'escarmouche) : les lettres A et B peintes comme au Hangar
+function solMission({ w, h: haut, sites = {}, bord: b = 0, relief: { hauteurs, escaliers, trous, boues } = {} }) {
   const L = w * 100,
     H = haut * 100,
-    svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${L} ${H}"><defs><linearGradient id="a" x2="1" y2="1"><stop stop-color="#9a9b91"/><stop offset="1" stop-color="#777e7a"/></linearGradient><pattern id="d" width="300" height="200" patternUnits="userSpaceOnUse"><path d="M0 0H300V200H0Z" fill="none" stroke="#333d3a" stroke-width="3" opacity=".3"/><path d="M4 4H296" stroke="#ddd9c6" opacity=".35"/></pattern><radialGradient id="l"><stop stop-color="#ffe3a2" stop-opacity=".3"/><stop offset="1" stop-color="#ffe3a2" stop-opacity="0"/></radialGradient></defs><rect width="${L}" height="${H}" fill="url(#a)"/><rect width="${L}" height="${H}" fill="url(#d)"/>${[0.2, 0.5, 0.8].map(x => `<circle cx="${L * x}" cy="${H / 2}" r="${H * 0.45}" fill="url(#l)"/>`).join('')}</svg>`;
+    peints = Object.entries(sites).map(([nom, z]) => { const x = (z.x - b + z.w / 2) * 100, y = (z.y - b + z.h / 2) * 100, r = Math.min(95, z.w * 40); return `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#ac3e2c" stroke-width="12" opacity=".85"/><text x="${x}" y="${y + r * 0.48}" fill="#a73728" font-family="Arial,sans-serif" font-size="${r * 1.42}" font-weight="900" text-anchor="middle" opacity=".9">${nom}</text>`; }).join(''),
+    svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${L} ${H}"><defs><linearGradient id="a" x2="1" y2="1"><stop stop-color="#9a9b91"/><stop offset="1" stop-color="#777e7a"/></linearGradient><pattern id="d" width="300" height="200" patternUnits="userSpaceOnUse"><path d="M0 0H300V200H0Z" fill="none" stroke="#333d3a" stroke-width="3" opacity=".3"/><path d="M4 4H296" stroke="#ddd9c6" opacity=".35"/></pattern><radialGradient id="l"><stop stop-color="#ffe3a2" stop-opacity=".3"/><stop offset="1" stop-color="#ffe3a2" stop-opacity="0"/></radialGradient></defs><rect width="${L}" height="${H}" fill="url(#a)"/><rect width="${L}" height="${H}" fill="url(#d)"/>${[0.2, 0.5, 0.8].map(x => `<circle cx="${L * x}" cy="${H / 2}" r="${H * 0.45}" fill="url(#l)"/>`).join('')}${boues ? dessinCreux(boues, b, true) : ''}${trous ? dessinCreux(trous, b) : ''}${hauteurs ? dessinButtes(hauteurs, escaliers, b) : ''}${peints}</svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
+// Très grande carte, personne ne t'a vu : l'équipe marche vers la case touchée (règles : cheminEquipe, pasEquipe).
+// Une seule image du plateau pour tout le trajet, seuls les pions glissent : fluide même avec mille cases.
+let avisMarche = '',
+  avisAlerte = ''; // au premier tour d'un combat
+async function marcheEquipe(u, p) {
+  if (moving || !alive(u)) return;
+  const vues = casesVues(),
+    { chemin, arret } = cheminEquipe(u, p, vues),
+    prudence = 'Plus loin, ils te verraient. Touche une case rouge pour y aller quand même.';
+  avisMarche = arret ? prudence : '';
+  const porte = porteEn(p),
+    reste = porte && aRelever();
+  if (reste) avisMarche = `${CombatRpg.nom(reste.id)} est à terre : relève-le avant de partir.`;
+  else if (porte && !chemin.length) return changerSalle(porte);
+  if (!chemin.length) {
+    if (enCalme()) avancerEquipe([]); // libère la case d'un agent à terre
+    return render();
+  }
+  const serie = epoch;
+  Camera.partir();
+  moving = true;
+  render();
+  const board = document.querySelector('.board'),
+    caseEn = (x, y) => board.querySelector(`[data-pos="${key(x, y)}"]`),
+    fantomes = new Map();
+  for (const v of live(u.t)) {
+    const c = caseEn(v.x, v.y),
+      pion = c?.querySelector('.pawn');
+    if (!pion) continue;
+    const g = pion.cloneNode(true);
+    g.classList.add('movingPawn');
+    Object.assign(g.style, { left: c.offsetLeft + pion.offsetLeft + 'px', top: c.offsetTop + pion.offsetTop + 'px', width: pion.offsetWidth + 'px', height: pion.offsetHeight + 'px', transition: 'transform .13s linear' });
+    pion.style.visibility = 'hidden';
+    board.append(g);
+    fantomes.set(v.id, { g, x: c.offsetLeft, y: c.offsetTop });
+  }
+  board.getBoundingClientRect();
+  for (const q of chemin) {
+    const pas = pasEquipe(u, q, vues);
+    for (const [v, a] of pas) {
+      const f = fantomes.get(v.id),
+        c = caseEn(a.x, a.y);
+      if (!f || !c) continue;
+      Stick.run(f.g);
+      f.g.style.transform = `translate(${c.offsetLeft - f.x}px,${c.offsetTop - f.y}px)`;
+    }
+    Camera.suivre(q);
+    await wait(130);
+    if (serie !== epoch) return;
+    avancerEquipe(pas);
+    if (!enCalme()) break;
+  }
+  moving = false;
+  if (!enCalme()) avisAlerte = 'Repérés ! Tu joues en premier.';
+  else if (porte && !reste) return changerSalle(porte);
+  render();
+  schedule();
+}
+
+// La salle d'à côté remplace celle-ci : le plateau glisse du côté de la porte.
+async function changerSalle(porte) {
+  const ancien = document.querySelector('.boardPane>.boardShell')?.cloneNode(true),
+    serie = epoch;
+  if (!passerPorte(porte)) return render();
+  const gardes = live(s.mission.ia).length;
+  avisMarche = '';
+  avisAlerte = `${gardes} garde${gardes > 1 ? 's' : ''} ! Tu joues en premier.`;
+  mode = 'move';
+  inspected = null;
+  moving = true;
+  render();
+  const neuf = document.querySelector('.boardPane>.boardShell');
+  if (ancien && neuf && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const duree = { duration: 380, easing: 'ease-in-out' },
+      ecart = n => `translate(${n * porte.dx * 100}%,${n * porte.dy * 100}%)`;
+    ancien.classList.add('salleQuittee');
+    Object.assign(ancien.style, { left: neuf.offsetLeft + 'px', top: neuf.offsetTop + 'px', width: neuf.offsetWidth + 'px' });
+    neuf.after(ancien);
+    ancien.animate([{ transform: 'none' }, { transform: ecart(-1) }], duree);
+    await neuf.animate([{ transform: ecart(1) }, { transform: 'none' }], duree).finished.catch(() => {});
+    ancien.remove();
+  }
+  if (serie !== epoch) return;
+  moving = false;
+  render();
+  schedule();
+}
+
+// Plan du bâtiment : une salle voisine se touche, comme sa porte sur le plateau.
+function planSalles() {
+  const m = s.mission,
+    plan = el('div', '', 'planSalles'),
+    portes = portesSalle();
+  plan.style.setProperty('--n', Math.max(...m.salles.map(q => q.x)) + 1);
+  m.salles.forEach((salle, i) => {
+    const porte = portes.find(d => d.vers === i),
+      ici = i === m.ici,
+      n = ici ? live(m.ia).length : salle.etat ? salle.etat.units.filter(alive).length : salle.ennemis.length,
+      b = btn('', () => marcheEquipe(alive(current()) ? current() : live(m.camp)[0], porte.cases[0]), !porte || !enCalme() || moving, ici ? 'ici' : ''),
+      but = m.points.find(p => p.salle === i && !p.fait);
+    b.style.gridArea = `${salle.y + 1}/${salle.x + 1}`;
+    b.append(el('b', salle.nom), el('small', ici ? 'tu es ici' : n ? `${n} garde${n > 1 ? 's' : ''}` : 'personne'));
+    if (but) b.append(CombatRpg.icone(but.genre));
+    b.setAttribute('aria-label', `${salle.nom}, ${b.querySelector('small').textContent}${but ? ', ' + but.nom : ''}`);
+    plan.append(b);
+  });
+  return plan;
 }
 
 // Branchements sur la page commune. Installés en dernier : hors mission, tout passe directement à la version d'origine.

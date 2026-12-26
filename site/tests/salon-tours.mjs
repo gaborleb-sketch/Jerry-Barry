@@ -13,6 +13,11 @@ T('salon chrono rapide en tir réaliste : 3 min, mode réaliste', c1.state.clock
 const c2 = await call({ op: 'create', options: { mode: 'tours', rythme: 'moyen' } });
 T('salon compteur moyen : 30 tours', c2.state.tours === 30 && c2.state.toursMax.apres === 30 && !c2.state.realiste);
 
+// Terrain dessiné par un joueur : le salon le garde ; un terrain injouable est remplacé par le Hangar
+const plan = { nom: 'Essai', taille: 12, murs: [[4, 4, 8, 4]], caisses: ['5,5'], vehicules: [], A: [9, 1, 2, 2], B: [1, 1, 2, 2], attaque: [[1, 10, 3, 2], [8, 10, 3, 2]], defense: [[3, 0, 3, 2], [6, 0, 3, 2]], mallette: [6, 5] };
+const c3 = await call({ op: 'create', options: { mode: 'chrono', carte: JSON.stringify(plan) } }), c4 = await call({ op: 'create', options: { mode: 'chrono', carte: JSON.stringify({ ...plan, caisses: ['9,1'] }) } });
+T('salon sur un terrain dessiné', c3.state.carte === JSON.stringify(plan) && c3.state.crates.join() === '7,7');
+T('salon : terrain injouable refusé', !c4.state.carte);
 const j = await call({ op: 'create', options: { mode: 'tours', avant: 3, apres: 4 } });
 const b = await call({ op: 'join', code: j.code });
 T('salon créé en mode compteur (3 / 4)', j.state.mode === 'tours' && j.state.tours === 3 && b.state.toursMax.apres === 4);
@@ -52,5 +57,23 @@ await tour(); await tour();
 T('compteur épuisé : Barry (défense) gagne la manche', r.state.stage === 'roundEnd' && r.state.roundWinner === 'B');
 r = await act(j, { op: 'next' }); r = await act(b, { op: 'next' });
 T('manche 2 : compteur remis à 3, mode conservé, Barry attaque', r.state.round === 2 && r.state.mode === 'tours' && r.state.tours === 3 && r.state.attack === 'B');
+// Pose des objets avant la manche : à tour de rôle, visible des deux joueurs, mais les agents restent cachés
+{
+  const a = await call({ op: 'create', options: { mode: 'chrono', carte: 'terrain1' } }), z = await call({ op: 'join', code: a.code });
+  let n = (await call({ op: 'poll', code: a.code, token: a.token })).version;
+  const joue = async (qui, action) => { const x = await call({ op: 'act', code: a.code, token: qui.token, version: n, since: n, action }); n = x.version; return x; };
+  const voir = async qui => (await call({ op: 'poll', code: a.code, token: qui.token })).state;
+  await joue(a, { op: 'buy', id: 'J2', k: 'Mine' });
+  await joue(a, { op: 'shopDone' });
+  await joue(z, { op: 'buy', id: 'B3', k: 'Caisse' });
+  await joue(z, { op: 'shopDone' });
+  await joue(a, { op: 'poser', k: 'Mine', x: 8, y: 11 });
+  const lui = await voir(z);
+  T('pose : l’autre joueur voit la mine, c’est à lui', lui.stage === 'pose' && lui.shopTeam === 'B' && lui.pieges.length === 1 && lui.pose.derniere.k === 'Mine');
+  T('pose : il ne reçoit ni mes agents ni mon argent', lui.units.every(u => u.t === 'B') && lui.money.J === 0);
+  await joue(z, { op: 'poser', k: 'Caisse', x: 8, y: 4 });
+  const moi = await voir(a);
+  T('pose finie : je vois sa caisse avant de placer mes agents', moi.stage === 'deploy' && moi.shopTeam === 'J' && moi.crates.includes('8,4') && moi.units.every(u => u.t === 'J'));
+}
 console.log(`\n${ok} réussis, ${ko} échecs`);
 process.exit(ko ? 1 : 0);
