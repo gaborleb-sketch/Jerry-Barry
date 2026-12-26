@@ -280,4 +280,5 @@ La rubrique Équipements regroupe visuellement les armures, les accessoires et l
 - **Demande de Gabin :** des obstacles distingués par couleur, comme dans les jeux Star Wars, et des terrains difficiles, à mettre dans l'éditeur.
 - **Choix :** rouge = mur (ni passer ni tirer, indestructible) ; jaune = caisse, véhicule (ni passer ni tirer, destructible) ; violet = trou (pas passer, tirer oui, indestructible) ; boue = passer en comptant double.
 - **Les couleurs restent dans l'éditeur et les règles.** Sur le plateau, le rouge et le bleu désignent déjà les camps : là, c'est le dessin qui fait reconnaître l'obstacle.
-- **À décider plus tard :** buisson (on y entre, il cache), vitre (on voit, un tir la casse), barbelés qui arrêtent l'agent.
+- **À décider plus tard :** buisson (on y entre, il cache), vitre (on voit, un tir la casse).
+- **Décision de Gabin, le même jour :** les barbelés n'arrêtent pas l'agent qui marche dedans. Il perd 1 PV et continue, comme avant.
