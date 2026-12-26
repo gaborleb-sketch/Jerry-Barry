@@ -4,6 +4,13 @@ Mis à jour le 25 décembre 2026.
 
 ## Maintenant
 
+- **Drapeaux et armure du milieu (25 décembre, branche `claude/camera`, page d'essai, pas publié)** : escarmouche, « Carte », « Terrain 1 » (la carte dessinée par Gabin, dernière de `CARTES`) active les deux ; réglages « Drapeaux » et « Au milieu » sur les autres cartes.
+  - Règles : « DRAPEAUX ET ARMURE DU MILIEU » dans `site/regles/regles.js`. `s.test` = { drapeau, armure } ; absent, l'état et le jeu ne changent pas. Miroir dans `cerveau/src/engine.rs` (`entrer_drapeau`, `peut_prendre_milieu`).
+  - Bot : le niveau difficile seulement (`valeur_test` et `DRAPEAUX` dans `cerveau/src/difficile/ai.rs`). Le menu impose ce niveau dès qu'un des deux réglages est actif. Sans eux, ses réponses sont identiques à avant (353 comparées sur la version finale).
+  - Contrôles : `cerveau/js/test-drapeaux.cjs` (règles), `cerveau/js/verifier.cjs` avec `JB_TEST=da` (moteur Rust identique).
+  - Mesuré sur Terrain 1, réflexion réduite. Contre un joueur scripté qui fonce sur le drapeau : 69 manches gagnées sur 69 (24 sur 32 avant de compter ce risque à part). Contre le bot d'avant les drapeaux : 12 sur 16. Contre sa propre première version : 45 sur 99, donc à égalité.
+  - Équilibre : l'attaque ne gagne qu'une manche sur trois (99 manches), alors que sans ces règles elle en gagnait 61 % sur la même carte. L'armure est prise environ 4 fois sur 5 par la défense. Environ un quart des manches finit par un drapeau. Les camps changent à chaque manche, donc le match reste équitable.
+  - Reste à faire : essai par Gabin, équilibre attaque et défense, et décider si la prise du drapeau gagne la manche (choix actuel) ou tout le match.
 - **Mes terrains, l'éditeur de carte (25 décembre, branche `claude/camera`, page d'essai, pas publié)** : menu de l'escarmouche, « Carte », « Mes terrains ». Murs, caisses, véhicules, sites, départs et mallette se posent au doigt ou à la souris, en 10, 11, 12, 13, 15 ou 17 cases. On joue dessus contre Barry (trois niveaux), à deux sur l'écran ou en ligne.
   - Écran : `site/public/terrain.js`. Les terrains restent dans le navigateur (`jb-terrains`) : ils ne passent pas d'un appareil à l'autre.
   - Règles : « TERRAINS DES JOUEURS » dans `site/regles/regles.js`. `s.carte` contient alors le plan entier en texte JSON ; `problemesTerrain` le contrôle, page et serveur, et un plan injouable est refusé.

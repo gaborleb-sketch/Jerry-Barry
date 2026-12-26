@@ -642,3 +642,15 @@ body.mobile.gameScreen{height:100dvh;min-height:0;display:flex;flex-direction:co
 .duelMission:not(.mobile) #app .commande>.cloture{position:sticky;bottom:-8px;z-index:4;padding:8px 0;background:var(--rouge)}
 .duelMission[data-camp=J]:not(.mobile) #app .commande>.cloture{background:var(--bleu)}
 @media (orientation:portrait){.mobile #app.gameScreen .boardPane.loupe{margin-inline:-4px}}
+/* drapeaux et armure du milieu (en test) : la toile a la couleur de son camp */
+.drapeau{position:absolute;inset:6%;z-index:7;pointer-events:none}
+.drapeau svg{display:block;width:100%;height:100%;overflow:visible}
+.drapeau .toile{fill:var(--bleu);stroke:var(--blanc);stroke-width:1.6;stroke-linejoin:round}
+.drapeau.B .toile{fill:var(--rouge)}
+.drapeau .hampe{stroke:var(--encre);stroke-width:2.6;stroke-linecap:round}
+.drapeau.garde{inset:0 0 auto auto;width:52%;height:52%;z-index:9}
+.drapeau.vole{inset:-22% -14% auto auto;width:74%;height:74%;z-index:9}
+.board .armureMilieu.partie svg{opacity:.3}
+.board .armureMilieu .retourArmure{position:absolute;inset:0;display:grid;place-items:center;font:400 var(--t2) var(--titre);color:var(--encre)}
+.board .armureMilieu.occupied .retourArmure{display:none}
+.board>.cell:has(.drapeau.vole),.board .pawn:has(.drapeau.vole){overflow:visible;z-index:12}

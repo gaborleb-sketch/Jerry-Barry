@@ -119,8 +119,9 @@
     cover.insertBefore(status, play.nextSibling);
     play.textContent = 'Jouer contre Barry';
     play.onclick = async () => {
-      if (picker.value === 'omega') return fresh(true);
-      const niveau = picker.value;
+      // drapeaux et armure du milieu (en test) : seul le niveau difficile sait y jouer
+      const enTest = optionsPartie?.drapeau || optionsPartie?.armure, niveau = enTest ? 'difficile' : picker.value;
+      if (niveau === 'omega') return fresh(true);
       const serial = epoch;
       play.disabled = picker.disabled = true;
       status.textContent = 'Chargement du Cerveau…';

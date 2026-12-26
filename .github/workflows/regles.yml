@@ -51,6 +51,8 @@ jobs:
         run: node js/verifier.cjs
       - name: Cartes d'essai de l'escarmouche (dessin, distances, départs, sites)
         run: node js/test-cartes.cjs
+      - name: Drapeaux et armure du milieu (règles, en test)
+        run: node js/test-drapeaux.cjs
       - name: Objets (série 1) - scénarios et moteur Rust identique avec objets
         run: node js/test-objets.cjs
       - name: Rythme et tir réaliste - scénarios et moteur Rust identique en tir réaliste

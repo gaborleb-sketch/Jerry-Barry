@@ -808,7 +808,7 @@ function setupDrill(type,level,q={}){
 }
 const AI_ALL=Array.from({length:289},(_,i)=>({x:i%17,y:Math.floor(i/17)}));
 function init(q){
- rounds=[];stats={shop:0,deploy:0,play:0,plants:0,limits:0,buys:{},kills:{}};const carte=q.carte??process.env.JB_CARTE;fresh(false,carte?{carte}:undefined);s.money={J:q.budget,B:q.budget};s.units.forEach(u=>u.inv=[]);prepareRound(true);
+ rounds=[];stats={shop:0,deploy:0,play:0,plants:0,limits:0,buys:{},kills:{}};const carte=q.carte??process.env.JB_CARTE;const test=q.test??process.env.JB_TEST;fresh(false,carte||test?{carte,drapeau:!!test?.includes('d'),armure:!!test?.includes('a')}:undefined);s.money={J:q.budget,B:q.budget};s.units.forEach(u=>u.inv=[]);prepareRound(true);
  drill=q.drill||null;forced=drill?null:q.forced||null;rw=[0,0];if(drill)setupDrill(drill,q.level,q);
  openShop();frames=q.record?[{state:aiCopy(s)}]:null;omega=q.omega;nsteps=0
 }
@@ -862,7 +862,7 @@ function choices(){
    if(t===s.attack&&!s.bomb&&carry(u)&&site(u.x,u.y))add('plant',u);
    if(t!==s.attack&&s.bomb&&u.inv.includes('Kit')&&!dist(u,s.bomb)&&!effect(u.x,u.y,'fire'))add('defuse',u)
   }
-  if(!g&&s.brief&&s.ap>=CASH.cost&&!dist(u,CASH))add('cash',u);
+  if(peutPrendreMilieu(u))add('cash',u);
   for(const k of new Set(s.drops.filter(o=>!dist(o,u)).map(o=>o.k)))if(!g&&itemOK(u,k)&&objetDuCamp(u,k))add('pickup',u,{k});
   for(const k of new Set(u.inv)){
    if(g)continue;
@@ -1093,4 +1093,4 @@ function verify(){
  rw=[0,0];return {trials,max,ops:tested.size}
 }
 
-module.exports={get rounds(){return rounds},get s(){return s},set s(v){s=v},init,choices,playAction,aiApply,aiLabTick,hand,unit,goods,W,kinds,openShop,prepareRound,om410Choose,om410Shop,OM410_PROFILE,v2Position,deployDefaults,shopBuy,slots,spawn,site,humans,live,alive,enemy,aiCopy,price,accessories,OBJETS,deployZones,inZone,routeDistances,dist,man,key,fresh,check,get known(){return known},get origin(){return origin},setDrill(d){drill=d},setForced(f){forced=f},setOmega(o){omega=o},get history(){return history},setHistory(h){history=h},get plan(){return plan},setPlan(p){plan=p},REGLAGES,CARTES,carteDe,problemesTerrain,CASH,solid,blocked,ray,mobility};
+module.exports={get rounds(){return rounds},get s(){return s},set s(v){s=v},init,choices,playAction,aiApply,aiLabTick,hand,unit,goods,W,kinds,openShop,prepareRound,om410Choose,om410Shop,OM410_PROFILE,v2Position,deployDefaults,shopBuy,slots,spawn,site,humans,live,alive,enemy,aiCopy,price,accessories,OBJETS,deployZones,inZone,routeDistances,dist,man,key,fresh,check,get known(){return known},get origin(){return origin},setDrill(d){drill=d},setForced(f){forced=f},setOmega(o){omega=o},get history(){return history},setHistory(h){history=h},get plan(){return plan},setPlan(p){plan=p},REGLAGES,CARTES,carteDe,problemesTerrain,CASH,solid,blocked,ray,mobility,damage,endTurn};

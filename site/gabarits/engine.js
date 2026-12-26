@@ -34,7 +34,7 @@ case 'grenade':requireIt(!u.dog&&throwGrenade(u,coord(a),a.k),'Grenade impossibl
 case 'watch':requireIt(activateWatch(u,a.d),'Surveillance impossible : choisis une direction sans ennemi que tu peux déjà toucher.');return;
 case 'reload':requireIt(peutRecharger(u));u.loaded=true;u.watch=null;spend();return;
 case 'rotate':requireIt([0,2,4,6].includes(a.d)&&peutTourner(u,a.d));u.shield=a.d;u.watch=null;spend();return;
-case 'cash':requireIt(collectCash(u),'Ramasser la mallette nécessite 2 actions et une unité sur sa case.');return;
+case 'cash':requireIt(collectCash(u),s.test?.armure?'L’armure du milieu demande 1 action, sur sa case, et de ne pas avoir déjà une armure lourde.':'Ramasser la mallette nécessite 2 actions et une unité sur sa case.');return;
 case 'pickup':requireIt(typeof a.k==='string'&&pickup(u,a.k));return;
 case 'hand':requireIt(typeof a.k==='string'&&hand(u,unit(a.to),a.k));return;
 case 'plant':requireIt(t===s.attack&&!u.dog&&!gene(u)&&carry(u)&&site(u.x,u.y)&&!s.bomb&&s.ap===2);plant(u);return;

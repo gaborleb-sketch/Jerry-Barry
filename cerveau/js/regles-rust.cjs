@@ -5,7 +5,7 @@ const fs = require('node:fs'), path = require('node:path'), vm = require('node:v
 const REGLES = path.join(__dirname, '..', '..', 'site', 'regles', 'regles.js');
 const ctx = vm.createContext({});
 // Les règles appellent quelques fonctions d'affichage ou d'accroche : elles ne sont pas exécutées ici.
-vm.runInContext(fs.readFileSync(REGLES, 'utf8') + '\n;globalThis.__r={W,accessories,OBJETS,ARMURES,CASH,SHOES,hallSegments,baseCrates,vehicles,vehicleCells,deployZones,CARTES,site};', ctx);
+vm.runInContext(fs.readFileSync(REGLES, 'utf8') + '\n;globalThis.__r={W,accessories,OBJETS,ARMURES,CASH,ARMURE_MILIEU,SHOES,hallSegments,baseCrates,vehicles,vehicleCells,deployZones,CARTES,site};', ctx);
 const R = ctx.__r;
 
 const ARMES = ['Pistolet', 'Pompe', 'Assaut', 'Nonos', 'Roquettes', 'AWP', 'Double', 'Flammes', 'Bouclier', 'Minigun', 'Chien'];
@@ -43,6 +43,8 @@ pub const PRIX_LEGERE: i32 = ${R.ARMURES['Légère']};
 pub const PRIX_LOURDE: i32 = ${R.ARMURES['Lourde']};
 pub const CASH_GAIN: i32 = ${R.CASH.reward};
 pub const CASH_COUT: i32 = ${R.CASH.cost};
+pub const ARMURE_COUT: i32 = ${R.ARMURE_MILIEU.cost};
+pub const ARMURE_RETOUR: i32 = ${R.ARMURE_MILIEU.retour};
 pub static CARTES: [Carte; ${cartes.length}] = [
 ${cartes.map(carte).join(',\n')}
 ];

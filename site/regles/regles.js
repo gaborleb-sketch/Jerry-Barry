@@ -214,6 +214,13 @@ const CARTES = {
     caisses: ['6,1', '5,2', '4,4', '6,4', '2,5', '10,5', '1,6', '4,6', '7,6', '6,7', '5,10'],
     vehicules: [], A: [8, 3, 2, 2], B: [3, 8, 2, 2], mallette: [5, 5],
     attaque: [[0, 0, 4, 2, 'A'], [0, 2, 4, 2, 'B']], defense: [[7, 7, 4, 2, 'A'], [7, 9, 4, 2, 'B']]
+  }),
+  // Terrain 1 : dessiné par Gabin dans l'éditeur, recopié tel quel. C'est la carte d'essai des drapeaux.
+  terrain1: carteEssai('Terrain 1', 15, 1, {
+    murs: [[0, 2, 3, 2], [12, 2, 15, 2], [0, 13, 3, 13], [12, 13, 15, 13], [6, 5, 7, 5], [9, 5, 10, 5], [6, 9, 7, 9], [9, 9, 10, 9], [6, 5, 6, 7], [6, 8, 6, 9], [10, 5, 10, 6], [10, 7, 10, 9]],
+    caisses: ['5,2', '12,3', '0,4', '1,4', '1,8', '12,10', '13,10', '8,11', '8,12', '4,13'],
+    vehicules: [['voiture', 10, 2], ['voiture', 4, 5], ['camion', 3, 9]], A: [11, 5, 3, 3], B: [1, 5, 3, 3], mallette: [7, 7],
+    attaque: [[0, 13, 3, 2, 'B'], [12, 13, 3, 2, 'A']], defense: [[0, 0, 3, 2, 'B'], [12, 0, 3, 2, 'A']]
   })
 };
 // TERRAINS DES JOUEURS (25 décembre) : l'éditeur (site/public/terrain.js) produit un plan écrit comme ceux de CARTES,
@@ -556,6 +563,54 @@ const CASH = {
   get y() { return carteDuel()?.mallette.y ?? 7; },
   reward: 500, cost: 2
 };
+// DRAPEAUX ET ARMURE DU MILIEU (25 décembre, en test, réglages « Drapeaux » et « Au milieu ») : `s.test` = { drapeau, armure }.
+// Sans ce réglage, rien de ce qui suit n'existe dans l'état.
+// Drapeaux : chacun a le sien dans un de ses départs (`s.drapeaux[camp]` = { x, y, bx, by, p } : où il est, sa base, qui le
+// porte). Un humain qui passe sur le drapeau adverse le prend, sans action. S'il entre avec dans un de ses propres départs,
+// son camp gagne la manche. S'il meurt, le drapeau tombe là ; l'autre camp le renvoie à sa base en passant dessus.
+// Armure du milieu : à la place de la mallette, une armure lourde (1 action). `s.armureMilieu` : 0 = elle est là, sinon le
+// nombre de fins de tour avant son retour. C'est ce qui donne envie de tenir le milieu.
+const ARMURE_MILIEU = { cost: 1, retour: 6 };
+const auMilieu = u => u.x === CASH.x && u.y === CASH.y;
+// l'unité peut-elle prendre, tout de suite, ce qui se trouve au milieu (mallette ou armure) ?
+const peutPrendreMilieu = u =>
+  !gene(u) && auMilieu(u) && (s.test?.armure ? s.armureMilieu === 0 && !u.dog && u.armor < 2 && s.ap >= ARMURE_MILIEU.cost : !!s.brief && s.ap >= CASH.cost);
+function poserDrapeaux() {
+  const role = t => (t === s.attack ? 'attack' : 'defense'),
+    libres = z => {
+      const l = [];
+      for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) if (!solid(x, y)) l.push({ x, y });
+      const ecart = c => Math.abs(2 * (c.x - z.x) - z.w + 1) + Math.abs(2 * (c.y - z.y) - z.h + 1);
+      return l.sort((a, b) => ecart(a) - ecart(b))[0];
+    },
+    pose = c => ({ x: c.x, y: c.y, bx: c.x, by: c.y, p: null }),
+    def = enemy(s.attack);
+  // l'attaque change de départ toutes les 2 manches (chaque camp a donc les mêmes) ; la défense prend celui qui en est le plus loin
+  const a = libres(deployZones.attack[((s.round - 1) >> 1) % 2]),
+    [d, e] = deployZones.defense.map(libres);
+  s.drapeaux = { [s.attack]: pose(a), [def]: pose(man(a, e) > man(a, d) ? e : d) };
+}
+// une unité vient d'entrer sur une case (marche, jetpack, lasso)
+function entrerDrapeau(u) {
+  if (!s.drapeaux || s.stage !== 'play' || !alive(u) || u.dog) return;
+  const mien = s.drapeaux[u.t],
+    leur = s.drapeaux[enemy(u.t)],
+    dessus = d => !d.p && d.x === u.x && d.y === u.y;
+  if (dessus(mien) && (mien.x !== mien.bx || mien.y !== mien.by)) {
+    Object.assign(mien, { x: mien.bx, y: mien.by });
+    animate(u, u, 'rpg', 'DRAPEAU SAUVÉ');
+    log(`${u.id} renvoie son drapeau à sa base.`);
+  }
+  if (dessus(leur)) {
+    leur.p = u.id;
+    animate(u, u, 'rpg', 'DRAPEAU PRIS');
+    log(`${u.id} prend le drapeau de ${names[enemy(u.t)]}.`);
+  }
+  if (leur.p !== u.id) return;
+  leur.x = u.x;
+  leur.y = u.y;
+  if (spawn(u.t === s.attack, u.x, u.y)) finish(u.t, 'drapeau rapporté');
+}
 const ARMURES = { 'Légère': 100, 'Lourde': 250 };
 let inspectedGround = null;
 let moving = false;
@@ -652,6 +707,7 @@ const casePose = (u, p, k) =>
   !at(p.x, p.y) &&
   !piegeEn(p.x, p.y) &&
   !(s.bomb && s.bomb.x === p.x && s.bomb.y === p.y) &&
+  !(k === 'Caisse' && s.drapeaux && teams.some(t => s.drapeaux[t].x === p.x && s.drapeaux[t].y === p.y)) &&
   !(k === 'Caisse' && (s.drops.some(o => o.x === p.x && o.y === p.y) || (!s.mission && p.x === CASH.x && p.y === CASH.y)));
 // MODE DE JEU (13 décembre) : « chrono » (chronomètre en temps réel, par défaut, inchangé) ou « tours » (compteur de tours).
 // Compteur de tours : il part de `avant` (40) et baisse de 1 à la fin de chaque tour des ATTAQUANTS ; à la pose de la
@@ -676,7 +732,9 @@ function modePartie(o) {
   if (!o || typeof o !== 'object') return null;
   const rythme = Object.hasOwn(RYTHMES, o.rythme) ? o.rythme : 'lent',
     realiste = o.realiste === true,
-    petit = carteDe(o.carte) ? { carte: o.carte } : o.taille === 15 ? { taille: 15 } : null;
+    enTest = o.drapeau === true || o.armure === true ? { drapeau: o.drapeau === true, armure: o.armure === true } : null,
+    carte = carteDe(o.carte) ? { carte: o.carte } : o.taille === 15 ? { taille: 15 } : null,
+    petit = carte || enTest ? { ...carte, ...enTest } : null;
   if (o.mode !== 'tours') return rythme === 'lent' && !realiste && !petit ? null : { mode: 'chrono', rythme, realiste, ...petit };
   const d = RYTHMES[rythme].tours,
     n = v => (Number.isInteger(+v) && +v >= 1 && +v <= 99 && v !== '' && v !== null && v !== undefined ? +v : d);
@@ -698,7 +756,7 @@ function fresh(ai = true, options) {
       : optionsPartie
         ? modePartie(optionsPartie)
         : s
-          ? modePartie({ mode: s.mode, ...s.toursMax, rythme: s.rythme, realiste: s.realiste, taille: s.bord ? 15 : 17, carte: s.carte })
+          ? modePartie({ mode: s.mode, ...s.toursMax, rythme: s.rythme, realiste: s.realiste, taille: s.bord ? 15 : 17, carte: s.carte, ...s.test })
           : null;
   moving = false;
   epoch++;
@@ -735,6 +793,7 @@ function fresh(ai = true, options) {
   if (choix?.realiste) s.realiste = true;
   if (choix?.taille === 15) s.bord = 1;
   if (choix?.carte) s.carte = choix.carte;
+  if (choix?.drapeau || choix?.armure) s.test = { drapeau: choix.drapeau, armure: choix.armure };
   for (const t of teams)
     for (let i = 1; i <= 5; i++)
       s.units.push({
@@ -780,7 +839,9 @@ function prepareRound(first = false) {
   s.drops = [];
   s.pieges = [];
   s.posees = [];
-  s.brief = true;
+  s.brief = !s.test?.armure;
+  if (s.test?.armure) s.armureMilieu = 0;
+  if (s.test?.drapeau) poserDrapeaux();
   s.bomb = null;
   s.clock = { attack: chronoDepart(), defuse: chronoDepart() };
   s.turnTime = 40;
@@ -1147,6 +1208,10 @@ function kill(u, source, knife = false) {
   }
   if (!u.dog && u.armor > 0) insureLoss(u.t, 'Armure restante', u.armor * 100);
   u.inv = [];
+  if (s.drapeaux) for (const t of teams) if (s.drapeaux[t].p === u.id) {
+    s.drapeaux[t].p = null;
+    log(`Le drapeau de ${names[t]} est à terre.`);
+  }
   if (source && source.t !== u.t)
     earn(source.t, u.dog ? 'dogs' : knife ? 'knife' : 'kills', u.dog ? 0 : knife ? 150 : 50);
   log(`${u.id} éliminé.`);
@@ -1404,6 +1469,7 @@ function movementStep(u, q) {
   if (e) damage(u, 1, unit(e.source) || { t: e.owner }, { pierce: !!e.flame, from: { x: u.x, y: u.y }, feu: true });
   entrerPiege(u);
   reactions();
+  entrerDrapeau(u);
   reperage();
   if (!alive(u) && occupied) {
     u.x = prev.x;
@@ -1580,6 +1646,7 @@ function endTurn() {
       return;
     }
   }
+  if (s.armureMilieu > 0) s.armureMilieu--;
   s.turn = enemy(t);
   s.ap = actionsTour(s.turn);
   s.turnTime = 40;
@@ -1591,7 +1658,15 @@ function endTurn() {
   schedule();
 }
 function collectCash(u) {
-  if (gene(u) || s.ap < CASH.cost || !s.brief || u.x !== CASH.x || u.y !== CASH.y) return false;
+  if (!peutPrendreMilieu(u)) return false;
+  if (s.test?.armure) {
+    s.armureMilieu = ARMURE_MILIEU.retour;
+    u.armor = 2;
+    u.watch = null;
+    log(u.id + ' prend l’armure du milieu.');
+    spend(ARMURE_MILIEU.cost);
+    return true;
+  }
   s.brief = false;
   earn(u.t, 'brief', CASH.reward);
   u.watch = null;

@@ -6,9 +6,11 @@
   try { choix = { ...choix, ...JSON.parse(localStorage.getItem(CLE) || '{}') }; } catch (e) {}
   if (!RYTHMES[choix.rythme]) choix.rythme = 'lent';
   choix.realiste = choix.realiste === true;
+  choix.drapeau = choix.drapeau === true;
+  choix.armure = choix.armure === true;
   if (choix.taille !== 17) choix.taille = 15;
   // cartes d'essai (25 décembre) : `plan` = le dessin, `petite` = sa taille ; ensemble, ils donnent la clé de CARTES
-  if (!['place', 'carrefour', 'voies', 'perso'].includes(choix.plan)) choix.plan = 'hangar';
+  if (!['terrain1', 'place', 'carrefour', 'voies', 'perso'].includes(choix.plan)) choix.plan = 'hangar';
   if (choix.petite !== 10) choix.petite = 12;
   // la Place a un nombre impair de cases, pour que la mallette soit pile au centre
   const taillePetite = () => choix.petite + (choix.plan === 'place' ? 1 : 0);
@@ -16,7 +18,7 @@
     // terrain dessiné par le joueur : `perso` = son numéro dans Terrains (public/terrain.js)
     if (choix.plan === 'perso' && !Terrains.trouver(choix.perso)) choix.perso = Terrains.liste().at(-1)?.id;
     if (choix.plan === 'perso' && !choix.perso) choix.plan = 'hangar';
-    choix.carte = choix.plan === 'hangar' ? undefined : choix.plan === 'perso' ? Terrains.texte(choix.perso) : choix.plan + taillePetite();
+    choix.carte = choix.plan === 'hangar' ? undefined : choix.plan === 'perso' ? Terrains.texte(choix.perso) : choix.plan === 'terrain1' ? 'terrain1' : choix.plan + taillePetite();
     optionsPartie = modePartie(choix) || { mode: 'chrono' };
     try { localStorage.setItem(CLE, JSON.stringify({ ...choix, carte: undefined })); } catch (e) {}
   };
@@ -91,8 +93,10 @@
     const rythme = reglage('Rythme', [['rapide', 'Rapide'], ['moyen', 'Moyen'], ['lent', 'Lent']].map(x => [...x, r => (choix.mode === 'tours' ? RYTHMES[r].tours + ' tours' : minutes(RYTHMES[r].chrono))]),
       () => choix.rythme, r => { choix.rythme = r; choix.avant = choix.apres = RYTHMES[r].tours; }, true);
     const visee = reglage('Tir', [['classique', 'Classique', () => '8 directions'], ['realiste', 'Réaliste', () => 'à 360°']], () => (choix.realiste ? 'realiste' : 'classique'), k => { choix.realiste = k === 'realiste'; }, true);
-    const redessiner = () => { appliquer(); document.querySelector('.menuMap')?.replaceWith(choix.plan === 'perso' ? previewMap(carteJoueur(Terrains.trouver(choix.perso).plan)) : previewMap()); const nom = document.querySelector('.prepa figcaption b'); if (nom) nom.textContent = legendeCarte()[0]; tailles(); };
-    const carte = reglage('Carte', [['hangar', 'Hangar', () => 'd’origine'], ['place', 'Place', () => 'ouverte'], ['carrefour', 'Carrefour', () => 'essai'], ['voies', 'Trois Voies', () => 'essai'], ['perso', 'Mes terrains', () => 'éditeur']], () => choix.plan, p => { if (p === 'perso' && !Terrains.liste().length) return Terrains.nouveau(); choix.plan = p; redessiner(); });
+    // drapeaux et armure du milieu : seul Barry difficile sait y jouer, on le choisit donc à l'écran
+    const auDifficile = () => { if (choix.drapeau || choix.armure) [...document.querySelectorAll('.precision button')].find(b => b.textContent === 'Difficile')?.click(); };
+    const redessiner = () => { appliquer(); document.querySelector('.menuMap')?.replaceWith(choix.plan === 'perso' ? previewMap(carteJoueur(Terrains.trouver(choix.perso).plan)) : previewMap()); const nom = document.querySelector('.prepa figcaption b'); if (nom) { nom.textContent = legendeCarte()[0]; nom.parentNode.lastChild.data = legendeCarte()[1]; } tailles(); };
+    const carte = reglage('Carte', [['hangar', 'Hangar', () => 'd’origine'], ['terrain1', 'Terrain 1', () => 'avec drapeaux'], ['place', 'Place', () => 'ouverte'], ['carrefour', 'Carrefour', () => 'essai'], ['voies', 'Trois Voies', () => 'essai'], ['perso', 'Mes terrains', () => 'éditeur']], () => choix.plan, p => { if (p === 'perso' && !Terrains.liste().length) return Terrains.nouveau(); choix.plan = p; if (p === 'terrain1') choix.drapeau = choix.armure = true; redessiner(); auDifficile(); });
     const grande = reglage('Taille', [[15, '15 × 15', () => 'cases plus grandes'], [17, '17 × 17', () => 'taille d’origine']], () => choix.taille, t => { choix.taille = t; redessiner(); });
     const petite = reglage('Taille', [[12, '', () => 'plus de place'], [10, '', () => 'cases plus grandes']], () => choix.petite, t => { choix.petite = t; redessiner(); });
     // les terrains du joueur : en choisir un, le modifier, en commencer un autre
@@ -116,9 +120,18 @@
       lister();
     };
     tailles();
+    // drapeaux et armure du milieu (25 décembre, en test)
+    const surMenu = k => v => { choix[k] = v === 'oui'; redessiner(); auDifficile(); };
+    const drapeaux = reglage('Drapeaux', [['non', 'Sans', () => 'bombe seulement'], ['oui', 'Avec', () => 'bombe ou drapeau']], () => (choix.drapeau ? 'oui' : 'non'), surMenu('drapeau'), true);
+    const milieu = reglage('Au milieu', [['non', 'Mallette', () => '500 €, une fois'], ['oui', 'Armure', () => 'revient tous les 3 tours']], () => (choix.armure ? 'oui' : 'non'), surMenu('armure'), true);
+    const noteTest = el('p');
+    milieu.append(noteTest);
+    groupes.push(() => {
+      noteTest.textContent = [choix.drapeau && 'Vole le drapeau adverse et ramène-le dans un de tes départs : tu gagnes la manche.', (choix.drapeau || choix.armure) && 'Contre Barry, ce test se joue toujours en Difficile.'].filter(Boolean).join(' ');
+    });
     rythme.append(texte, details);
     visee.append(tir);
-    box.append(carte, miens, grande, petite, limite, rythme, visee);
+    box.append(carte, miens, grande, petite, drapeaux, milieu, limite, rythme, visee);
     maj();
     return box;
   }

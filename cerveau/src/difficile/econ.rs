@@ -218,6 +218,14 @@ pub fn deploy(s: &State, me: u8, plan: &mut Plan, seed: u64, memory: &[f32; 2]) 
     for &i in &rest { if a.len() < na { a.push(i) } else { b.push(i) } }
     for i in a { want.push((i, 0)) } for i in b { want.push((i, 1)) }
   }
+  // drapeaux (en test) : personne dans le départ où est notre drapeau ? le dernier agent sans bombe ni kit y va
+  if let Some(d) = s.drapeaux {
+    let f = &d[me as usize];
+    let chez = |site: usize| in_zone(&zones[zone_for(site)], f.bx, f.by);
+    if !want.iter().any(|w| chez(w.1)) && humans.len() >= 3 {
+      if let (Some(site), Some(w)) = ([0, 1].into_iter().find(|&k| chez(k)), want.iter_mut().rev().find(|w| !s.units[w.0].carry() && !s.units[w.0].has(KIT))) { w.1 = site }
+    }
+  }
   // chiens avec leur maître
   for &i in &mine { if s.units[i].dog() {
     let owner = humans.iter().copied().find(|&h| s.units[h].n == s.units[i].n);

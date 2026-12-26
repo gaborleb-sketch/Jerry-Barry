@@ -176,7 +176,12 @@ pub struct State {
   pub pieges: Vec<Piege>, pub posees: Cells,
   /// mode réaliste (15 décembre) : les armes à feu tirent à 360°, portée en cercle (site/regles/regles.js, `realiste`)
   pub realiste: bool,
+  /// drapeaux et armure du milieu (25 décembre, en test ; site/regles/regles.js) : absents hors de ces réglages.
+  /// `armure` : -1 = mallette, 0 = l'armure est là, sinon fins de tour avant son retour.
+  pub armure: i32, pub drapeaux: Option<[Drapeau; 2]>,
 }
+#[derive(Clone, Copy, Debug)]
+pub struct Drapeau { pub x: i32, pub y: i32, pub bx: i32, pub by: i32, pub p: i32 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Src { U(usize), T(u8) }
@@ -323,6 +328,7 @@ impl State {
     }
     if !u.dog() && u.armor > 0 { self.insure_loss(u.team, ARMURE_RESTANTE, u.armor * 100); }
     self.units[ui].ninv = 0;
+    if let Some(d) = self.drapeaux.as_mut() { for f in d.iter_mut() { if f.p == ui as i32 { f.p = -1 } } }
     let st = self.src_team(src);
     if st != u.team { self.earn(st, 1, if u.dog() { 0 } else if knife { 300 } else { 100 }) }
   }
@@ -516,6 +522,7 @@ impl State {
     if let Some((s, fl, fr)) = self.fire_src(x, y, false) { self.damage(ui, 1, s, false, false, Some(fr), fl) }
     self.entrer_piege(ui);
     self.reactions();
+    self.entrer_drapeau(ui);
     if !self.units[ui].alive() && occupied { self.units[ui].x = px; self.units[ui].y = py }
     self.check();
   }
@@ -557,6 +564,7 @@ impl State {
     self.effects.retain(|e| e.left > 0);
     self.check();
     if self.stage != PLAY { return }
+    if self.armure > 0 { self.armure -= 1 }
     self.turn = enemy(t); self.ap = 2;
   }
   fn spend(&mut self, n: i32) { if self.stage == PLAY { self.ap -= n; if self.ap <= 0 { self.end_turn() } } }
@@ -671,7 +679,8 @@ impl State {
       Act::Rotate { u, d } => { let ui = u as usize; let x = self.units[ui];
         if self.ap < 1 || x.gene() || x.w != BOUCLIER || x.shield == d as i32 { false } else { self.units[ui].shield = d as i32; self.units[ui].watch = -1; self.spend(1); true } }
       Act::Cash { u } => { let ui = u as usize; let x = self.units[ui];
-        if x.gene() || self.ap < CASH_COUT || !self.brief || (x.x, x.y) != carte().cash { false } else { self.brief = false; self.earn(x.team, 2, CASH_GAIN * 2); self.units[ui].watch = -1; self.spend(CASH_COUT); true } }
+        if !self.peut_prendre_milieu(ui) { false }
+        else if self.armure >= 0 { self.armure = ARMURE_RETOUR; self.units[ui].armor = 2; self.units[ui].watch = -1; self.spend(ARMURE_COUT); true } else { self.brief = false; self.earn(x.team, 2, CASH_GAIN * 2); self.units[ui].watch = -1; self.spend(CASH_COUT); true } }
       Act::Pickup { u, k } => self.ap > 0 && self.pickup(u as usize, k),
       Act::Plant { u } => { let ui = u as usize; let x = self.units[ui];
         if t != self.attack || x.dog() || x.gene() || self.ap < 2 || !x.carry() || site(x.x, x.y) == 0 || self.bomb.is_some() { false } else {
@@ -732,7 +741,7 @@ impl State {
         if t == self.attack && self.bomb.is_none() && u.carry() && site(u.x, u.y) != 0 { out.push(Act::Plant { u: a }) }
         if t != self.attack && self.bomb == Some((u.x, u.y)) && u.has(KIT) && !self.effect(u.x, u.y, true) { out.push(Act::Defuse { u: a }) }
       }
-      if !g && self.brief && self.ap >= CASH_COUT && (u.x, u.y) == carte().cash { out.push(Act::Cash { u: a }) }
+      if self.peut_prendre_milieu(ui) { out.push(Act::Cash { u: a }) }
       let mut ks: Vec<u8> = vec![];
       for o in &self.drops { if o.x == u.x && o.y == u.y && !ks.contains(&o.k) { ks.push(o.k) } }
       if !g { for k in ks { if Self::item_ok(&u, k) && self.objet_du_camp(t, k) { out.push(Act::Pickup { u: a, k }) } } }
@@ -804,12 +813,30 @@ impl State {
   fn case_pose(&self, ui: usize, px: i32, py: i32, k: u8) -> bool {
     let u = &self.units[ui];
     inside(px, py) && self.voisin(u.x, u.y, px, py) && !self.solid(px, py) && self.at(px, py, None).is_none() && self.piege_en(px, py).is_none()
-      && self.bomb != Some((px, py)) && !(k == CAISSE && (self.drops.iter().any(|o| o.x == px && o.y == py) || (px, py) == carte().cash))
+      && self.bomb != Some((px, py)) && !(k == CAISSE && self.drapeaux.map_or(false, |d| d.iter().any(|f| (f.x, f.y) == (px, py)))) && !(k == CAISSE && (self.drops.iter().any(|o| o.x == px && o.y == py) || (px, py) == carte().cash))
   }
   fn shield_blocks(&self, ui: usize, vi: usize) -> bool {
     let (u, v) = (&self.units[ui], &self.units[vi]);
     let d = direction(v.x, v.y, u.x, u.y);
     v.w == BOUCLIER && (d == v.shield || d == (v.shield + 1) % 8 || d == (v.shield + 7) % 8)
+  }
+  /// Une unité vient d'entrer sur une case : prendre, rapporter ou renvoyer un drapeau (site/regles/regles.js, `entrerDrapeau`).
+  fn entrer_drapeau(&mut self, ui: usize) {
+    let u = self.units[ui];
+    let Some(mut d) = self.drapeaux else { return };
+    if self.stage != PLAY || !u.alive() || u.dog() { return }
+    let (m, l) = (u.team as usize, enemy(u.team) as usize);
+    if d[m].p < 0 && (d[m].x, d[m].y) == (u.x, u.y) { d[m].x = d[m].bx; d[m].y = d[m].by }
+    if d[l].p < 0 && (d[l].x, d[l].y) == (u.x, u.y) { d[l].p = ui as i32 }
+    let porte = d[l].p == ui as i32;
+    if porte { d[l].x = u.x; d[l].y = u.y }
+    self.drapeaux = Some(d);
+    if porte && spawn(u.team == self.attack, u.x, u.y) { self.finish(u.team) }
+  }
+  /// L'unité peut prendre ce qui se trouve au milieu (`peutPrendreMilieu`).
+  pub fn peut_prendre_milieu(&self, ui: usize) -> bool {
+    let u = &self.units[ui];
+    !u.gene() && (u.x, u.y) == carte().cash && if self.armure >= 0 { self.armure == 0 && !u.dog() && u.armor < 2 && self.ap >= ARMURE_COUT } else { self.brief && self.ap >= CASH_COUT }
   }
   fn entrer_piege(&mut self, ui: usize) {
     let u = self.units[ui];
@@ -974,10 +1001,15 @@ pub fn ser(s: &State) -> String {
   for q in &s.pieges { o.extend([q.mine as i32, q.x, q.y, q.owner as i32, q.arme as i32, q.src].map(|x| x.to_string())) }
   let po: Vec<usize> = s.posees.iter().collect(); o.push(po.len().to_string()); o.extend(po.iter().map(|x| x.to_string()));
   for u in &s.units { o.extend([u.dope, u.dope_hp, u.tase as i32, u.tase_move as i32].map(|x| x.to_string())) }
-  if s.realiste || numero_carte() > 0 { o.push(b(s.realiste)) }
+  let test = s.armure >= 0 || s.drapeaux.is_some();
+  if s.realiste || numero_carte() > 0 || test { o.push(b(s.realiste)) }
   let n = numero_carte();
   if n >= CARTES.len() { let v = &TERRAINS[n - CARTES.len()].get().unwrap().1; o.push("-1".into()); o.push(v.len().to_string()); o.extend(v.iter().map(|x| x.to_string())) }
-  else if n > 0 { o.push(n.to_string()) }
+  else if n > 0 || test { o.push(n.to_string()) }
+  if test {
+    o.push(s.armure.to_string()); o.push(b(s.drapeaux.is_some()));
+    if let Some(d) = s.drapeaux { for f in d { o.extend([f.x, f.y, f.bx, f.by, f.p].map(|x| x.to_string())) } }
+  }
   o.join(" ")
 }
 pub fn parse_state(text: &str) -> Option<State> {
@@ -985,7 +1017,7 @@ pub fn parse_state(text: &str) -> Option<State> {
   let mut g = || -> Option<i32> { it.next()? };
   let mut s = State { round: g()?, score: [g()?, g()?], money: [g()?, g()?], attack: g()? as u8, turn: g()? as u8, ap: g()?, stage: g()? as u8,
     rwinner: g()?, winner: g()?, clock: [g()?, g()?], brief: g()? == 1, bomb: None, crates: Cells::default(),
-    units: vec![], effects: vec![], pending: vec![], drops: vec![], lost: vec![], seq: 0, settled: false, pieges: vec![], posees: Cells::default(), realiste: false };
+    units: vec![], effects: vec![], pending: vec![], drops: vec![], lost: vec![], seq: 0, settled: false, pieges: vec![], posees: Cells::default(), realiste: false, armure: -1, drapeaux: None };
   let (bx, by) = (g()?, g()?); if bx >= 0 { s.bomb = Some((bx, by)) }
   for _ in 0..g()? { s.crates.set(g()? as usize) }
   for _ in 0..g()? {
@@ -1015,5 +1047,8 @@ pub fn parse_state(text: &str) -> Option<State> {
   let n = g().unwrap_or(0);
   if n < 0 { let mut v = vec![]; for _ in 0..g()? { v.push(g()?) } choisir_carte(terrain(&v)?) }
   else if n as usize >= CARTES.len() { return None } else { choisir_carte(n as usize) }
+  // drapeaux et armure du milieu (25 décembre, en test) : absents sinon
+  s.armure = g().unwrap_or(-1);
+  if g().unwrap_or(0) == 1 { let mut f = || Some(Drapeau { x: g()?, y: g()?, bx: g()?, by: g()?, p: g()? }); s.drapeaux = Some([f()?, f()?]) }
   Some(s)
 }

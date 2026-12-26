@@ -148,6 +148,11 @@ const Duel = (() => {
       ...partie('La bombe et le kit',
         'Seule l’attaque ramasse la bombe. Seule la défense ramasse le kit.',
         'Un kit tombé reste au sol. On ne peut pas désamorcer dans le feu.'),
+      ...partie('Drapeaux et armure du milieu, en test',
+        'Chaque camp a un drapeau dans un de ses départs. Passe dessus avec un agent pour le voler, sans dépenser d’action.',
+        'Ramène-le dans un de tes départs : tu gagnes la manche.',
+        'Si le voleur meurt, le drapeau tombe. L’autre camp le renvoie chez lui en passant dessus. Un chien ne peut pas y toucher.',
+        'L’armure lourde du milieu coûte 1 action. Elle revient 3 tours après.'),
       ...partie('Surveillance',
         'L’agent tire tout seul si un ennemi traverse la ligne choisie pendant le tour adverse.',
         'Elle dure jusqu’au tir ou jusqu’à la prochaine action de l’agent.',
@@ -416,7 +421,10 @@ const Duel = (() => {
   }
   function but(t) {
     if (mission()) return CombatRpg.objectif(mission());
-    const adv = names[enemy(t)];
+    const adv = names[enemy(t)], d = s.drapeaux;
+    if (d?.[enemy(t)].p) return `${nomDe(unit(d[enemy(t)].p))} a le drapeau : ramène-le dans un de tes départs.`;
+    if (d?.[t].p) return `${nomDe(unit(d[t].p))} a volé ton drapeau : arrête-le avant qu’il rentre.`;
+    if (d && !s.bomb) return (t === s.attack ? 'Pose la bombe en A ou en B' : `Empêche ${adv} de poser la bombe`) + `, ou vole le drapeau ${t === 'J' ? 'rouge' : 'bleu'}.`;
     if (s.bomb) return t === s.attack ? `La bombe est posée : empêche ${adv} de la désamorcer.` : 'Désamorce la bombe avec un kit.';
     return t === s.attack ? 'Pose la bombe en A ou en B.' : `Empêche ${adv} de poser la bombe.`;
   }

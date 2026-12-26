@@ -8,7 +8,10 @@ const victory = (() => {
       blast = !!bomb && winner === state.attack && state.clock.defuse === 0;
     const disarmed = !!bomb && winner !== state.attack;
     const surrender = state.logs.slice(0, 3).some((l) => /abandonnent/.test(l));
-    const reason = surrender
+    const drapeau = state.logs.slice(0, 3).some((l) => /drapeau rapporté/.test(l));
+    const reason = drapeau
+      ? "Le drapeau " + (winner === "J" ? "rouge" : "bleu") + " est rapporté"
+      : surrender
       ? names[winner === "J" ? "B" : "J"] + " s’est rendu"
       : blast
       ? "La bombe a explosé"

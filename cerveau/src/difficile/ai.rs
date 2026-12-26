@@ -45,7 +45,7 @@ fn route_avec(s: &State, goal: u16, pieges: bool) -> std::rc::Rc<[u8; 289]> {
     let cle = (s.crates.0, if pieges { signature_pieges(s) } else { u64::MAX }, goal as u32 + 2000 * numero_carte() as u32);
     if let Some(m) = r.get(&cle) { return m.clone() }
     if r.len() > 4000 { r.clear() }
-    let goals: Vec<usize> = if goal >= 1000 { (0..289).filter(|&i| site((i % 17) as i32, (i / 17) as i32) == SITES[(goal - 1000) as usize]).collect() } else { vec![goal as usize] };
+    let goals: Vec<usize> = if goal >= 1002 { (0..289).filter(|&i| spawn(goal == 1002, (i % 17) as i32, (i / 17) as i32)).collect() } else if goal >= 1000 { (0..289).filter(|&i| site((i % 17) as i32, (i / 17) as i32) == SITES[(goal - 1000) as usize]).collect() } else { vec![goal as usize] };
     let m: std::rc::Rc<[u8; 289]> = std::rc::Rc::new(*bfs(s, &goals, pieges));
     r.insert(cle, m.clone());
     m
@@ -104,6 +104,70 @@ pub fn besoin_desamorcage(s: &State) -> Option<i32> {
   }
   best
 }
+// ---------- drapeaux (25 décembre, en test ; site/regles/regles.js) ----------
+/// Départs du camp `t` : là où il doit rapporter le drapeau adverse.
+fn maison(s: &State, t: u8) -> u16 { if t == s.attack { 1002 } else { 1003 } }
+/// Trajet qui reste au camp `t` pour rapporter le drapeau adverse : (tours de déplacement, unité). `court` : pièges ignorés.
+fn trajet_drapeau(s: &State, t: u8, court: bool) -> Option<(f32, usize)> {
+  let f = s.drapeaux?[enemy(t) as usize];
+  let m = route_avec(s, maison(s, t), !court);
+  if f.p >= 0 { let u = &s.units[f.p as usize]; let d = rd(&m, u.x, u.y); return (d < FAR).then(|| (d as f32 / (2 * u.mobility()) as f32, f.p as usize)) }
+  let (aller, retour) = (route_avec(s, idx(f.x, f.y) as u16, !court), rd(&m, f.x, f.y));
+  if retour >= FAR { return None }
+  s.live(t).filter(|&i| !s.units[i].dog()).filter_map(|i| { let u = &s.units[i]; let a = rd(&aller, u.x, u.y); (a < FAR).then(|| ((a + retour) as f32 / (2 * u.mobility()) as f32, i)) })
+    .min_by(|a, b| a.0.partial_cmp(&b.0).unwrap())
+}
+/// Le camp `t` a encore le temps de rapporter le drapeau (8 s par action, au mieux).
+fn drapeau_possible(s: &State, t: u8, marge: i32) -> bool {
+  trajet_drapeau(s, t, true).map_or(false, |(n, _)| ((n * 2.0).ceil() as i32) * 8 <= s.clock[s.bomb.is_some() as usize] + marge)
+}
+/// Ce que valent les drapeaux et l'armure du milieu, du point de vue de l'attaque, et le risque que chaque camp rapporte
+/// bientôt le drapeau adverse (0 à 1). Ce risque s'applique après le reste : même une manche presque gagnée peut se perdre.
+fn valeur_test(s: &State, p: &Params, reach_of: &[Vec<(i32, i32)>]) -> (f32, [f32; 2]) {
+  let q = &p.d;
+  let (mut l, mut risque) = (0.0, [0.0f32; 2]);
+  if s.armure >= 0 {
+    // être le plus près du milieu, d'autant plus que l'armure est là ou revient bientôt
+    let m = route(s, idx(carte().cash.0, carte().cash.1) as u16);
+    let k = q[7] / (1.0 + 0.5 * s.armure as f32);
+    for t in [0u8, 1] {
+      let d = s.live(t).filter(|&i| !s.units[i].dog() && s.units[i].armor < 2).map(|i| rd(&m, s.units[i].x, s.units[i].y)).min().unwrap_or(10).min(10);
+      l -= if t == s.attack { k } else { -k } * d as f32;
+    }
+  }
+  let Some(d) = s.drapeaux else { return (l, risque) };
+  for t in [0u8, 1] {
+    let sg = if t == s.attack { 1.0 } else { -1.0 };
+    let e = enemy(t);
+    let f = d[e as usize];
+    let gardes = |x: i32, y: i32| -> (i32, i32) { // les deux adversaires les plus proches de la case
+      let m = route(s, idx(x, y) as u16);
+      let mut v: Vec<i32> = s.live(e).map(|i| rd(&m, s.units[i].x, s.units[i].y).min(16)).collect(); v.sort_unstable();
+      (v.first().copied().unwrap_or(16), v.get(1).copied().unwrap_or(16))
+    };
+    let Some((n, qui)) = trajet_drapeau(s, t, false) else { continue };
+    let n = n + if s.turn == t { if s.ap < 2 { 0.5 } else { 0.0 } } else { 1.0 };
+    let (chasse, second) = gardes(f.x, f.y);
+    // plus les adversaires du voleur sont loin de lui, moins ils l'arrêteront
+    let mut v = 0.0;
+    risque[t as usize] = q[0] * (-n / q[1]).exp() * (0.4 + 0.06 * chasse.min(10) as f32);
+    if f.p >= 0 {
+      // porteur : le ramener ; en face, le rattraper. S'il peut être abattu au tour adverse, il vaut bien moins.
+      let u = &s.units[qui];
+      if s.turn == e && cover(s, e, u.x, u.y, u.hp, u.armor, s.ap, reach_of) { risque[t as usize] *= q[3] }
+      v += q[4] + q[6] * (chasse as f32 + 0.5 * second as f32);
+    } else {
+      // y aller : plus tentant quand personne ne le garde ; en face, garder quelqu'un plus près que le voleur
+      let g = chasse;
+      v -= if t == s.attack { q[2] } else { q[8] } * n;
+      v += q[5] * (-n / 2.0).exp() * g as f32;
+      if (f.x, f.y) != (f.bx, f.by) { v += q[6] * g as f32 }
+    }
+    l += sg * v;
+  }
+  (l, risque)
+}
+
 /// Plus aucune chance de gagner la manche, même au mieux : le camp qui joue se rend (marge d'un tour en plus).
 /// Attaque sans bombe posée : la pose est hors de portée ET éliminer toute la défense aussi.
 /// Défense avec bombe posée : le désamorçage est hors de portée (éliminer l'attaque ne suffit plus).
@@ -111,6 +175,7 @@ pub fn sans_espoir(s: &State) -> bool {
   if s.stage != PLAY { return false }
   let me = s.turn; let att = s.attack;
   const MARGE: i32 = 16;
+  if s.drapeaux.is_some() && drapeau_possible(s, me, MARGE) { return false }
   if me == att && s.bomb.is_none() {
     let n = besoin_pose(s).unwrap_or(i32::MAX);
     if n <= s.clock[0] + MARGE { return false }
@@ -166,7 +231,11 @@ pub fn update_plan(s: &State, p: &mut Plan, seed: u64) {
 
 // ---------- paramètres réglables ----------
 #[derive(Clone, Debug)]
-pub struct Params { pub v: Vec<f32> }
+pub struct Params { pub v: Vec<f32>, pub d: [f32; 9] }
+/// Poids des drapeaux et de l'armure du milieu (en test) : sans effet hors de ces réglages.
+// risque au plus fort (drapeau presque rapporté), tours pour qu'il baisse, envie d'y aller (attaque), porteur abattable, drapeau en main,
+// garde, poursuite, milieu, envie d'y aller (défense)
+const DRAPEAUX: [f32; 9] = [0.95, 1.5, 0.3, 0.5, 0.8, 0.1, 0.1, 0.03, 0.15];
 pub const PNAMES: [&str; 27] = ["materiel","frappe","menace","tours_pose","attaquants","defenseurs","pose","tours_kit","retake","garde",
   "chrono","surveille","argent","equip","groupe","corps","pv","armure","objets","escorte","couverture","verrou","surveille_def",
   "obj_soins","obj_controle","obj_pieges","obj_mobilite"];
@@ -174,11 +243,16 @@ pub const PNAMES: [&str; 27] = ["materiel","frappe","menace","tours_pose","attaq
 // Les 4 derniers (15 déc.) : valeur de garder un objet de la série 1 (soins : trousse, dopant ; contrôle : lasso, taser ;
 // pièges : mine, barbelés, caisse, brèche ; mobilité : jetpack, ceinture). Un objet utilisé doit rapporter plus que de le garder. Réglés par SPSA sur 119 essais (15 déc.). Un 2e réglage (120 essais, avec les places réservées aux objets) donnait la même force mais deux fois moins d’objets utilisés : écarté, Gabin veut de la diversité d’objets à force égale.
 // Poids d'origine (ceux du niveau normal) : 1.1, 0.9, 0.25, 0.35, 0.01, 0.025, 1.0, 0.12, 0.02, 0.012, 3.0, 0.1, 0.004, 0.5, 0.05, 1.0, 0.45, 0.22, 1.0, 0.5, 0.35, 4.0, 0.12
-impl Default for Params { fn default() -> Self { Params { v: vec![1.704, 0.8582, 0.08523, 0.4926, 0.01056, 0.02482, 1.111, 0.1249, 0.02738, 0.01154, 2.555, 0.09146, 0.004609, 0.5174, 0.07512, 0.7818, 0.6038, 0.2752, 0.899, 0.5806, 0.261, 3.332, 0.1076, 0.075, 0.108, 0.033, 0.064] } } }
+impl Default for Params { fn default() -> Self { Params { v: vec![1.704, 0.8582, 0.08523, 0.4926, 0.01056, 0.02482, 1.111, 0.1249, 0.02738, 0.01154, 2.555, 0.09146, 0.004609, 0.5174, 0.07512, 0.7818, 0.6038, 0.2752, 0.899, 0.5806, 0.261, 3.332, 0.1076, 0.075, 0.108, 0.033, 0.064], d: DRAPEAUX } } }
 // Poids en service : ceux par défaut, ou ceux envoyés par la commande PARAMS (réglage automatique).
-static PARAMS: std::sync::RwLock<Option<Vec<f32>>> = std::sync::RwLock::new(None);
-pub fn params() -> Params { PARAMS.read().unwrap().clone().map_or_else(Params::default, |v| Params { v }) }
-pub fn set_params(v: &[f32]) -> bool { if v.len() != PNAMES.len() { return false } *PARAMS.write().unwrap() = Some(v.to_vec()); true }
+static PARAMS: std::sync::RwLock<Option<Params>> = std::sync::RwLock::new(None);
+pub fn params() -> Params { PARAMS.read().unwrap().clone().unwrap_or_default() }
+pub fn set_params(v: &[f32]) -> bool {
+  let n = PNAMES.len();
+  if v.len() != n && v.len() != n + DRAPEAUX.len() { return false } // les 9 derniers (drapeaux) sont facultatifs
+  let mut d = DRAPEAUX; if v.len() > n { d.copy_from_slice(&v[n..]) }
+  *PARAMS.write().unwrap() = Some(Params { v: v[..n].to_vec(), d }); true
+}
 const WB: [f32; 11] = [0.0, 0.55, 0.55, 0.35, 0.5, 0.6, 0.55, 0.45, 0.35, 0.45, 0.0];
 
 pub fn unit_val(s: &State, u: &Unit, p: &Params) -> f32 {
@@ -253,7 +327,7 @@ fn strike(s: &State, side: u8, ap: i32, reach_of: &[Vec<(i32, i32)>], p: &Params
   let mine: Vec<usize> = s.live(side).collect();
   for &t in &foes {
     let tu = &s.units[t];
-    let val = unit_val(s, tu, p);
+    let val = unit_val(s, tu, p) + if s.drapeaux.map_or(false, |d| d[side as usize].p == t as i32) { p.d[4] } else { 0.0 };
     let mut stand: Vec<i32> = vec![]; // dégâts d'un tir sans bouger, par tireur
     let mut two = 0; let mut moved = 0;
     for &e in &mine {
@@ -402,6 +476,8 @@ pub fn evaluate(s: &State, me: u8, plan: &Plan, p: &Params) -> f32 {
     for &i in hs.iter() { let u = &s.units[i]; if hs.iter().any(|&j| j != i && dist(u.x, u.y, s.units[j].x, s.units[j].y) <= 3) { close += 1 } }
     l += sgn(t) * p.v[14] * close as f32;
   }
+  let mut risque = [0.0f32; 2];
+  if s.drapeaux.is_some() || s.armure >= 0 { let (x, y) = valeur_test(s, p, &reach_of); l += x; risque = y }
   // échelle sans saturation : même à 5 contre 3, avancer reste mieux qu'attendre
   let lm = if me == att { l } else { -l };
   let v = 50.0 + 45.0 * (lm / 6.0).tanh();
@@ -409,7 +485,9 @@ pub fn evaluate(s: &State, me: u8, plan: &Plan, p: &Params) -> f32 {
   // en retard, sans aplatir les autres écarts (une unité perdue compte toujours) ; elle reste au-dessus d'une manche perdue.
   let retard = match s.bomb { None => besoin_pose(s).map_or(true, |n| n > s.clock[0]).then_some(att),
     Some(_) => besoin_desamorcage(s).map_or(true, |n| n > s.clock[1]).then_some(def) };
+  let retard = retard.filter(|&t| s.drapeaux.is_none() || !drapeau_possible(s, t, 0));
   let v = match retard { Some(t) if t == me => v * HORS_DELAI, Some(_) => 100.0 - (100.0 - v) * HORS_DELAI, None => v };
+  let v = if s.drapeaux.is_some() { let v = v * (1.0 - risque[enemy(me) as usize]); v + (100.0 - v) * risque[me as usize] } else { v };
   v + econ
 }
 
@@ -422,6 +500,8 @@ pub fn shash(s: &State) -> u64 {
   for u in &s.units { m(u.x as i64); m(u.y as i64); m(u.hp as i64); m(u.armor as i64); m(u.watch as i64); m(u.loaded as i64); m(u.w as i64); m(u.ninv as i64); for &k in u.inv() { m(k as i64) } m(u.shield as i64); m(u.blind as i64); m(u.cad as i64) }
   for e in &s.effects { for c in e.cells.0 { m(c as i64) } m(e.left as i64); m(e.owner as i64) }
   for e in &s.pending { m((e.x * 17 + e.y) as i64); m(e.explosive as i64) }
+  if let Some(d) = s.drapeaux { for f in d { m((f.x * 17 + f.y) as i64); m(f.p as i64) } }
+  m(s.armure as i64);
   m(s.drops.len() as i64); m(s.money[0] as i64); m(s.money[1] as i64);
   h
 }
@@ -668,6 +748,11 @@ pub fn explain_turn(s: &State, plan: &Plan, acts: &[Act], value: f32) -> String 
   } else {
     out.push(format!("Défense : menace {} côté A, {} côté B → je veux {:.0} défenseur(s) en A et {:.0} en B.", near(att, 0), near(att, 1), plan.need[0], plan.need[1]));
   }
+  if let Some(d) = s.drapeaux {
+    let (leur, mien) = (d[enemy(me) as usize], d[me as usize]);
+    if leur.p >= 0 { out.push(format!("{} porte leur drapeau : je le ramène chez moi.", name(leur.p as usize))) }
+    if mien.p >= 0 { out.push(format!("{} a mon drapeau : il faut l'arrêter.", name(mien.p as usize))) }
+  }
   for a in acts {
     let t = match *a {
       Act::Attack { u, p, kind } => { let (x, y) = ((p % 17) as i32, (p / 17) as i32); let v = s.at(x, y, Some(u as usize)).map(|v| name(v)).unwrap_or("la zone".into());
@@ -680,7 +765,7 @@ pub fn explain_turn(s: &State, plan: &Plan, acts: &[Act], value: f32) -> String 
       Act::Reload { u } => format!("{} recharge", name(u as usize)),
       Act::Pickup { u, k } => format!("{} ramasse {}", name(u as usize), NAMES[k as usize]),
       Act::Hand { u, to, k } => format!("{} passe {} à {}", name(u as usize), NAMES[k as usize], name(to as usize)),
-      Act::Cash { u } => format!("{} prend la mallette", name(u as usize)),
+      Act::Cash { u } => format!("{} prend {}", name(u as usize), if s.armure >= 0 { "l'armure du milieu" } else { "la mallette" }),
       Act::Rotate { u, .. } => format!("{} tourne son bouclier", name(u as usize)),
       Act::End => "fin du tour".into(),
       Act::Item { u, k, p, .. } => format!("{} utilise {} en ({},{})", name(u as usize), NAMES[k as usize], p % 17, p / 17),

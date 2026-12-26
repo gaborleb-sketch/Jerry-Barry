@@ -241,3 +241,12 @@ La rubrique Équipements regroupe visuellement les armures, les accessoires et l
 - **Précision de Gabin :** les départs sont dans deux coins opposés, l'attaque en haut à gauche, la défense en bas à droite. Deux premières versions (haut et bas, puis gauche et droite) ont été remplacées.
 - **Miroir exact le long de la diagonale :** A et B, vers les deux autres coins, sont à la même distance de chaque départ. Un nombre impair de cases (13 ou 11) met la mallette pile au centre.
 - **Aucun mur :** des caisses seulement, un véhicule casserait le miroir. Elles coupent aussi les diagonales entre les départs, pour qu'aucun tir à longue portée ne parte dès le début.
+
+## 25 décembre 2026 — Drapeaux et armure du milieu (en test)
+
+- **Demande de Gabin :** une raison de rester au milieu, avec une armure à la place de la mallette, et une deuxième façon de gagner : un drapeau dans un des départs de chaque camp, à ramener dans un des siens. Barry difficile doit savoir y jouer. L'essai se fait sur sa carte, Terrain 1.
+- **Le drapeau gagne la manche, pas le match :** comme la bombe. À confirmer par Gabin.
+- **Gestes :** voler et sauver un drapeau ne coûte pas d'action, il suffit de passer dessus. Un chien ne peut pas. Porteur mort, drapeau à terre.
+- **L'armure revient**, sinon le milieu ne servirait qu'une fois, comme la mallette. Un délai de 6 tours au lieu de 3 a été essayé : il n'équilibre pas mieux, on garde 3.
+- **Le risque de drapeau se compte à part dans le bot :** au début, il s'ajoutait à la note de la position. Avec la bombe posée, cette note était déjà au maximum, et Barry laissait rentrer un voleur qu'il pouvait abattre. Maintenant ce risque réduit la note finale. Au placement, il laisse aussi quelqu'un dans le départ où est son drapeau.
+- **Facile et Normal n'y jouent pas :** Normal est gelé, et Facile ne verrait pas les drapeaux. Mieux vaut l'interdire que laisser gagner sans adversaire.
