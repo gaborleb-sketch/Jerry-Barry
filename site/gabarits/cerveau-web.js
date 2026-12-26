@@ -119,7 +119,7 @@
     cover.insertBefore(status, play.nextSibling);
     play.textContent = 'Jouer contre Barry';
     play.onclick = async () => {
-      // drapeaux et armure du milieu (en test) : seul le niveau difficile sait y jouer
+      // drapeaux (en test) : seul le niveau difficile sait y jouer
       const enTest = optionsPartie?.drapeau || optionsPartie?.armure, niveau = enTest ? 'difficile' : picker.value;
       if (niveau === 'omega') return fresh(true);
       const serial = epoch;
