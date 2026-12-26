@@ -88,7 +88,7 @@ const Duel = (() => {
   function agent(v) {
     const mort = !alive(v), etat = v.evacue ? 'Évacué' : v.aTerre ? `À terre, ${pluriel(v.aTerre.reste, 'tour')}` : 'Éliminé';
     return [
-      Stick.create({ ...v, watch: null, inv: v.inv || [] }, false),
+      Stick.create({ ...v, watch: null, inv: v.inv || [] }, false, mort ? { geste: 'mort', u: 1 } : { cadrage: 'buste' }),
       n('b', court(v)),
       n('span.arme', mort ? etat : mission() ? v.nom || arme(v) : arme(v)),
       mort ? '' : vie(v),
@@ -310,6 +310,7 @@ const Duel = (() => {
 
   // ---------- passage d'écran, attente en ligne ----------
   function equipeDebout(t) {
+    if (Reliefs.actif()) return Reliefs.scene('victoire', { gagnants: humans(t).filter(alive).map(v => ({ ...v, watch: null })), camp: t, presenter: true });
     return n('div.debout', humans(t).filter(alive).map(v => Stick.create({ ...v, watch: null }, false)));
   }
   function relais(app) {
@@ -327,7 +328,7 @@ const Duel = (() => {
       n('h1', seul ? 'En attente de ton ami' : s.stage === 'shop' ? `${autre} fait ses achats` : `${autre} place ses agents`),
       seul ? n('div.code', net.code) : '',
       n('p', seul ? `Envoie-lui le lien ou ce code. Tu joues ${names[net.team]}.` : 'Tu ne vois rien de ce qu’il prépare. La partie reprend toute seule.'),
-      seul ? '' : equipeDebout(net.team),
+      seul ? (Reliefs.actif() ? Reliefs.scene('attente', { camp: net.team }) : '') : equipeDebout(net.team),
       btn('Copier le lien d’invitation', copyInvite, false, seul ? 'primary lancer' : 'discret'),
       n('p.netError', netError),
       seul ? btn('Quitter le salon', quitter, false, 'discret') : ''));
@@ -369,7 +370,7 @@ const Duel = (() => {
     const vers = () => unit(cible.value), places = free(u);
     const sac = n('div.sac', u.armor ? n('span.objet', objetIcon(u.armor > 1 ? 'Lourde' : 'Légère'), 'Armure ' + (u.armor > 1 ? 'lourde' : 'légère')) : '', objets(u, true),
       places > 0 ? n('span.libre', pluriel(places, 'place') + (places > 1 ? ' libres' : ' libre')) : '');
-    const fiche = n('section.elu', n('h2', u.id), Stick.create({ ...u, watch: null }, false), n('b', arme(u)), sac,
+    const fiche = n('section.elu', n('h2', u.id), Stick.create({ ...u, watch: null }, false, { vivant: true }), n('b', arme(u)), sac,
       n('div.echange', n('label', 'Échanger avec ', cible), btn('Nos armes', () => transferShop(u, vers(), 'weapon')), btn('Nos armures', () => transferShop(u, vers(), 'armor')),
         u.inv.map((k, i) => btn('Donner : ' + nomObjet(k), () => transferShop(u, vers(), 'item', i)))));
 
@@ -514,7 +515,7 @@ const Duel = (() => {
     return t === s.attack ? 'Pose la bombe en A ou en B.' : `Empêche ${adv} de poser la bombe.`;
   }
   function ficheAgent(v) {
-    const w = statsArme(v), svg = Stick.create({ ...v, watch: null }, false);
+    const w = statsArme(v), svg = Stick.create({ ...v, watch: null }, false, { vivant: true });
     const etats = [surButte(v) && 'En hauteur : portée +1', !v.loaded && 'Arme à recharger', v.w === 'Minigun' && !v.dog && `Prochain tir : ${Math.min(v.cad + 1, 3)} dégâts`, v.blind && `Aveuglé encore ${pluriel(v.blind, 'tour')}`].filter(Boolean);
     return n('div.portraitAgent', svg, n('h3', nomDe(v), n('span', arme(v))), vie(v), n('p', `Portée ${w.r}, déplacement ${mobility(v)}`), n('div.sac', objets(v, true)), etats.length ? n('p.etat', etats.join('. ')) : '');
   }
@@ -746,7 +747,7 @@ const Duel = (() => {
         if (m === 'shoot') tir = !b.disabled;
         detail = b.disabled ? '' : c ? pluriel(c, 'cible') : 'personne';
       }
-      const image = b.querySelector('svg') || (m && !['knife', 'poing'].includes(m) ? svgIcon(u.w) : m === 'poing' ? trait('poing') : TRAITS[titre] ? trait(titre) : '');
+      const image = b.querySelector('svg,canvas') || (m && !['knife', 'poing'].includes(m) ? svgIcon(u.w) : m === 'poing' ? trait('poing') : TRAITS[titre] ? trait(titre) : '');
       b.className = 'tuile' + (b.classList.contains('on') ? ' on' : '');
       b.replaceChildren(...[image, n('b', titre), detail && n('small', detail)].filter(Boolean));
       tuiles.append(b);

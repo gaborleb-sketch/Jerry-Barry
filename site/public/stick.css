@@ -166,3 +166,9 @@
 }
 .gearStrip {display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 12px;color:#bfdaeb;font-size:13px;min-height:30px}
 .gearStrip span {display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:7px;background:#102433}
+
+/* Dessins en relief (relief/portraits.js) : le dessin s'adapte à la place donnée ici ; une taille de secours si rien n'est dit. */
+:where(canvas.actor,canvas.objetIcon){width:48px;height:auto;aspect-ratio:1}
+:where(canvas.armeIcon){width:48px;height:auto;aspect-ratio:5/3}
+canvas.actor,canvas.scene3d{filter:none}
+canvas.scene3d{display:block;pointer-events:none}

@@ -38,7 +38,8 @@ const victory = (() => {
       !matchMedia("(prefers-reduced-motion: reduce)").matches;
     last = stamp;
     panel.classList.add("resultCard");
-    const hero = el("div", "", "ceremony" + (winner === "B" ? " barry" : ""));
+    const relief = Reliefs.actif(); // en relief : une vraie scène (relief/scenes/victoire.js), avec ses propres effets
+    const hero = el("div", "", "ceremony" + (winner === "B" ? " barry" : "") + (relief ? " enScene" : ""));
     const canvas = document.createElement("canvas"),
       copy = el("div", "", "winCopy");
     const heading = el("h1", names[winner]);
@@ -47,7 +48,7 @@ const victory = (() => {
       heading,
       el("div", reason, "reason"),
     );
-    hero.append(canvas, copy);
+    hero.append(relief ? "" : canvas, copy);
     const score = el("div", "", "winScore");
     function side(t) {
       const label = el("span", names[t]);
@@ -62,7 +63,15 @@ const victory = (() => {
     panel.append(hero, score);
     const rate =
       Number(replayData ? $("replaySpeed").value : $("fxRate").value) || 1;
-    Stick.victoryCast(hero, state, disarmed, play, rate);
+    if (relief) {
+      const equipe = (gagne) => state.units.filter((v) => !v.dog && (v.t === winner) === gagne && (!gagne || v.hp > 0)).map((v) => ({ ...v, watch: null, inv: v.inv || [] }));
+      let gagnants = equipe(true);
+      const poseur = disarmed && gagnants.findIndex((v) => v.x === bomb.x && v.y === bomb.y);
+      if (poseur > 0) gagnants.unshift(...gagnants.splice(poseur, 1));
+      if (!gagnants.length) gagnants = state.units.filter((v) => !v.dog && v.t === winner).slice(0, 1);
+      hero.append(Reliefs.scene("victoire", { gagnants, perdants: equipe(false), camp: winner, match, joue: play, vitesse: rate,
+        cause: drapeau ? "drapeau" : surrender ? "abandon" : blast ? "explosion" : disarmed ? "desamorce" : /éliminé/.test(reason) ? "elimine" : "temps" }));
+    } else Stick.victoryCast(hero, state, disarmed, play, rate);
     if (!play) return;
     const delay = blast ? 830 : disarmed ? 1120 : 220;
     copy.animate(
@@ -94,6 +103,7 @@ const victory = (() => {
         ],
         { delay: 160 / rate, duration: 280 / rate },
       );
+    if (relief) return;
     const c = canvas.getContext("2d");
     const start = performance.now();
     function frame(now) {

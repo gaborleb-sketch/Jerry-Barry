@@ -1,3 +1,81 @@
+// RELIEFS : la porte d'entrée des dessins en relief pour toute la page (portraits.js et scenes.js sont des modules, chargés
+// après les scripts ordinaires). Un dessin demandé trop tôt est un canevas vide, rempli dès que le module est prêt.
+// Sans WebGL 2, avec le réglage « à plat » ou si le module ne se charge pas, l'ancien dessin prend sa place.
+const Reliefs = (() => {
+  const reglage = () => { try { return localStorage.getItem("jb-relief"); } catch { return null; } };
+  const possible = "WebGL2RenderingContext" in window;
+  let plat = !possible || reglage() === "plat",
+    portraits = null,
+    scenes = null;
+  const attente = new Set();
+  const actif = () => !plat && window.Relief?.actif !== false;
+  const module = plat ? null : import("/relief/portraits.js").then((m) => {
+    portraits = m;
+    for (const c of attente) m.suivre(c, c.demande);
+    attente.clear();
+    return m;
+  });
+  module?.catch(basculer);
+  // la vue en relief n'a pas pu démarrer : retour au dessin à plat, partout
+  function basculer() {
+    if (plat) return;
+    plat = true;
+    for (const c of document.querySelectorAll("canvas.actor,canvas.objetIcon,canvas.armeIcon")) c.secours && c.replaceWith(c.secours());
+    attente.clear();
+    if (typeof s !== "undefined" && s && document.body.classList.contains("duel")) render();
+  }
+  addEventListener("load", () => setTimeout(() => window.Relief?.actif === false && basculer()));
+  function canevas(classe, demande, secours) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 1;
+    c.className = classe;
+    c.demande = demande;
+    c.secours = secours;
+    portraits ? portraits.suivre(c, demande) : attente.add(c);
+    return c;
+  }
+  // v : l'agent tel que le jeu le connaît ; options : { cadrage, geste, u, vivant }
+  function perso(v, options, secours) {
+    const c = canevas("actor", { v: { ...v, inv: [...(v.inv || [])] }, cadrage: "corps", ...options }, secours);
+    c.setAttribute("aria-hidden", "true");
+    c.dataset.equip = v.dog ? "Chien" : v.w;
+    // l'histoire demande un visage de près en changeant le cadre du dessin : ici, c'est le cadrage qui change
+    const poser = c.setAttribute;
+    c.setAttribute = function (k, x) {
+      if (k === "viewBox") return changer(c, { cadrage: "tete" });
+      poser.call(this, k, x);
+    };
+    return c;
+  }
+  function changer(c, plus) {
+    c.demande = { ...c.demande, ...plus, cle: null };
+    if (portraits) portraits.suivre(c, c.demande);
+  }
+  function objet(nom, secours, classe = "objetIcon") {
+    const c = canevas(classe, { nom }, secours);
+    c.setAttribute("aria-label", nomObjet(nom));
+    return c;
+  }
+  // joue un geste une fois, puis retour au repos ; rend une promesse
+  const jouer = (c, geste, o = {}) => module?.then((m) => m.jouer(c, geste, o));
+  // une petite scène vivante (scenes.js). Rend un canevas ; `c.scene` est posé quand elle est prête
+  let derniere = null;
+  function scene(nom, options = {}) {
+    // la page se redessine à chaque action : une scène identique encore affichée continue, au lieu de repartir du début
+    const cle = nom + JSON.stringify({ ...options, joue: 0 });
+    if (derniere?.cle === cle && derniere.scene && !derniere.scene.finie && nom !== "accueil") return derniere;
+    const c = document.createElement("canvas");
+    c.width = c.height = 1;
+    c.className = "scene3d scene-" + nom;
+    c.setAttribute("aria-hidden", "true");
+    c.prete = (scenes ||= import("/relief/scenes.js")).then((m) => (c.scene = m.creer(c, nom, options)));
+    c.prete.catch((e) => { console.error("Scène en relief", e); c.remove(); });
+    c.cle = cle;
+    return (derniere = c);
+  }
+  return { actif, possible, perso, objet, changer, jouer, scene, pret: () => plat || (!!portraits && portraits.pret()) };
+})();
+
 // Articulated tokens shared by the board and the animation viewer.
 // Dimensions are in local SVG units. No simulation or game timers here.
 const Stick = (() => {
@@ -82,7 +160,7 @@ const Stick = (() => {
     Nonos:[[45,47],[72,49],16,-2,3,-15,[11,2,.9],null,[22,23,75,38]]
   };
   const oldIcon=svgIcon;
-  svgIcon=function(w){
+  const dessinArme=function(w){
     const svg=oldIcon(w);
     if(Object.hasOwn(art,w)){
       svg.setAttribute("viewBox",poses[w][8].join(" "));
@@ -90,6 +168,7 @@ const Stick = (() => {
     }
     return svg;
   };
+  svgIcon=(w)=>Reliefs.actif()&&Object.hasOwn(art,w)?Reliefs.objet(w,()=>dessinArme(w),"armeIcon"):dessinArme(w);
   // Akimbo : les deux dessins (fond, devant) sont ramenés devant le corps. L'icône garde leur place d'origine.
   const akimbo=[[3,-4],[42,4]];
   const colors = { J: "#55caff", B: "#ff786f" },
@@ -252,7 +331,17 @@ const Stick = (() => {
     if (fx || cue.firstChild) cue.innerHTML = fx;
   }
 
-  function create(v, hud = true) {
+  // En relief : les portraits (hud = false) viennent de portraits.js ; les pions de la page, invisibles sous le plateau, restent vides.
+  function create(v, hud = true, options = {}) {
+    if (!Reliefs.actif()) return dessiner(v, hud);
+    if (!hud) return Reliefs.perso(v, options, () => dessiner(v, false));
+    const vide = document.createElementNS(ns, "svg");
+    vide.setAttribute("class", "actor");
+    vide.setAttribute("aria-hidden", "true");
+    vide.dataset.vide = "1";
+    return vide;
+  }
+  function dessiner(v, hud) {
     if (v.dog) return dogToken(v, hud);
     const svg = document.createElementNS(ns, "svg");
     svg.setAttribute("viewBox", "0 0 100 100");
@@ -344,7 +433,11 @@ const Stick = (() => {
   function linkPortrait(actor, portrait) {
     if (actor) portraits.set(actor, portrait);
   }
+  // les mêmes gestes, sous leur nom en relief (animations.js)
+  const GESTES = { idle: null, select: "choisi", walk: "marche", run: "course", shoot: "tir", punch: "poing", surge: "dopage", knife: "couteau", watch: "garde", throw: "lancer", hit: "touche", break: "armure", flash: "aveugle", pick: "ramasse", plant: "pose", defuse: "desamorce", win: "victoire", death: "mort", blast: "souffle", burn: "brule" };
   function pose(svg, act, t) {
+    if (svg.dataset.vide) return;
+    if (svg.tagName === "CANVAS") return Reliefs.changer(svg, { geste: GESTES[act], u: t });
     const mirror = portraits.get(svg);
     if (mirror?.isConnected) {
       mirror.dataset.projectile = svg.dataset.projectile;
@@ -691,7 +784,8 @@ const Stick = (() => {
     duration = durations[act],
     rate = speed(),
   ) {
-    if (!svg || reduce.matches) return;
+    if (!svg || svg.dataset.vide || reduce.matches) return;
+    if (svg.tagName === "CANVAS") return void Reliefs.jouer(svg, GESTES[act], { delai: delay / rate, duree: duration / rate });
     const start = performance.now() + delay / rate;
     const tick = (now) => {
       if (!svg.isConnected || jobs.get(svg) !== tick) return;
@@ -740,7 +834,7 @@ const Stick = (() => {
     const card = document.getElementById("unitLoadout");
     if (card && ghost.dataset.unit === card.dataset.unitId)
       linkPortrait(actor, card.querySelector(".actor"));
-    if (!actor) return;
+    if (!actor || actor.dataset.vide || actor.tagName === "CANVAS") return;
     let lastX=0;
     const dog=actor.dataset.equip==="Chien";
     function step(now) {

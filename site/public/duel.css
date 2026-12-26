@@ -21,30 +21,32 @@ body.duel>header{display:none}
 .duel #app h2,.fenetre h2{font-size:var(--t3)}
 .duel #app h3,.fenetre h3{font-size:var(--t3)}
 .duel #app p{margin:0}
-.duel #app :is(button,select,input),.fenetre button{font:700 var(--t2)/1.2 var(--texte);color:var(--encre);background:var(--blanc);border:0;border-radius:2px;box-shadow:none;min-height:44px;padding:8px 14px;cursor:pointer;letter-spacing:0;text-transform:none}
+/* chaque chose qui se touche est une case épaisse : une tranche en bas, qui disparaît quand on l'enfonce */
+.duel #app :is(button,select,input),.fenetre button{--tranche:#bcc7cc;--epais:4px;font:700 var(--t2)/1.2 var(--texte);color:var(--encre);background:var(--blanc);border:0;border-radius:3px;box-shadow:inset 0 calc(var(--epais)*-1) 0 var(--tranche);min-height:46px;padding:7px 14px 10px;cursor:pointer;letter-spacing:0;text-transform:none}
 .duel #app :is(button b,button small),.fenetre button :is(b,small){display:block;color:inherit}
 .duel #app button small,.fenetre button small{font-weight:400;font-size:var(--t1)}
 .duel #app button:not(:disabled):hover,.fenetre button:hover{background:#e4ebee}
-.duel #app button.primary,.fenetre button.primary{background:var(--jaune);font-family:var(--titre);font-weight:400;font-size:19px;clip-path:var(--coupe);padding-right:24px}
+.duel #app input{--tranche:transparent}
+.duel #app button.primary,.fenetre button.primary{--tranche:#d8982a;--epais:5px;background:var(--jaune);font-family:var(--titre);font-weight:400;font-size:19px;clip-path:var(--coupe);padding-right:24px}
 .duel #app button.primary:not(:disabled):hover,.fenetre button.primary:hover{background:#ffe08f}
-.duel #app button.discret,.fenetre button.discret{background:var(--ombre);color:inherit}
+.duel #app button.discret,.fenetre button.discret{--tranche:#0b131940;background:var(--ombre);color:inherit}
 .duel #app button.discret:not(:disabled):hover,.fenetre button.discret:hover{background:#0b131966}
 .duel #app button.lancer{font-size:var(--t3);min-height:58px;padding:12px 40px 12px 26px}
-.duel #app button:active:not(:disabled){filter:none;transform:translateY(1px)}
+.duel #app button:active:not(:disabled),.fenetre button:active:not(:disabled){filter:none;--epais:1px;transform:translateY(3px)}
 .duel #app button:disabled{opacity:.45;cursor:not-allowed}
 .duel #app :focus-visible,.fenetre :focus-visible{outline:3px solid var(--encre);outline-offset:-3px;box-shadow:inset 0 0 0 5px var(--jaune)}
 .duel #app .segs,.fenetre .segs{display:flex;gap:3px}
 .duel #app .segs button,.fenetre .segs button{flex:1 1 0;min-width:0;padding-inline:8px;text-align:center}
-.duel #app .segs button[aria-pressed=true],.fenetre .segs button[aria-pressed=true]{background:var(--encre);color:var(--blanc)}
+.duel #app .segs button[aria-pressed=true],.fenetre .segs button[aria-pressed=true]{--tranche:#000;--epais:-3px;padding-block:10px 7px;background:var(--encre);color:var(--blanc)}
 .duel #app .vie{display:inline-flex;gap:3px;align-items:center;vertical-align:middle}
-.duel #app .vie svg{width:15px;height:14px;fill:var(--blanc);stroke:var(--encre);stroke-width:3}
+.duel #app .vie :is(svg,canvas){width:15px;height:14px;fill:var(--blanc);stroke:var(--encre);stroke-width:3}
 .duel #app .vie .vide{fill:none;stroke:currentColor;opacity:.5}
 .duel #app .vie .bonus{fill:var(--jaune)}
 .duel #app .vie .objetIcon{width:17px;height:17px;fill:none;stroke-width:2.6}
 .duel #app .sac{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:var(--t1)}
 .duel #app .objet{display:inline-flex;align-items:center;gap:5px}
 .duel #app .objet .objetIcon{width:22px;height:22px}
-.duel #app .objet svg:not(.objetIcon){width:26px;height:16px}
+.duel #app .objet :is(svg,canvas):not(.objetIcon){width:26px;height:16px}
 .duel #app .objectif{background:var(--jaune);color:var(--encre);border-radius:2px;padding:0 4px;font-weight:700}
 .duel #app .netError:empty{display:none}
 
@@ -157,7 +159,7 @@ body.duel>header{display:none}
 :where(.duel #app) .armes .colonnes span:last-child,.duel #app .armes .prix{text-align:right}
 .duel #app .armes>button{background:none;border-top:1px solid #0b131926;border-radius:0;padding:4px 6px;min-height:48px;font-weight:400}
 .duel #app .armes>button:not(:disabled):hover{background:var(--jaune)}
-:where(.duel #app) .armes svg{width:44px;height:26px}
+:where(.duel #app) .armes :is(svg,canvas){width:44px;height:26px}
 :where(.duel #app) .armes .nom{text-align:left}
 .duel #app .armes .porte{opacity:1;background:var(--encre);color:var(--blanc)}
 .duel #app .objetsShop{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
@@ -230,7 +232,7 @@ body.duel.gameScreen{display:block;height:auto;overflow:auto}
 .duel #app .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;margin:0}
 .duel #app .actions button{min-height:48px;padding:5px 8px;text-align:left;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 8px;align-items:center;align-content:center;font-size:var(--t2);background:var(--blanc);color:var(--encre)}
 :where(.duel #app) .actions button>:is(b,small){grid-column:2;line-height:1.15}
-:where(.duel #app) .actions button>svg{grid-area:1/1/3/2;width:26px;height:26px;margin:0}
+:where(.duel #app) .actions button>:is(svg,canvas){grid-area:1/1/3/2;width:26px;height:26px;margin:0}
 .duel #app .actions button.on{background:var(--encre);color:var(--blanc)}
 .duel #app .actions button:disabled{background:var(--ombre);color:var(--blanc);opacity:.6}
 .duel #app .actions .lootButton{grid-column:1/-1;background:var(--jaune);color:var(--encre)}
@@ -363,7 +365,7 @@ body.duel.replay-active:not(.gameScreen) #app{padding-bottom:0}
  :where(.duel #app) .shop .entete{padding:4px 12px 8px}
  :where(.duel #app) .rayons{grid-template-columns:minmax(0,1fr);gap:22px;padding:14px 12px}
  .duel #app .armes>button,:where(.duel #app) .armes .colonnes{grid-template-columns:38px minmax(0,1fr) 50px 46px 40px 54px;gap:4px;padding-inline:0}
- :where(.duel #app) .armes svg{width:38px}
+ :where(.duel #app) .armes :is(svg,canvas){width:38px}
  .duel #app .objetsShop{grid-template-columns:minmax(0,1fr)}
  :where(.duel #app) .caisse{flex-wrap:wrap;padding:8px}
  :where(.duel #app) .caisse .recu{flex:1 1 100%;font-size:var(--t1)}
@@ -461,7 +463,7 @@ body.mobile.gameScreen{height:100dvh;min-height:0;display:flex;flex-direction:co
 .mobile #app .membre .actor{width:44px;margin-block:-3px -4px}
 .mobile #app .membre>b{font-size:16px}
 .mobile #app .membre .vie{justify-content:center;gap:1px 2px;margin-top:2px}
-.mobile #app .membre .vie svg{width:13px;height:12px}
+.mobile #app .membre .vie :is(svg,canvas){width:13px;height:12px}
 .mobile #app .membre .sac{position:absolute;top:2px;right:2px;flex-direction:column;gap:1px}
 .mobile #app .membre .objetIcon{width:16px;height:16px}
 .mobile #app .membre .objectif{padding:0 1px}
@@ -472,12 +474,12 @@ body.mobile.gameScreen{height:100dvh;min-height:0;display:flex;flex-direction:co
 .mobile #app .zone .geste small{display:block;font-size:14px;margin-top:2px}
 .mobile #app .attendus{display:flex;gap:4px;flex:none;max-width:72%}
 .mobile #app .attendus button{min-height:0;padding:4px 16px 4px 12px;font-size:17px;line-height:1.1;display:flex;align-items:center;gap:4px}
-.mobile #app .attendus button svg{width:24px;height:24px;margin:0;flex:none}
+.mobile #app .attendus button :is(svg,canvas){width:24px;height:24px;margin:0;flex:none}
 .mobile #app .attendus button small{font-size:13px}
 .mobile #app .zone.cibles .geste{flex:0 1 auto;min-width:64px}
 .mobile #app .zone.cibles .attendus{flex:1 1 0;max-width:none}
 .mobile #app .zone.cibles .attendus button{flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;gap:2px;padding:2px 10px 2px 6px}
-.mobile #app .attendus .vie svg{width:13px;height:12px;fill:var(--encre)}
+.mobile #app .attendus .vie :is(svg,canvas){width:13px;height:12px;fill:var(--encre)}
 .mobile #app .attendus .vie .objetIcon{width:15px;height:15px;fill:none}
 .mobile #app .zone .shieldControl{display:flex;gap:4px;align-items:stretch}
 .mobile #app .zone .shieldControl>:is(strong,.muted),.mobile #app .zone .shieldPad span{display:none}
@@ -488,12 +490,12 @@ body.mobile.gameScreen{height:100dvh;min-height:0;display:flex;flex-direction:co
 .mobile #app .zone.large .geste b{font-size:15px}
 
 .mobile #app .tuiles{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));grid-auto-rows:var(--tuile);gap:3px;min-height:calc(2*var(--tuile) + 3px)}
-.mobile #app .tuile{min-height:0;padding:3px 1px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;text-align:center;background:var(--blanc);color:var(--encre);font-size:14px;line-height:1.1;overflow:hidden}
+.mobile #app .tuile{--epais:3px;min-height:0;padding:2px 1px 5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;text-align:center;background:var(--blanc);color:var(--encre);font-size:14px;line-height:1.1;overflow:hidden}
 .mobile #app .tuile b{font-size:14px;line-height:1.1;overflow-wrap:anywhere}
 .mobile #app .tuile small{font-size:13px;line-height:1.05}
-.mobile #app .tuile>svg{width:24px;height:20px;margin:0;flex:none}
-.mobile #app .tuile.on{background:var(--encre);color:var(--blanc)}
-.mobile #app .tuile:disabled{background:var(--ombre);color:var(--blanc);opacity:.6}
+.mobile #app .tuile>:is(svg,canvas){width:24px;height:20px;margin:0;flex:none}
+.mobile #app .tuile.on{--tranche:#000;--epais:-3px;padding-block:5px 2px;background:var(--encre);color:var(--blanc)}
+.mobile #app .tuile:disabled{--tranche:#0b131940;background:var(--ombre);color:var(--blanc);opacity:.6}
 
 .mobile #app .voile{position:fixed;inset:0;z-index:30;background:#0b1319a6}
 .mobile #app .feuille{position:fixed;left:0;right:0;bottom:0;z-index:31;max-height:86dvh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;background:var(--blanc);color:var(--encre);padding:0 12px calc(16px + env(safe-area-inset-bottom));display:grid;gap:14px;align-content:start}
@@ -523,7 +525,7 @@ body.mobile.gameScreen{height:100dvh;min-height:0;display:flex;flex-direction:co
  .mobile #app .zone{height:56px}
  .mobile #app .tuiles{--tuile:68px}
  .mobile #app .tuile,.mobile #app .tuile b{font-size:16px}
- .mobile #app .tuile>svg{width:32px;height:26px}
+ .mobile #app .tuile>:is(svg,canvas){width:32px;height:26px}
 }
 .mobile #app.gameScreen .barre{order:0}
 .mobile #app.gameScreen .commande>*{order:0}
@@ -534,13 +536,13 @@ body.mobile.gameScreen{height:100dvh;min-height:0;display:flex;flex-direction:co
 .mobile #app .tuiles .shieldControl strong{align-self:center;font-size:14px;line-height:1.15;flex:1}
 .mobile #app .tuiles .shieldPad{display:flex;gap:3px}
 .mobile #app .tuiles .shieldPad button{width:40px;min-height:0}
-.mobile #app .tuiles{--tuile:clamp(46px,7.4dvh,64px)}
+.mobile #app .tuiles{--tuile:clamp(50px,7.6dvh,64px)}
 @media (orientation:landscape){.mobile #app .tuiles{--tuile:52px}.mobile #app .zone{height:48px}}
 @media (min-width:760px) and (orientation:portrait){.mobile #app .tuiles{--tuile:68px}}
 .mobile #app .attendus .vie{flex-wrap:nowrap}
 @media (max-height:600px) and (orientation:portrait){
  .mobile #app .membre .actor{width:34px}
- .mobile #app .tuile>svg{height:17px}
+ .mobile #app .tuile>:is(svg,canvas){height:17px}
  .mobile #app .rond{height:40px}
  .mobile #app.gameScreen .commande{gap:4px;padding:4px 6px 6px}
 }
@@ -625,7 +627,7 @@ body.mobile.gameScreen{height:100dvh;min-height:0;display:flex;flex-direction:co
 @media (max-height:600px) and (orientation:portrait){.duelMission.mobile #app .zone{height:50px}}
 @media (orientation:landscape){
  .duelMission.mobile #app .tuiles{--tuile:45px}
- .duelMission.mobile #app .tuile>svg{height:15px}
+ .duelMission.mobile #app .tuile>:is(svg,canvas){height:15px}
  .duelMission.mobile #app .membre .actor{width:32px}
  .duelMission.mobile #app .membre>b{font-size:14px}
  .duelMission.mobile #app.gameScreen .commande{gap:4px}
@@ -668,3 +670,12 @@ body.duel{--obs-rouge:#d5342b;--obs-jaune:#ffcf5a;--obs-violet:#a565f0}
 .obstacle{font-weight:inherit}.duel #app .atelier .aideOutil .obstacle{display:block}
 .duel #app .chantier .couleurs{z-index:8}
 .duel #app .atelier .modelesTerrain{display:grid;grid-template-columns:repeat(3,1fr)}
+
+/* ---------- en relief ---------- */
+/* fin de manche : la scène occupe le bas du tableau, le nom du vainqueur passe au-dessus */
+.duel #app .ceremony.enScene{display:grid;grid-template-rows:auto minmax(0,1fr);justify-items:stretch}
+.duel #app .ceremony.enScene .winCopy{padding-bottom:0;z-index:1}
+.ceremony.enScene canvas.scene3d{position:static;inset:auto;z-index:0;width:100%;height:clamp(250px,44dvh,470px)}
+/* passage d'écran et salon : l'équipe attend sur son bout de plateau, d'un bord à l'autre */
+.duel #app .affiche canvas.scene3d{align-self:stretch;margin-inline:-24px;height:clamp(180px,36dvh,420px)}
+.duel #app .affiche:has(canvas.scene3d){gap:clamp(10px,2.2dvh,20px)}

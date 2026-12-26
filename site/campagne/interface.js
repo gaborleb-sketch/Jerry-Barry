@@ -85,7 +85,7 @@ const Sons = (() => {
     }
   };
 })();
-const figurine = (t, a = {}) => Stick.create({ id: '', t, dog: false, w: 'Pistolet', armor: 0, inv: [], dope: 0, ...a }, false);
+const figurine = (t, a = {}, options) => Stick.create({ id: '', t, dog: false, w: 'Pistolet', armor: 0, inv: [], dope: 0, ...a }, false, options);
 
 const QG = (() => {
   const magasin = Campagne.magasin(stockageSur);
@@ -188,7 +188,7 @@ const QG = (() => {
       const faction = t => {
         const b = bouton('', () => { choix.faction = t; dessiner(); }, 'faction camp' + t);
         b.setAttribute('aria-pressed', choix.faction === t);
-        b.append(h('div.portrait', figurine(t, { w: 'Pistolet' })), h('b', Campagne.FACTIONS[t].nom));
+        b.append(h('div.portrait', figurine(t, { id: t, w: 'Pistolet' }, { vivant: true })), h('b', Campagne.FACTIONS[t].nom));
         return b;
       };
       const option = (cle, titre, texte) => {

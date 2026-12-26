@@ -74,7 +74,7 @@
   width: clamp(38px, 17cqw, 53px);
   aspect-ratio: 1;
 }
-.rpgSlot svg {
+.rpgSlot :is(svg,canvas) {
   width: 70%;
   height: 70%;
 }
@@ -101,7 +101,7 @@
   color: #93a9bb;
   font-weight: 500;
 }
-.rpgFigure > svg {
+.rpgFigure > :is(svg,canvas) {
   width: 100%;
   height: clamp(83px, 36cqw, 115px);
   color: var(--tint);

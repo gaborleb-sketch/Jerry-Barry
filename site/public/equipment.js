@@ -78,7 +78,8 @@ const Equipment = (() => {
   function art(k,x=0,y=0,size=48) {
     return `<g transform="translate(${x} ${y}) scale(${size/48})" stroke="${ink}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${pictures[k]||''}</g>`;
   }
-  function icon(k){
+  const icon=k=>Reliefs.actif()&&pictures[k]?Reliefs.objet(k,()=>dessin(k)):dessin(k); // en relief (stick.js) ou à plat
+  function dessin(k){
     const e=document.createElementNS('http://www.w3.org/2000/svg','svg');
     e.setAttribute('viewBox','-1 -1 50 50');
     e.setAttribute('aria-label',nomObjet(k));

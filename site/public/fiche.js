@@ -33,7 +33,7 @@ const fiche = (() => {
   function figure(v) {
     const figure = el("div", "", "rpgFigure");
     figure.append(
-      Stick.create(v, false),
+      Stick.create(v, false, { vivant: true }),
       el("b", v.dope ? "Poings" : v.dog ? "Morsure" : v.w === "Double" ? "Double pistolet" : v.w),
     );
     return figure;

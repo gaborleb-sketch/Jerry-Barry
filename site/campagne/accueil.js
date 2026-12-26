@@ -8,7 +8,8 @@ const accueil = (() => {
   const BRANCHES = ['M47 19L39 27L42 29L34 38', 'M54 50L63 57L60 60L70 69', 'M44.5 46L36 52L39 55L30 60', 'M52 78L61 83L58 86L66 93'];
   let acteurs = [],
     depart = 0,
-    image = 0;
+    image = 0,
+    theatre = null; // la scène en relief (relief/scenes/accueil.js), ou null quand le jeu est à plat
 
   function eclair() {
     const ns = 'http://www.w3.org/2000/svg',
@@ -62,8 +63,11 @@ const accueil = (() => {
         h('div.troupes', ...armes.map((w, i) => acteur(t, w, 'soldat s' + i, { armor: i % 2 }))),
         acteur(t, heros, 'heros', { armor: 2 })
       );
-    const gauche = camp('J', ['Pistolet', 'AWP', 'Pompe'], 'Assaut'),
-      droite = camp('B', ['Double', 'Roquettes', 'Pistolet'], 'Pompe');
+    const relief = Reliefs.actif(),
+      vide = t => h('div.champ.champ' + t, h('div.rayons')),
+      gauche = relief ? vide('J') : camp('J', ['Pistolet', 'AWP', 'Pompe'], 'Assaut'),
+      droite = relief ? vide('B') : camp('B', ['Double', 'Roquettes', 'Pistolet'], 'Pompe');
+    theatre = relief ? Reliefs.scene('accueil', { ouvre: classe === 'ouvre' }) : null;
     gauche.style.clipPath = coupe;
     const etincelles = h('div.etincelles', ...Array.from({ length: 14 }, (_, i) => {
       const e = h('i'),
@@ -71,14 +75,43 @@ const accueil = (() => {
       e.style.cssText = `left:${x}%;top:${y}%;--x:${(i % 2 ? 1 : -1) * (40 + ((i * 37) % 120))}px;--y:${((i * 53) % 160) - 60}px;animation-delay:${900 + i * 35}ms`;
       return e;
     }));
-    const tableau = h('div.tableau', droite, gauche, eclair(), etincelles, h('div.flash'), h('h1.titre', h('span', 'Jerry'), h('small', 'contre'), h('span', 'Barry')));
+    const tableau = h('div.tableau', droite, gauche, eclair(), theatre, etincelles, h('div.flash'), h('h1.titre', h('span', 'Jerry'), h('small', 'contre'), h('span', 'Barry')));
     tableau.querySelectorAll('.champ,.etincelles,.flash').forEach(e => e.setAttribute('aria-hidden', 'true'));
-    Ecran.montrer('accueil ' + classe, tableau);
+    Ecran.montrer('accueil ' + classe + (relief ? ' enScene' : ''), tableau);
+    if (relief) {
+      theatre.prete.then(() => cadrerTheatre(true));
+      // toucher un personnage le fait réagir
+      tableau.addEventListener('pointerdown', e => { if (!e.target.closest('button')) theatre.scene?.toucher(e.clientX / innerWidth); });
+      return tableau;
+    }
     depart = performance.now() - (classe === 'ouvre' && !calme.matches ? 0 : 5000);
     if (calme.matches) for (const a of acteurs) Stick.pose(a.svg, 'idle', 0);
     else image = requestAnimationFrame(animer);
     return tableau;
   }
+
+  // La scène se glisse entre le titre et ce qui se touche : taille et place des personnages viennent de la page.
+  function cadrerTheatre(net) {
+    const s = theatre?.scene, tableau = theatre?.parentElement;
+    if (!s || !tableau?.isConnected) return;
+    const place = q => { const e = tableau.querySelector(q); return e && { x: e.offsetLeft, y: e.offsetTop, l: e.offsetWidth, h: e.offsetHeight }; },
+      L = tableau.clientWidth, H = tableau.clientHeight, titre = place('.titre'), menu = place('.entrees'), bouton = place('.commencer'), haut = titre.y + titre.h;
+    let sol, ppu, ecart, serre = L / H < 0.9;
+    if (menu && !serre) { // trois cartes au milieu, un chef de chaque côté
+      const libre = Math.max(110, (L - menu.l) / 2);
+      sol = Math.min(H * 0.86, menu.y + menu.h - 4);
+      ppu = Math.min((sol - haut) / 1.62, libre / 0.86);
+      ecart = (L / 2 - libre * 0.47) / ppu;
+    } else {
+      const bas = menu ? menu.y : bouton.y;
+      ppu = Math.min((bas - haut) / 2.1, L / 2.75, H * 0.36);
+      sol = bas - ppu * (menu ? 0.36 : 0.52);
+      ecart = Math.min(1.55, Math.max(0.74, L / ppu * 0.27));
+    }
+    s.viser({ ppu, x: 0.5, y: sol / H }, net);
+    s.placer({ ecart, serre });
+  }
+  addEventListener('resize', () => cadrerTheatre(true));
 
   // ---------- introduction ----------
   function intro() {
@@ -118,6 +151,7 @@ const accueil = (() => {
     );
     nav.setAttribute('aria-label', 'Menu principal');
     tableau.append(nav);
+    cadrerTheatre();
   }
   function choix() {
     scene('pret');
