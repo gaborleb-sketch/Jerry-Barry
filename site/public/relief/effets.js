@@ -1,78 +1,105 @@
-// EFFETS : particules, projectiles, explosions, feu, fumée, textes qui s'envolent. (Version de départ, voir docs/GRAPHISMES.md.)
-import { T, C, M, piece, fondre, maille, boule, ou, borne, mele, cloche, doux, calme } from './style.js';
+// EFFETS : particules, projectiles, explosions, feu, fumée, textes qui s'envolent. Voir docs/GRAPHISMES.md.
+// Dix dessins au plus, quoi qu'il se passe : volutes, éclats (et leur ombre), images, flammes, nappe de fumée (2), corde, objet lancé.
+import { T, C, M, fondre, maille, borne, calme } from './style.js';
 import { creerObjet } from './armes.js';
+import { Volutes, Eclats, Images, Flammes, Nappe, V, h, hh, IMAGE, ANNEAU, PASTILLE, gamme } from './effets/particules.js';
+import { GAMMES } from './effets/couleurs.js';
+import { Zones } from './effets/zones.js';
+import { TIRS, tempsTir, choc } from './effets/tirs.js';
+import { EXPLOSIONS } from './effets/explosions.js';
+import { MODELES, etats } from './effets/objets.js';
 
-const MAX = 700, _m = new T.Matrix4(), _q = new T.Quaternion(), _p = new T.Vector3(), _s = new T.Vector3(), _c = new T.Color(), _d = new T.Color();
-// Des centaines de petites boules en un seul dessin. `lueur` : elles brillent (feu, étincelles) ou prennent la lumière (fumée, débris).
-class Particules {
-  constructor(scene, lueur) {
-    const g = piece(new T.IcosahedronGeometry(1, 1), '#ffffff', null, { lueur: lueur ? 1 : 0, brillant: 0 });
-    this.m = new T.InstancedMesh(g, M.jouet, MAX);
-    this.m.setColorAt(0, _c.set('#fff')); this.m.frustumCulled = false; this.m.count = 0; this.m.castShadow = !lueur; this.l = [];
-    scene.add(this.m);
-  }
-  // o : { p, v, g (gravité), t (durée s), r0, r1 (tailles), c0, c1 (couleurs), frein, retard, sol }
-  jeter(o) { if (this.l.length < MAX) this.l.push({ g: 0, t: 0.6, r0: 0.1, r1: 0, c0: '#fff', frein: 0, retard: 0, a: 0, ...o, p: o.p.clone(), v: o.v || new T.Vector3() }); }
-  maj(dt) {
-    let n = 0;
-    this.l = this.l.filter(o => {
-      if ((o.retard -= dt) > 0) return true;
-      o.a += dt; if (o.a >= o.t) return false;
-      o.v.y -= o.g * dt; o.v.multiplyScalar(Math.exp(-o.frein * dt)); o.p.addScaledVector(o.v, dt);
-      if (o.p.y < 0.03 && o.v.y < 0) { o.p.y = 0.03; o.v.y *= -0.4; o.v.x *= 0.6; o.v.z *= 0.6; }
-      const u = o.a / o.t, r = o.r0 * (1 - u) + o.r1 * u;
-      this.m.setMatrixAt(n, _m.compose(o.p, _q, _s.setScalar(Math.max(0.001, r * (o.pousse ? doux(borne(u * 5)) : 1) * (o.fin ? 1 - doux((u - 0.7) / 0.3) : 1)))));
-      this.m.setColorAt(n++, _c.set(o.c0).lerp(_d.set(o.c1 || o.c0), u));
-      return true;
-    });
-    this.m.count = n; this.m.instanceMatrix.needsUpdate = true; this.m.instanceColor.needsUpdate = true;
-  }
-}
-const h = n => Math.random() * n, hh = n => (Math.random() - 0.5) * 2 * n;
+const teintes = new Map(), modeles = new Map();
+const nuance = c => { let g = teintes.get(c); if (!g) { const s = new T.Color(c).lerp(new T.Color('#6b5d86'), 0.38); teintes.set(c, g = gamme([[0, c, '#' + s.getHexString(), 0], [1, c, '#' + s.getHexString(), 0]])); } return g; };
 
 export class Effets {
-  // vue : { scene, secouer(force), etiquette(p, lignes, classe) }
+  // vue : { scene, cam, secouer(force), etiquette(p, lignes, classe), sol(x, y), persos }
   constructor(vue) {
-    this.vue = vue; this.g = new T.Group(); vue.scene.add(this.g);
-    this.feu = new Particules(this.g, true); this.mat = new Particules(this.g, false);
-    this.taches = []; this.vols = []; this.cases = { feu: new Map(), fumee: new Map() };
+    this.vue = vue; this.g = new T.Group(); this.g.name = 'effets'; vue.scene.add(this.g);
+    this.volutes = new Volutes(this.g); this.eclats = new Eclats(this.g); this.images = new Images(this.g); this.flammes = new Flammes(this.g); this.nappe = new Nappe(this.g);
+    this.taches = []; this.vols = []; this.temps = 0; this.recentes = new Map(); this.mots = [];
+    this.zones = new Zones(this); this.cases = { feu: this.zones.feu, fumee: this.zones.fumee };
   }
+  get leger() { return calme.matches; }
+  // ce qui bouge vite : la vue s'en sert pour savoir si elle peut ralentir
+  get feu() { return { l: this.volutes.l.length ? this.volutes.l : this.eclats.l.length ? this.eclats.l : this.images.l.filter(o => o.t < 4) }; }
   apres(ms, f) { ms > 0 ? this.taches.push({ t: ms / 1000, f }) : f(); }
   maj(dt) {
     const l = this.taches; this.taches = [];
-    for (const x of l) (x.t -= dt) <= 0 ? x.f() : this.taches.push(x);
-    this.vols = this.vols.filter(v => { v.a += dt; const u = borne(v.a / v.t); v.pas(u, dt); if (u < 1) return true; v.fin?.(); v.o?.removeFromParent(); return false; });
-    for (const [k, o] of this.cases.feu) if ((o.t -= dt) < 0) { o.t = 0.06; const [x, y] = k.split(',').map(Number); this.feu.jeter({ p: new T.Vector3(x + 0.15 + h(0.7), 0.05, y + 0.15 + h(0.7)), v: new T.Vector3(0, 1 + h(0.8), 0), t: 0.55, r0: 0.17, r1: 0.02, c0: C.feuClair, c1: C.feu }); }
-    for (const [k, o] of this.cases.fumee) if ((o.t -= dt) < 0) { o.t = 0.22; const [x, y] = k.split(',').map(Number); this.mat.jeter({ p: new T.Vector3(x + h(1), 0.15 + h(0.5), y + h(1)), v: new T.Vector3(hh(0.1), 0.12, hh(0.1)), t: 2.2, r0: 0.42, r1: 0.5, c0: C.fumee, c1: '#dfe6ea', pousse: 1, fin: 1 }); }
-    this.feu.maj(dt); this.mat.maj(dt);
+    for (const x of l) (x.t -= dt) <= 1e-6 ? x.f() : this.taches.push(x);
+    const w = this.vols; this.vols = [];
+    for (const v of w) { v.a += dt; const u = borne(v.a / v.t); v.pas(u, dt); if (u < 1) this.vols.push(v); else { v.o?.removeFromParent(); v.fin?.(); } }
+    this.zones.animer(dt); etats(this, dt);
+    this.volutes.maj(dt); this.eclats.maj(dt); this.flammes.maj(dt); this.images.maj(dt, this.vue.cam);
   }
-  // cases en feu ou enfumées : { feu: [k], fumee: [k] }
-  majCases(c) { for (const q of ['feu', 'fumee']) { const v = new Set(c[q]); for (const k of this.cases[q].keys()) if (!v.has(k)) this.cases[q].delete(k); for (const k of v) if (!this.cases[q].has(k)) this.cases[q].set(k, { t: 0 }); } }
-  vol(o, ms, pas, fin) { if (o) this.g.add(o); this.vols.push({ o, a: 0, t: ms / 1000, pas, fin }); }
-  etincelles(p, couleur = C.feuClair, n = 10, force = 2.2) { for (let i = 0; i < n; i++) this.feu.jeter({ p, v: new T.Vector3(hh(force), h(force), hh(force)), g: 5, t: 0.25 + h(0.25), r0: 0.05, r1: 0.01, c0: '#ffffff', c1: couleur }); }
-  poussiere(p, n = 6, couleur = '#e8d9b8') { for (let i = 0; i < n; i++) this.mat.jeter({ p, v: new T.Vector3(hh(1.1), h(0.5), hh(1.1)), t: 0.5, r0: 0.12, r1: 0.02, c0: couleur, frein: 3 }); }
-  debris(p, couleurs = [C.bois, C.boisClair], n = 14) { for (let i = 0; i < n; i++) this.mat.jeter({ p: p.clone().add(new T.Vector3(hh(0.3), h(0.4), hh(0.3))), v: new T.Vector3(hh(2.4), 1.5 + h(2.5), hh(2.4)), g: 9, t: 0.8 + h(0.4), r0: 0.09, r1: 0.05, c0: couleurs[i % couleurs.length], fin: 1 }); }
-  pouf(p, couleur = C.fumee) { for (let i = 0; i < 9; i++) this.mat.jeter({ p, v: new T.Vector3(hh(1.4), h(1), hh(1.4)), t: 0.55, r0: 0.24, r1: 0.03, c0: couleur, frein: 3.5, pousse: 1 }); }
-  // temps (ms) entre le départ du coup et l'impact, pour une distance en cases : `tir` doit le respecter
-  tempsTir(arme, d) { return arme === 'Flammes' ? 260 : arme === 'Roquettes' ? 60 * d + 120 : 90; }
-  tir(arme, de, vers) {
-    const d = de.distanceTo(vers);
-    if (arme === 'Flammes') { for (let i = 0; i < 34; i++) this.feu.jeter({ p: de, v: vers.clone().sub(de).multiplyScalar(2.4).add(new T.Vector3(hh(0.5), h(0.5), hh(0.5))), t: 0.42, r0: 0.08, r1: 0.24, c0: C.feuClair, c1: C.feu, retard: i * 0.012 }); return; }
-    this.etincelles(de, C.feuClair, 8, 1.4);
-    if (arme === 'Roquettes') { const o = creerObjet('Mine'), a = de.clone(); this.vol(o, this.tempsTir(arme, d), u => { o.position.lerpVectors(a, vers, u); this.mat.jeter({ p: o.position, t: 0.5, r0: 0.09, r1: 0.18, c0: '#fff', c1: '#c9c4bd', fin: 1 }); }); return; }
-    const n = arme === 'Minigun' ? 7 : arme === 'Pompe' ? 6 : arme === 'Assaut' || arme === 'Double' ? 3 : 1, ms = 90;
-    for (let i = 0; i < n; i++) { const b = vers.clone().add(new T.Vector3(hh(0.12), hh(0.12), hh(0.12))); this.feu.jeter({ p: de, v: b.sub(de).multiplyScalar(1000 / ms), t: ms / 1000, r0: 0.06, r1: 0.05, c0: C.feuClair, retard: arme === 'Pompe' ? 0 : i * 0.055 }); }
-    this.apres(ms, () => this.etincelles(vers));
+  // cases en feu ou enfumées : { feu: [k], fumee: [k] } ; appelé à chaque nouveau dessin de la page
+  majCases(c) { this.zones.maj(c); this.surDessin?.(this.vue); }
+  vol(o, ms, pas, fin) { if (o) this.g.add(o); this.vols.push({ o, a: 0, t: ms / 1000, pas, fin }); if (o) pas(0, 0); }
+  modele(k) { let g = modeles.get(k); if (!g) modeles.set(k, g = fondre(MODELES[k]())); const m = maille(g, M.jouet, false); m.receiveShadow = false; return m; }
+  solDe(p) { return this.vue.sol?.(Math.floor(p.x), Math.floor(p.z)) || 0; }
+
+  // ---------- briques communes ----------
+  etincelles(p, couleur = C.feuClair, n = 10, force = 2.2) { if (this.leger) n = Math.ceil(n / 2); for (let i = 0; i < n; i++) { const w = V(hh(), 0.3 + h(0.9), hh()).normalize(); this.images.jeter({ i: IMAGE.trait, p, v: w.clone().multiplyScalar(force * (0.8 + h(0.8))), g: 6, frein: 1.5, axe: w, long: 0.2 + 0.05 * force, r: 0.07, t: 0.2 + h(0.2), nait: 0, rentre: 1, avance: 0.5, c0: couleur, c1: '#ffffff' }); } }
+  anneau(p, r, { c0 = '#ffffff', c1 = '#ffffff', t = 0.3, epais = 0.3, sol = 0, retard = 0, avance = 0, alpha = 1 } = {}) { this.images.jeter({ i: ANNEAU, p, sol, t, retard, r: r * 0.3, r1: r, sort: 1, nait: 0, meurt: 0.4, epais, mince: 0.06, avance: sol ? 0 : avance, alpha, c0, c1 }); }
+  choc(p, quoi, d, f) { choc(this, p, quoi, d, f); }
+  // sur la boue, un pas éclabousse
+  poussiere(p, n = 6, couleur = null) {
+    const k = Math.floor(p.x) + ',' + Math.floor(p.z), c = this.vue.decor?.c;
+    if (c?.boues?.has?.(k)) {
+      for (let i = 0; i < n + 1; i++) this.images.jeter({ i: IMAGE.goutte, p, v: V(hh(1.3), 1.4 + h(1.1), hh(1.1)), g: 8, t: 0.38, r: 0.11 + h(0.06), avance: 0.1, c0: '#5e3620', c1: '#b87a48' });
+      this.images.jeter({ i: ANNEAU, p: p.clone().setY(this.solDe(p) + 0.02), sol: 1, t: 0.4, r: 0.15, r1: 0.62, sort: 1, nait: 0, epais: 0.3, mince: 0.1, c0: '#6b4026', c1: '#c08a58' });
+      if (n > 2) this.images.jeter({ i: IMAGE.tache, p: p.clone().setY(this.solDe(p) + 0.018), sol: 1, t: 1.6, r: 0.7, meurt: 0.5, angle: h(6), c0: '#5e3620', c1: '#a86c3e' });
+      return;
+    }
+    const g = couleur ? nuance(couleur) : c?.hauteurs?.has?.(k) ? GAMMES.herbe : GAMMES.sable;
+    for (let i = 0; i < n; i++) this.volutes.jeter({ p: p.clone().add(V(hh(0.1), 0.03, hh(0.1))), v: V(hh(1.2), 0.25 + h(0.5), hh(1.2)), frein: 3.4, t: 0.42 + h(0.16), r: 0.075 + h(0.045), gonfle: 1.7, use: 0.3, teintes: g });
   }
-  explosion(p, k = 'Explosive', delai = 0) {
+  debris(p, couleurs = [C.bois, C.boisClair, C.boisFonce], n = 14) {
+    const bois = couleurs[0] === C.bois; if (this.leger) n = Math.ceil(n / 2);
+    for (let i = 0; i < n; i++) this.eclats.jeter({ p: p.clone().add(V(hh(0.3), h(0.45), hh(0.3))), v: V(hh(2.6), 2 + h(2.8), hh(2.6)), t: 1 + h(0.6), couleur: couleurs[i % couleurs.length], e: bois ? (i % 4 ? [0.3 + h(0.2), 0.045, 0.1] : [0.1, 0.1, 0.1]) : [0.12 + h(0.12), 0.1, 0.1 + h(0.08)], brille: bois ? 0 : 0.4, sol: this.solDe(p) });
+    for (let i = 0; i < Math.min(9, n / 2); i++) this.volutes.jeter({ p: p.clone().add(V(hh(0.25), 0, hh(0.25))), v: V(hh(1.6), 0.5 + h(0.7), hh(1.6)), frein: 3.6, t: 0.65, r: 0.17, gonfle: 1.7, use: 0.35, teintes: bois ? GAMMES.sable : GAMMES.grise });
+  }
+  pouf(p, couleur = null) {
+    const g = couleur ? nuance(couleur) : GAMMES.blanche;
+    for (let i = 0; i < 9; i++) { const a = i * 0.7; this.volutes.jeter({ p, v: V(Math.cos(a) * 1.5, 0.3 + h(0.9), Math.sin(a) * 1.5), frein: 3.6, t: 0.6 + h(0.12), r: 0.17 + h(0.06), gonfle: 1.3, use: 0.32, teintes: g }); }
+    this.anneau(p, 1.2, { c0: couleur || '#c9d6ee', c1: '#ffffff', epais: 0.25, t: 0.28 });
+  }
+  // brûlure au sol : elle s'efface doucement
+  marque(p, r, t = 5) { this.images.jeter({ i: IMAGE.brulure, p: p.clone().setY(this.solDe(p) + 0.016), sol: 1, t: this.leger ? t / 2 : t, r, nait: 0.02, meurt: 0.35, alpha: 0.72, angle: h(6), c0: '#2a1c24', c1: '#6b4330' }); }
+
+  // ---------- tirs, explosions, lancers ----------
+  // temps (ms) entre le départ du coup et l'impact, pour une distance en cases
+  tempsTir(arme, d) { return tempsTir(arme, d); }
+  // o : { quoi: corps, armure, lourde, bouclier, mur, caisse, sol ; n: balles ; canon(), gauche(): bouts des canons ; fin: bout du jet de flammes }
+  tir(arme, de, vers, o = {}) { const d = vers.clone().sub(de); d.lengthSq() < 1e-6 ? d.set(0, 0, 1) : d.normalize(); (TIRS[arme] || TIRS.Pistolet)(this, de, vers, { quoi: 'corps', ...o, d }); }
+  explosion(p, k = 'Explosive', delai = 0) { this.recentes.set(k + Math.floor(p.x) + ',' + Math.floor(p.z), this.temps + delai / 1000); this.apres(delai, () => (EXPLOSIONS[k] || EXPLOSIONS.Explosive)(this, p.clone())); }
+  // la même explosion peut être annoncée deux fois (coup joué en ligne, grenade en attente)
+  dejaVue(p, k, duree = 4) { const t = this.recentes.get(k + Math.floor(p.x) + ',' + Math.floor(p.z)); return t !== undefined && this.temps - t < duree; }
+  // un objet lancé en cloche, avec son ombre et son sillage ; `fini` à l'arrivée
+  lancer(k, de, vers, ms, delai, fini) {
     this.apres(delai, () => {
-      const flash = k === 'Flashbang', n = flash ? 14 : 26;
-      this.vue.secouer(flash ? 0.05 : 0.16);
-      for (let i = 0; i < n; i++) this.feu.jeter({ p, v: new T.Vector3(hh(3.4), h(3), hh(3.4)), t: 0.35 + h(0.2), r0: 0.36, r1: 0.05, c0: '#ffffff', c1: flash ? '#fff7c0' : C.feu, frein: 4 });
-      if (!flash) for (let i = 0; i < 14; i++) this.mat.jeter({ p, v: new T.Vector3(hh(2.4), 0.6 + h(2), hh(2.4)), t: 1 + h(0.5), r0: 0.3, r1: 0.1, c0: '#6b6470', c1: '#d9d2cc', frein: 3, retard: 0.08, pousse: 1, fin: 1 });
+      const o = creerObjet(k), a = (typeof de === 'function' ? de() : de).clone(), haut = 0.75 + a.distanceTo(vers) * 0.2, c = { Explosive: '#7fa85a', Fumigène: '#7cc4ee', Flashbang: '#ffffff', Molotov: '#ff9a2a' }[k] || '#ffffff';
+      let g = 0; o.traverse?.(m => { m.castShadow = false; }); o.scale.setScalar(1.7);
+      this.vol(o, ms, (u, dt) => {
+        const r = Math.min(1, u / 0.8), q = u > 0.8 ? (u - 0.8) / 0.2 : 0, y = r < 1 ? haut * 4 * r * (1 - r) : Math.sin(q * Math.PI) * 0.16;
+        o.position.lerpVectors(a, vers, r); o.position.y += y; o.rotation.set(u * 13, u * 5, 0);
+        this.images.fixes.push({ i: PASTILLE, p: o.position.clone().setY(this.solDe(o.position) + 0.025), sol: 1, r: 0.52 - 0.2 * Math.min(1, y / 2), alpha: 0.42, epais: 0.35, c0: '#3a2214', c1: '#3a2214' });
+        if (k === 'Molotov') this.flammes.fixes.push({ p: o.position.clone().add(V(0, 0.3, 0)), r: 0.3, ht: 0.55, graine: 2 });
+        if (dt && r < 1 && (g -= dt) < 0) { g = 0.028; this.images.jeter({ i: IMAGE.disque, p: o.position, t: 0.24, r: 0.2, r1: 0.05, nait: 0, meurt: 0, alpha: 0.55, c0: c, c1: '#ffffff' }); }
+        if (q && !o.userData.bond) { o.userData.bond = 1; this.poussiere(vers.clone().setY(this.solDe(vers) + 0.04), 4); }
+      }, fini);
     });
   }
-  // un objet lancé en cloche ; `fini` à l'arrivée
-  lancer(k, de, vers, ms, delai, fini) { this.apres(delai, () => { const o = creerObjet(k), a = de.clone(), ht = 0.7 + a.distanceTo(vers) * 0.22; this.vol(o, ms, u => { o.position.lerpVectors(a, vers, u); o.position.y += ht * 4 * u * (1 - u); o.rotation.set(u * 11, u * 4, 0); }, fini); }); }
-  texte(p, lignes, delai = 0, classe = '') { this.apres(delai, () => this.vue.etiquette(p, lignes, classe)); }
+  // deux textes au même endroit ne se couvrent pas : le second monte d'un cran
+  texte(p, lignes, delai = 0, classe = '') {
+    this.apres(delai, () => {
+      this.mots = this.mots.filter(m => this.temps - m.t < 0.95);
+      const q = p.clone(), pris = () => this.mots.find(m => Math.abs(m.x - q.x) < 0.9 && Math.abs(m.z - q.z) < 0.5 && Math.abs(m.y - q.y) < 0.4 * m.n);
+      for (let i = 0; i < 6 && pris(); i++) q.y += 0.5;
+      this.mots.push({ x: q.x, y: q.y, z: q.z, n: lignes.length, t: this.temps });
+      this.vue.etiquette(q, lignes, classe);
+    });
+  }
+  // nombre de dessins et de particules en cours : sert aux essais
+  compte() { return { dessins: this.g.children.reduce((n, m) => n + (m.visible ? 1 + (m.castShadow ? 1 : 0) : 0), 0), objets: this.g.children.length, vols: this.vols.length, taches: this.taches.length, volutes: this.volutes.l.length, eclats: this.eclats.l.length, images: this.images.l.length, flammes: this.flammes.l.length }; }
 }
