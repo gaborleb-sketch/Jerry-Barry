@@ -79,7 +79,7 @@ if(s.brief&&u.x===CASH.x&&u.y===CASH.y)v+=.6;
 return score})}
 function aiSafePaths(u,foes){let watchers=foes.filter(e=>e.watch!==null&&canWatch(e));if(!watchers.length&&!s.effects.some(e=>e.type==='fire'))return walkPaths(u).values();let from={x:u.x,y:u.y},limit=movementLeft(u),costs=new Map(),best=new Map(),visited=new Set([key(u.x,u.y)]);
 function risk(p){let k=key(p.x,p.y);if(costs.has(k))return costs.get(k);let old={x:u.x,y:u.y};Object.assign(u,p);let value=effect(p.x,p.y,'fire')?6:0;for(let e of watchers)if(direction(e,u)===e.watch&&canAttack(e,u))value+=Math.max(1,attackValue(e,u))*1.7;Object.assign(u,old);costs.set(k,value);return value}
-function walk(p,path,cost){if(path.length>=limit)return;for(let [dx,dy] of orth){let q={x:p.x+dx,y:p.y+dy},k=key(q.x,q.y);if(visited.has(k)||solid(q.x,q.y)||blocked(p.x,p.y,q.x,q.y)||at(q.x,q.y,u.id))continue;let np=[...path,q],nc=cost+risk(q)+.20,prev=best.get(k);if(!prev||nc<prev.cost)best.set(k,{path:np,cost:nc});visited.add(k);walk(q,np,nc);visited.delete(k)}}walk(from,[],0);return [...best.values()].map(v=>v.path)}
+function walk(p,path,cost){if(path.length>=limit)return;for(let [dx,dy] of orth){let q={x:p.x+dx,y:p.y+dy},k=key(q.x,q.y);if(visited.has(k)||solid(q.x,q.y)||passageFerme(p.x,p.y,q.x,q.y)||at(q.x,q.y,u.id))continue;let np=[...path,q],nc=cost+risk(q)+.20,prev=best.get(k);if(!prev||nc<prev.cost)best.set(k,{path:np,cost:nc});visited.add(k);walk(q,np,nc);visited.delete(k)}}walk(from,[],0);return [...best.values()].map(v=>v.path)}
 
 function aiCandidates(st,limit){return aiWith(st,()=>{let own=live(s.turn),foes=live(enemy(s.turn)),out=[],add=(a,r)=>out.push({...a,r});for(let u of own){let id=u.id,threat=aiThreat(u,foes);
 if(s.ap===2&&s.bomb&&u.t!==s.attack&&!u.dog&&u.inv.includes('Kit')&&dist(u,s.bomb)===0&&!effect(u.x,u.y,'fire'))add({op:'defuse',id},1000);
@@ -822,7 +822,7 @@ function detours(u){
   const {x,y,path}=queue[i];if(path.length>=limit)continue;
   for(const [dx,dy] of orth){
    const q={x:x+dx,y:y+dy},k=key(q.x,q.y);
-   if(solid(q.x,q.y)||blocked(x,y,q.x,q.y)||safe.has(k)||at(q.x,q.y,u.id)||bad(q))continue;
+   if(solid(q.x,q.y)||passageFerme(x,y,q.x,q.y)||safe.has(k)||at(q.x,q.y,u.id)||bad(q))continue;
    safe.set(k,[...path,q]);queue.push({...q,path:[...path,q]})
   }
  }
@@ -880,7 +880,7 @@ function choices(){
   for(const [d,[dx,dy]] of dirs.entries()){
    // inutile de proposer une surveillance collee a un mur, une caisse ou au bord
    if(canWatchDirection(u,d)&&ray(u,{x:u.x+dx,y:u.y+dy},{range:1,through:true,smoke:true}))add('watch',u,{d});
-   for(let i=1;i<=Math.max(W[u.w].r,1);i++){
+   for(let i=1;i<=Math.max(statsArme(u).r,1);i++){
     let p={x:u.x+i*dx,y:u.y+i*dy};if(!inside(p.x,p.y))break;
     if(i===1&&canAttack(u,p,'knife'))add('attack',u,{p,k:'knife'});
     if(canAttack(u,p,'shoot')){
@@ -890,7 +890,7 @@ function choices(){
    }
   }
   // mode réaliste : tirs hors des 8 directions (toute case du carré de portée, canAttack décide)
-  if(s.realiste===true){const r=Math.max(W[u.w].r,1);for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
+  if(s.realiste===true){const r=Math.max(statsArme(u).r,1);for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
    const p={x:u.x+dx,y:u.y+dy};if(!inside(p.x,p.y)||aligned(u,p)||!canAttack(u,p,'shoot'))continue;
    add('attack',u,{p,k:'shoot'});if(u.w==='Assaut'&&s.ap>=2)add('attack',u,{p,k:'burst'})
   }}

@@ -261,3 +261,10 @@ La rubrique Équipements regroupe visuellement les armures, les accessoires et l
 - **Demande de Gabin :** pouvoir poser dans sa moitié du terrain, avant la manche, tout ce qui se pose : mines, barbelés, caisses.
 - **Décision de Gabin, après un premier essai où la pose était cachée :** les camps posent chacun leur tour, et chacun voit ce que l'autre pose.
 - **Choix faits pour l'essai :** un objet à la fois, l'attaque commence, un objet posé ne se reprend pas, on peut garder le reste. Les agents se placent après, en secret. La pose ne coûte aucune action. La campagne n'est pas concernée.
+
+## 26 décembre 2026 — Poser partout sauf chez l'adversaire, et essai d'un terrain en hauteur
+
+- **Décision de Gabin :** poser dans sa seule moitié gênait surtout son propre camp. Chacun pose maintenant partout, sauf dans les 5 premières lignes de l'adversaire. Cela remplace la règle « sa moitié ».
+- **Choix fait pour l'essai :** quand les départs adverses ne sont pas tous sur le même bord (haut ou bas), les 5 lignes n'ont pas de sens ; on interdit alors les cases proches de ses départs.
+- **Demande de Gabin :** regarder ce que donnerait un terrain en hauteur.
+- **Choix faits pour l'essai :** une carte à part, la butte, une case de portée en plus d'en haut, montée par deux rampes. À garder, changer ou retirer après essai.

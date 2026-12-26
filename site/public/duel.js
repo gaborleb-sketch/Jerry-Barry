@@ -147,12 +147,16 @@ const Duel = (() => {
         'Tes alliés ne gênent pas tes tirs. Un ennemi arrête la balle.'),
       ...partie('Avant la manche',
         'Après les achats, chaque camp pose à son tour une mine, des barbelés ou une caisse, sans dépenser d’action. L’attaque commence.',
-        'Chacun pose dans sa moitié : les cases plus proches de ses départs que de ceux d’en face. Les deux joueurs voient tout.',
+        'On pose partout, sauf dans les départs et les 5 premières lignes de l’adversaire. Quand les départs sont sur les côtés ou dans les coins, c’est autour d’eux. Les deux joueurs voient tout.',
         'Une mine posée là est déjà armée. Une caisse ne peut pas fermer le dernier passage. Tu peux garder tes objets pour la manche.',
         'Ensuite, chacun place ses agents en secret.'),
       ...partie('La bombe et le kit',
         'Seule l’attaque ramasse la bombe. Seule la défense ramasse le kit.',
         'Un kit tombé reste au sol. On ne peut pas désamorcer dans le feu.'),
+      ...partie('La butte, une carte en test',
+        'On monte et on descend seulement par les rampes. Le jetpack passe partout.',
+        'D’en haut, les armes à feu tirent une case plus loin. Pas le lance-flammes, ni le corps à corps.',
+        'La butte arrête les tirs entre deux agents restés en bas. Vers le haut ou depuis le haut, on tire normalement.'),
       ...partie('Drapeaux, une option en test',
         'Chaque camp a un drapeau dans un de ses départs. Passe dessus avec un agent pour le voler, sans dépenser d’action.',
         'Ramène-le dans un de tes départs : tu gagnes la manche.',
@@ -448,7 +452,7 @@ const Duel = (() => {
     for (const k of new Set(liste)) tuiles.append(tuile(nomObjet(k), `reste ${liste.filter(x => x === k).length}`, objetIcon(k), () => { objetPose = k; vue = null; render(); }, false, k === objetPose ? 'on' : ''));
     const vu = d ? `${names[d.t]} a posé ${POSES[d.k]} en ${nomCase(d.x, d.y)}.` : '';
     const phrase = !moi ? `${names[t]} choisit sa case.` : vue ? `Poser ${POSES[objetPose]} en ${nomCase(vue.x, vue.y)} ?` : `Pose ${POSES[objetPose]}.`;
-    const detail = netError || (!moi ? vu || 'Tu verras ce qu’il pose.' : vue ? 'Tu ne pourras pas le reprendre.' : vu || 'Touche une case verte de ta moitié.');
+    const detail = netError || (!moi ? vu || 'Tu verras ce qu’il pose.' : vue ? 'Tu ne pourras pas le reprendre.' : vu || 'Touche une case verte.');
     const poser = moi && vue ? btn('Poser ici', validerPose, !!net?.busy, 'primary') : null, reste = moi ? btn('Garder le reste', garder, !!net?.busy, 'discret') : null;
     const titre = net && moi ? 'À toi de poser' : `${names[t]} pose`;
     cote.className = 'commande';
@@ -501,7 +505,7 @@ const Duel = (() => {
   }
   function ficheAgent(v) {
     const w = statsArme(v), svg = Stick.create({ ...v, watch: null }, false);
-    const etats = [!v.loaded && 'Arme à recharger', v.w === 'Minigun' && !v.dog && `Prochain tir : ${Math.min(v.cad + 1, 3)} dégâts`, v.blind && `Aveuglé encore ${pluriel(v.blind, 'tour')}`].filter(Boolean);
+    const etats = [surButte(v) && 'En hauteur : portée +1', !v.loaded && 'Arme à recharger', v.w === 'Minigun' && !v.dog && `Prochain tir : ${Math.min(v.cad + 1, 3)} dégâts`, v.blind && `Aveuglé encore ${pluriel(v.blind, 'tour')}`].filter(Boolean);
     return n('div.portraitAgent', svg, n('h3', nomDe(v), n('span', arme(v))), vie(v), n('p', `Portée ${w.r}, déplacement ${mobility(v)}`), n('div.sac', objets(v, true)), etats.length ? n('p.etat', etats.join('. ')) : '');
   }
   function equipe(t, boutons, unites, mienne) {

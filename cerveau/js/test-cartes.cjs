@@ -6,7 +6,7 @@ let ok=0,ko=0;const T=(nom,c,detail='')=>{c?ok++:ko++;console.log((c?'  ok  ':' 
 const k=E.key,cases=(x0,y0,n)=>Array.from({length:n*n},(_,i)=>({x:x0+i%n,y:y0+(i/n|0)}));
 E.fresh(false);const hangar=E.s.walls.join();
 E.fresh(false,{carte:'toString'});T('carte inconnue : le Hangar',!E.s.carte&&E.s.walls.join()===hangar);
-T('sept cartes',Object.keys(E.CARTES).length===7);
+T('huit cartes',Object.keys(E.CARTES).length===8);
 for(const [cle,c] of Object.entries(E.CARTES)){
  E.fresh(false,{carte:cle});E.prepareRound(true);
  const N=c.taille,tout=cases(c.bord,c.bord,N),t=(nom,v,d)=>T(`${cle} : ${nom}`,v,d);
@@ -26,7 +26,7 @@ for(const [cle,c] of Object.entries(E.CARTES)){
  t('la défense arrive au site avant l’attaque',['A','B'].every((n,i)=>loin(def.flat(),[A,B][i])+2<=loin(att.flat(),[A,B][i])));
  const eq=[[att.flat(),A],[att.flat(),B]].map(x=>loin(...x)),eqd=[[def.flat(),A],[def.flat(),B]].map(x=>loin(...x));
  // Terrain 1 est le dessin de Gabin, gardé tel quel : un pas d'écart entre ses deux sites
- const ecart=cle==='terrain1'?1:0;t('A et B à la même distance',Math.abs(eq[0]-eq[1])<=ecart&&Math.abs(eqd[0]-eqd[1])<=ecart,eq+' / '+eqd);
+ const ecart=['terrain1','butte1'].includes(cle)?1:0;t('A et B à la même distance',Math.abs(eq[0]-eq[1])<=ecart&&Math.abs(eqd[0]-eqd[1])<=ecart,eq+' / '+eqd);
  const m=[loin(att.flat(),[E.CASH]),loin(def.flat(),[E.CASH])];t('mallette à égale distance, à 3 pas près',Math.abs(m[0]-m[1])<=3,m.join());
 }
 // ---------- terrains dessinés par les joueurs ----------

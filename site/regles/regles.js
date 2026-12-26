@@ -160,8 +160,24 @@ const baseCrates = [...['0,3', '6,1', '9,1', '16,2', '5,9', '15,10', '10,14', '0
 //  Le cerveau Rust les lit ici, à la compilation (cerveau/js/regles-rust.cjs) : l'ordre des clés est leur numéro.
 //  Règles de dessin : docs/DECISIONS.md. Contrôle : cerveau/js/test-cartes.cjs.
 const VEHICULES = { camion: [3, 1, 'truck.svg', 'Camionnette de livraison'], fourgon: [3, 1, 'van.svg', 'Fourgon de maintenance'], voiture: [1, 2, 'car.svg', 'Voiture de service'] };
+// TERRAIN EN HAUTEUR (26 décembre, en test) : `butte` = { cases: [x, y, w, h], rampes: [[x, y], …] }.
+//  - On monte et on descend seulement par une rampe (une case basse, contre la butte). Le jetpack passe partout.
+//  - D'en haut, les armes à feu portent une case plus loin (pas le lance-flammes, ni le corps à corps).
+//  - La butte arrête les tirs entre deux cases basses. D'en haut ou vers le haut, on tire normalement.
+//  Miroir dans cerveau/src/engine.rs (`haut`, `passage_ferme`, `portee`). Seul le niveau difficile sait y jouer.
+function butteDepuis({ cases: [x, y, w, h], rampes }, bord) {
+  const hauteurs = new Set(Array.from({ length: w * h }, (_, i) => key(x + bord + (i % w), y + bord + ((i / w) | 0)))), pentes = new Set(rampes.map(([i, j]) => key(i + bord, j + bord))), rebords = new Set();
+  for (const k of hauteurs) {
+    const [i, j] = k.split(',').map(Number);
+    for (const [dx, dy] of orth) if (!hauteurs.has(key(i + dx, j + dy)) && !pentes.has(key(i + dx, j + dy))) rebords.add(edge(i, j, i + dx, j + dy));
+  }
+  return { hauteurs, rampes: pentes, rebords, butte: { x: x + bord, y: y + bord, w, h } };
+}
+const enHauteur = (x, y) => !!carteDuel()?.hauteurs?.has(key(x, y));
+// peut-on passer à pied d'une case à sa voisine ? ni mur, ni rebord de butte
+const passageFerme = (x, y, a, b) => blocked(x, y, a, b) || !!carteDuel()?.rebords?.has(edge(x, y, a, b));
 // les plans sont écrits à partir de 0 ; ils sont décalés ici
-function carteEssai(nom, taille, bord, { murs, caisses, vehicules = [], A, B, attaque, defense, mallette }) {
+function carteEssai(nom, taille, bord, { murs, caisses, vehicules = [], A, B, attaque, defense, mallette, butte }) {
   const z = ([x, y, w, h], site) => ({ x: x + bord, y: y + bord, w, h, ...(site ? { site } : {}) });
   return {
     nom, taille, bord,
@@ -173,7 +189,8 @@ function carteEssai(nom, taille, bord, { murs, caisses, vehicules = [], A, B, at
     caisses: caisses.map(k => key(...k.split(',').map(v => +v + bord))),
     sites: { A: z(A), B: z(B) },
     zones: { attack: attaque.map(l => z(l, l[4])), defense: defense.map(l => z(l, l[4])) },
-    mallette: { x: mallette[0] + bord, y: mallette[1] + bord }
+    mallette: { x: mallette[0] + bord, y: mallette[1] + bord },
+    ...(butte ? butteDepuis(butte, bord) : {})
   };
 }
 const CARTES = {
@@ -221,6 +238,14 @@ const CARTES = {
     caisses: ['5,2', '12,3', '0,4', '1,4', '1,8', '12,10', '13,10', '8,11', '8,12', '4,13'],
     vehicules: [['voiture', 10, 2], ['voiture', 4, 5], ['camion', 3, 9]], A: [11, 5, 3, 3], B: [1, 5, 3, 3], mallette: [7, 7],
     attaque: [[0, 13, 3, 2, 'B'], [12, 13, 3, 2, 'A']], defense: [[0, 0, 3, 2, 'B'], [12, 0, 3, 2, 'A']]
+  }),
+  // Terrain 1 avec une butte à la place de la maison du milieu : essai du terrain en hauteur
+  butte1: carteEssai('Terrain 1, la butte', 15, 1, {
+    murs: [[0, 2, 3, 2], [12, 2, 15, 2], [0, 13, 3, 13], [12, 13, 15, 13]],
+    caisses: ['5,2', '12,3', '0,4', '1,4', '1,8', '12,10', '13,10', '8,11', '8,12', '4,13'],
+    vehicules: [['voiture', 10, 2], ['voiture', 4, 5], ['camion', 3, 9]], A: [11, 5, 3, 3], B: [1, 5, 3, 3], mallette: [7, 7],
+    attaque: [[0, 13, 3, 2, 'B'], [12, 13, 3, 2, 'A']], defense: [[0, 0, 3, 2, 'B'], [12, 0, 3, 2, 'A']],
+    butte: { cases: [6, 6, 3, 3], rampes: [[7, 5], [7, 9]] }
   })
 };
 // TERRAINS DES JOUEURS (25 décembre) : l'éditeur (site/public/terrain.js) produit un plan écrit comme ceux de CARTES,
@@ -668,7 +693,11 @@ const porteeLancer = u => 4 + (rpg()?.stat(u, 'lancer') || 0);
 // coût d'une action ('ramassage', 'grenade', 'relever', 'interagir'…), puis paiement
 const coutAction = (u, quoi, n = 1) => rpg()?.cout(u, quoi, n) ?? n;
 const spendPour = (u, quoi, n = 1) => spend(rpg()?.consommerCout(u, quoi, n) ?? n, u);
-const statsArme = u => rpg()?.arme(u) ?? statsArmeBase(u);
+const statsArme = u => {
+  const w = rpg()?.arme(u) ?? statsArmeBase(u);
+  return surButte(u) ? { ...w, r: w.r + 1 } : w;
+};
+const surButte = u => !u.dog && !['Nonos', 'Bouclier', 'Flammes'].includes(u.w) && enHauteur(u.x, u.y);
 const statsArmeBase = u => (u.mods ? { ...W[u.w], d: W[u.w].d + (u.mods.d || 0), r: W[u.w].r + (u.mods.r || 0), m: W[u.w].m + (u.mods.m || 0) } : W[u.w]);
 // points de vie maximum (hors stéroïde) et actions par tour : valeurs normales sauf réglage de campagne
 const pvMax = u => (u.dog ? 1 : 2) + (u.mods?.pv || 0) + (rpg()?.stat(u, 'pv') || 0);
@@ -709,18 +738,23 @@ const librePose = (p, k) =>
   !(k === 'Caisse' && s.drapeaux && teams.some(t => s.drapeaux[t].x === p.x && s.drapeaux[t].y === p.y)) &&
   !(k === 'Caisse' && (s.drops.some(o => o.x === p.x && o.y === p.y) || (!s.mission && p.x === CASH.x && p.y === CASH.y)));
 // POSE DES OBJETS (26 décembre, en test) : après les achats et avant le placement des agents, chaque camp pose à tour de rôle
-// une mine, des barbelés ou une caisse dans sa moitié du terrain : les cases plus proches de ses départs que de ceux d'en
-// face, hors des départs. L'attaque commence. Tout est visible des deux camps, rien ne se reprend, et une mine posée là est
+// une mine, des barbelés ou une caisse, partout sauf dans les départs et les 5 premières lignes de l'adversaire (`chezLui`).
+// L'attaque commence. Tout est visible des deux camps, rien ne se reprend, et une mine posée là est
 // déjà armée. On peut garder le reste pour la manche. Étape `pose`, sautée si personne n'a rien à poser : `s.shopTeam` = à qui
 // de poser, `s.pose` = { fini: { J, B }, derniere: { t, k, x, y } }, effacé à la fin. Escarmouche seulement.
 const POSABLES = ['Mine', 'Barbelés', 'Caisse'];
-const ecartZones = (l, x, y) => Math.min(...l.map(z => Math.max(z.x - x, 0, x - z.x - z.w + 1) + Math.max(z.y - y, 0, y - z.y - z.h + 1)));
-function moitie(t, x, y) {
-  const [mien, autre] = t === s.attack ? [deployZones.attack, deployZones.defense] : [deployZones.defense, deployZones.attack];
-  return ecartZones(mien, x, y) < ecartZones(autre, x, y);
+const ecartZones = (l, x, y) => Math.min(...l.map(z => Math.max(z.x - x, x - z.x - z.w + 1, z.y - y, y - z.y - z.h + 1, 0)));
+// trop près de l'adversaire de `t` : les 5 premières lignes de son côté quand ses départs sont tous en haut ou tous en bas ;
+// sinon (départs sur les côtés ou dans un coin), les cases à moins de 4 cases d'un départ (3 sur les petites cartes)
+const LIGNES_ADVERSES = 5;
+function chezLui(t, x, y) {
+  const zs = t === s.attack ? deployZones.defense : deployZones.attack, b = bord(), h = hauteurCarte();
+  if (zs.every(z => z.y <= b)) return y < b + LIGNES_ADVERSES;
+  if (zs.every(z => z.y + z.h >= b + h)) return y >= b + h - LIGNES_ADVERSES;
+  return ecartZones(zs, x, y) <= (h < 13 ? 2 : 3);
 }
 function caseDepart(t, k, p) {
-  if (s.mission || !POSABLES.includes(k) || !inside(p.x, p.y) || spawn(true, p.x, p.y) || spawn(false, p.x, p.y) || !moitie(t, p.x, p.y) || !librePose(p, k)) return false;
+  if (s.mission || !POSABLES.includes(k) || !inside(p.x, p.y) || spawn(true, p.x, p.y) || spawn(false, p.x, p.y) || chezLui(t, p.x, p.y) || !librePose(p, k)) return false;
   if (k !== 'Caisse') return true;
   // une caisse ne doit pas fermer le dernier passage : départs, sites et milieu restent reliés
   s.crates.push(key(p.x, p.y));
@@ -776,13 +810,13 @@ function garderReste(t) {
   suitePose();
   return true;
 }
-// Barry en défense pose un objet, mine ou barbelés, là où passent le plus de chemins courts de l'attaque vers les cases des sites
+// Barry pose un objet, mine ou barbelés, là où passent le plus de chemins courts de l'adversaire vers les cases des sites
 function poserDepartBot(t) {
-  const k = t !== s.attack && aPoser(t).find(k => k !== 'Caisse');
+  const k = aPoser(t).find(k => k !== 'Caisse');
   if (!k) return false;
   const cases = f => Array.from({ length: N * N }, (_, i) => ({ x: i % N, y: Math.floor(i / N) })).filter(p => !solid(p.x, p.y) && f(p));
   const notes = new Map(), buts = cases(p => site(p.x, p.y)).map(p => [p, routeDistances([p])]);
-  for (const z of deployZones.attack) {
+  for (const z of t === s.attack ? deployZones.defense : deployZones.attack) {
     const a = routeDistances(cases(p => inZone(z, p.x, p.y)));
     for (const [p, b] of buts) {
       const total = a.get(key(p.x, p.y)), chemin = [...b].filter(([k, d]) => d + a.get(k) === total), largeur = {};
@@ -1142,6 +1176,7 @@ function ray(a, b, { range = 99, through = false, smoke = false, empty = false, 
     ix = 0,
     iy = 0;
   if (!smoke && effect(x, y, 'smoke')) return false;
+  const h = carteDuel()?.hauteurs, butte = h && !h.has(key(a.x, a.y)) && !h.has(key(b.x, b.y)); // la butte cache entre deux cases basses
   while (ix < nx || iy < ny) {
     const c = (1 + 2 * ix) * ny - (1 + 2 * iy) * nx,
       dx = c <= 0 ? sx : 0,
@@ -1152,6 +1187,7 @@ function ray(a, b, { range = 99, through = false, smoke = false, empty = false, 
       ny2 = y + dy,
       fin = ix === nx && iy === ny;
     if (solid(nx2, ny2) && !(empty && fin && s.crates.includes(key(nx2, ny2)))) return false;
+    if (butte && h.has(key(nx2, ny2))) return false;
     if (dx && dy) {
       if (
         blocked(x, y, nx2, y) ||
@@ -1182,7 +1218,7 @@ function paths(u, limit = mobility(u), noOccupied = false) {
       let a = x + dx,
         b = y + dy,
         k = key(a, b);
-      if (solid(a, b) || blocked(x, y, a, b) || seen.has(k) || (noOccupied && at(a, b, u.id))) continue;
+      if (solid(a, b) || passageFerme(x, y, a, b) || seen.has(k) || (noOccupied && at(a, b, u.id))) continue;
       let np = [...p, { x: a, y: b }];
       seen.set(k, np);
       q.push({ x: a, y: b, p: np });
@@ -1218,7 +1254,7 @@ function walkStep(u, p, hook = () => {}) {
     !canStartWalk(u) ||
     man(u, p) !== 1 ||
     solid(p.x, p.y) ||
-    blocked(u.x, u.y, p.x, p.y) ||
+    passageFerme(u.x, u.y, p.x, p.y) ||
     at(p.x, p.y, u.id)
   )
     return false;
@@ -1907,7 +1943,7 @@ function cheminLasso(v, chemin) {
     vus = new Set([key(v.x, v.y)]);
   for (let q of chemin) {
     if (!q || !Number.isInteger(q.x) || !Number.isInteger(q.y) || !inside(q.x, q.y)) return false;
-    if (man(prev, q) !== 1 || solid(q.x, q.y) || blocked(prev.x, prev.y, q.x, q.y) || at(q.x, q.y, v.id)) return false;
+    if (man(prev, q) !== 1 || solid(q.x, q.y) || passageFerme(prev.x, prev.y, q.x, q.y) || at(q.x, q.y, v.id)) return false;
     if (vus.has(key(q.x, q.y))) return false;
     vus.add(key(q.x, q.y));
     prev = q;
@@ -1921,7 +1957,7 @@ function cheminsLasso(v) {
     for (let [dx, dy] of orth) {
       let q = { x: prev.x + dx, y: prev.y + dy },
         k = key(q.x, q.y);
-      if (!inside(q.x, q.y) || solid(q.x, q.y) || blocked(prev.x, prev.y, q.x, q.y) || at(q.x, q.y, v.id) || vus.has(k))
+      if (!inside(q.x, q.y) || solid(q.x, q.y) || passageFerme(prev.x, prev.y, q.x, q.y) || at(q.x, q.y, v.id) || vus.has(k))
         continue;
       let c = [...chemin, q];
       out.push(c);
@@ -2271,7 +2307,7 @@ function routeDistances(goals) {
       let x = p.x + dx,
         y = p.y + dy,
         k = key(x, y);
-      if (solid(x, y) || blocked(p.x, p.y, x, y) || m.has(k)) continue;
+      if (solid(x, y) || passageFerme(p.x, p.y, x, y) || m.has(k)) continue;
       m.set(k, d + 1);
       q.push({ x, y });
     }

@@ -21,7 +21,7 @@ fn bfs(s: &State, goals: &[usize], pieges: bool) -> Box<[u8; 289]> {
     let (x, y) = ((c % 17) as i32, (c / 17) as i32);
     for (dx, dy) in ORTH {
       let (a, b) = (x + dx, y + dy);
-      if s.solid(a, b) || blocked(x, y, a, b) { continue }
+      if s.solid(a, b) || passage_ferme(x, y, a, b) { continue }
       let k = idx(a, b);
       // la distance se mesure depuis la case de départ vers le but : le coût du piège est payé en quittant le but vers lui,
       // c'est-à-dire quand on entre dans la case piégée sur le chemin aller.
@@ -287,8 +287,8 @@ fn hit(s: &State, e: usize, rx: i32, ry: i32, ux: i32, uy: i32, team_u: u8) -> (
   if eu.w == AWP && s.units.iter().any(|z| z.alive() && z.team == team_u && dist(rx, ry, z.x, z.y) <= 1) { return knife }
   let ok = match eu.w {
     FLAMMES => if s.realiste { s.ligne_flammes(rx, ry, ux, uy).contains(&(idx(ux, uy) as u16)) } else { d <= 3 && s.ray(rx, ry, Some(e), ux, uy, 3, true, true, false) },
-    ROQUETTES => s.ray_libre(rx, ry, Some(e), ux, uy, 3, false, false, true, s.realiste),
-    k => s.ray_libre(rx, ry, Some(e), ux, uy, w(k).r, false, false, false, s.realiste),
+    ROQUETTES => s.ray_libre(rx, ry, Some(e), ux, uy, portee(ROQUETTES, rx, ry), false, false, true, s.realiste),
+    k => s.ray_libre(rx, ry, Some(e), ux, uy, portee(k, rx, ry), false, false, false, s.realiste),
   };
   if !ok { return knife }
   let dmg = match eu.w { MINIGUN => (eu.cad + 1).min(3), k => w(k).d };

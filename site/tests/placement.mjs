@@ -22,7 +22,7 @@ const libres = (g, t, k) => {
 const poser = (g, t, k, i = 0) => { const l = libres(g, t, k), [x, y] = l[(l.length >> 1) + i]; g.apply(t, { op: 'poser', k, x, y }); return [x, y]; };
 const tour = g => g.get().stage + ' ' + g.get().shopTeam;
 
-for (const carte of [undefined, 'terrain1', 'place13', 'place11', 'carrefour12', 'carrefour10', 'voies12', 'voies10']) {
+for (const carte of [undefined, 'terrain1', 'place13', 'place11', 'carrefour12', 'carrefour10', 'voies12', 'voies10', 'butte1']) {
   const nom = carte || 'Hangar', g = partie(carte, [['J2', 'Mine'], ['J2', 'Caisse'], ['J3', 'Barbelés']], [['B2', 'Mine']]);
   T(nom + ' : l’attaque pose en premier', tour(g) === 'pose J', tour(g));
   const J = libres(g, 'J', 'Mine'), C = libres(g, 'J', 'Caisse');
@@ -32,7 +32,12 @@ for (const carte of [undefined, 'terrain1', 'place13', 'place11', 'carrefour12',
   T(nom + ' : mine posée, armée, sortie du sac', s.pieges.length === 1 && s.pieges[0].arme && !s.units.find(u => u.id === 'J2').inv.includes('Mine'));
   T(nom + ' : au tour de Barry, qui la voit', tour(g) === 'pose B' && s.pose.derniere.x === x && s.pose.derniere.y === y);
   const B = libres(g, 'B', 'Mine');
-  T(nom + ' : les deux moitiés sont séparées', B.length >= 20 && !B.some(([a, b]) => J.some(([c, d]) => a === c && b === d)));
+  T(nom + ' : assez de place aussi pour Barry', B.length >= 20, B.length);
+  if (carte === 'terrain1' || carte === 'butte1') {
+    // plateau de 15 lignes, de 1 à 15 : partout sauf les 5 premières de l'adversaire
+    T(nom + ' : Jerry pose de la ligne 6 à la 15', Math.min(...J.map(c => c[1])) === 6 && Math.max(...J.map(c => c[1])) === 15);
+    T(nom + ' : Barry pose de la ligne 1 à la 10', Math.min(...B.map(c => c[1])) === 1 && Math.max(...B.map(c => c[1])) === 10);
+  }
   poser(g, 'B', 'Mine');
   T(nom + ' : retour à Jerry', tour(g) === 'pose J');
   T(nom + ' : une case occupée est refusée', non(() => g.apply('J', { op: 'poser', k: 'Barbelés', x, y })));
