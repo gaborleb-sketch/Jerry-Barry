@@ -201,7 +201,10 @@ class Vue {
   voler(id, a, b, ms) { const o = this.persos.get(id); if (!o) return; o.file = []; o.suite = null; o.vol = { pts: [this.pos(a), this.pos(b)], t: 0, d: ms / 1000, h: 1.7, allure: 'vol' }; o.x = b.x; o.y = b.y; o.p.capVoulu = Math.atan2(b.x - a.x, b.y - a.y); }
   tirer(id, pts, delai) { const o = this.persos.get(id); if (!o) return; o.file = []; o.suite = null; o.vol = { pts: pts.map(p => this.pos(p)), t: -delai / 1000, d: 0.16 * (pts.length - 1), h: 0, allure: 'tire' }; o.x = pts.at(-1).x; o.y = pts.at(-1).y; }
 
+  // court arrêt sur image au moment d'un gros choc
+  figer(ms) { if (!calme.matches) this.gel = Math.max(this.gel || 0, ms / 1000); }
   avancer(dt) {
+    if (this.gel > 0) { this.gel -= dt; dt *= 0.08; }
     this.effets.maj(dt); this.decor?.animer(dt);
     this.marques.m.uniforms.t.value += dt;
     for (const o of this.objets.values()) o.maj?.(dt);
@@ -248,7 +251,7 @@ class Vue {
     let fin = 0;
     for (const x of f) {
       if (x.grenade) { jouerGrenade(this, ...x.grenade); fin = Math.max(fin, x.grenade[3] ? 800 : 0); continue; }
-      const { morts, duree } = jouerEvenements(this, x.lot, this.anciens || [], this.copie || [], { feu: this.effets.cases.feu });
+      const { morts, duree } = jouerEvenements(this, x.lot, this.anciens || [], this.copie || [], { feu: this.effets.cases.feu, reseau: x.network });
       fin = Math.max(fin, duree);
       for (const [id, m] of morts) { const o = this.persos.get(id); if (o?.parti?.attendre) Object.assign(o.parti, m); else if (o && x.network) o.parti = { ...m, attendre: true, t: 0 }; }
     }
