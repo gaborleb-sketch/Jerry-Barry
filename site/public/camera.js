@@ -27,19 +27,21 @@ const Camera = (() => {
   const borne = (v, a, b) => Math.max(a, Math.min(b, v));
 
   // ---------- mesures ----------
-  const largeur = () => largeurCarte() * k + 2 * e.b, hauteur = () => hauteurCarte() * k + 2 * e.b;
-  const entiere = () => Math.min((e.l - 2 * e.b) / largeurCarte(), (e.h - 2 * e.b) / hauteurCarte());
+  const largeur = () => largeurCarte() * k + 2 * e.b, hauteur = () => hauteurCarte() * k * biais() + 2 * e.b;
+  const entiere = () => Math.min((e.l - 2 * e.b) / largeurCarte(), (e.h - 2 * e.b) / hauteurCarte() / biais());
   const confort = () => Math.min(MAX, taille || (ample() ? borne(e.l / 14.5, 26, 34) : borne(e.l / 8.2, 40, 60)));
   const caler = (c, dispo, total) => (total <= dispo ? (dispo - total) / 2 : borne(dispo / 2 - c, dispo - total, 0));
-  const ecran = p => ({ x: e.tx + e.b + (p.x - bord() + 0.5) * k, y: e.ty + e.b + (p.y - bord() + 0.5) * k });
+  // vue en relief : on regarde de biais, une case est moins haute que large (voir relief/jeu.js)
+  const BIAIS = 0.8, biais = () => (window.Relief?.actif ? BIAIS : 1);
+  const ecran = p => window.Relief?.actif ? { x: e.l / 2 + (p.x + 0.5 - x) * k, y: e.h / 2 + (p.y + 0.5 - y) * k * BIAIS } : ({ x: e.tx + e.b + (p.x - bord() + 0.5) * k, y: e.ty + e.b + (p.y - bord() + 0.5) * k });
   const visible = p => { const q = ecran(p); return q.x > 0 && q.y > 0 && q.x < e.l && q.y < e.h; };
 
   // ---------- placer la vue ----------
   function appliquer(glisser, vite = false) {
     e.tx = caler(e.b + (x - bord()) * k, e.l, largeur());
-    e.ty = caler(e.b + (y - bord()) * k, e.h, hauteur());
+    e.ty = caler(e.b + (y - bord()) * k * biais(), e.h, hauteur());
     if (largeur() > e.l) x = bord() + (e.l / 2 - e.tx - e.b) / k;
-    if (hauteur() > e.h) y = bord() + (e.h / 2 - e.ty - e.b) / k;
+    if (hauteur() > e.h) y = bord() + (e.h / 2 - e.ty - e.b) / k / biais();
     const depuis = glisser && !calme.matches ? avant || etat() : null;
     avant = null;
     for (const a of e.cadre.getAnimations()) a.cancel();
@@ -63,14 +65,14 @@ const Camera = (() => {
   function centrer(p) { x = p.x + 0.5; y = p.y + 0.5; }
   // garder un point loin des bords, en bougeant le moins possible
   function garder(p) {
-    const m = ample() ? 6 : MARGE, mx = Math.max(0, e.l / 2 / k - m), my = Math.max(0, e.h / 2 / k - m);
+    const m = ample() ? 6 : MARGE, mx = Math.max(0, e.l / 2 / k - m), my = Math.max(0, e.h / 2 / k / biais() - m);
     x = borne(x, p.x + 0.5 - mx, p.x + 0.5 + mx);
     y = borne(y, p.y + 0.5 - my, p.y + 0.5 + my);
   }
   // montrer plusieurs points à la fois : on s'éloigne s'il le faut
   function cadrer(points, essai = false) {
     const xs = points.map(p => p.x), ys = points.map(p => p.y), a = Math.min(...xs), b = Math.max(...xs), c = Math.min(...ys), d = Math.max(...ys);
-    const n = Math.max(entiere(), Math.min(confort(), e.l / (b - a + 1.8), e.h / (d - c + 1.8)));
+    const n = Math.max(entiere(), Math.min(confort(), e.l / (b - a + 1.8), e.h / (d - c + 1.8) / biais()));
     if (essai) return n;
     k = n;
     x = (a + b + 1) / 2;
@@ -110,7 +112,7 @@ const Camera = (() => {
       // on ne bouge pas tant qu'ils y tiennent
       const bien = p => { const q = ecran(p); return q.x > k && q.y > k && q.x < e.l - k && q.y < e.h - k; };
       e.tx = caler(e.b + (x - bord()) * k, e.l, largeur());
-      e.ty = caler(e.b + (y - bord()) * k, e.h, hauteur());
+      e.ty = caler(e.b + (y - bord()) * k * biais(), e.h, hauteur());
       if (k < 20 || !liste.every(bien)) cadrer(liste);
       return;
     }
@@ -171,7 +173,7 @@ const Camera = (() => {
   function miniVue() {
     if (!e.mini) return;
     const { boite, vue, m, W, H } = e.mini, o = bord();
-    const g = borne(x - e.l / 2 / k - o, 0, W), h = borne(y - e.h / 2 / k - o, 0, H), d = borne(x + e.l / 2 / k - o, 0, W), b = borne(y + e.h / 2 / k - o, 0, H);
+    const g = borne(x - e.l / 2 / k - o, 0, W), h = borne(y - e.h / 2 / k / biais() - o, 0, H), d = borne(x + e.l / 2 / k - o, 0, W), b = borne(y + e.h / 2 / k / biais() - o, 0, H);
     Object.assign(vue.style, { left: g * m + 'px', top: h * m + 'px', width: (d - g) * m + 'px', height: (b - h) * m + 'px' });
     if (geste?.mini) return;
     // le premier coin qui ne cache pas ce qu'on regarde ; on reste dans le même tant qu'il convient
@@ -264,7 +266,7 @@ const Camera = (() => {
   function commencer(mini = false) {
     const m = milieu();
     // le point de la carte sous les doigts y reste pendant tout le geste
-    geste = { mini, d: m.d, k, cx: bord() + (m.x - e.tx - e.b) / k, cy: bord() + (m.y - e.ty - e.b) / k };
+    geste = { mini, d: m.d, k, cx: bord() + (m.x - e.tx - e.b) / k, cy: bord() + (m.y - e.ty - e.b) / k / biais() };
   }
   function bouger() {
     libre = true;
@@ -276,7 +278,7 @@ const Camera = (() => {
     } else {
       if (geste.d) k = borne((geste.k * m.d) / geste.d, entiere() * 0.92, MAX);
       x = geste.cx + (e.l / 2 - m.x) / k;
-      y = geste.cy + (e.h / 2 - m.y) / k;
+      y = geste.cy + (e.h / 2 - m.y) / k / biais();
     }
     appliquer(false);
   }

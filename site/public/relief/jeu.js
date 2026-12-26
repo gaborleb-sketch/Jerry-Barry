@@ -12,7 +12,8 @@ import { jouerEvenements, jouerGrenade } from './evenements.js';
 
 const U = 50; // une case du plateau de la page mesure 50 px avant projection
 const CLE = 'jb-relief', FOV = 22, V3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
-const place = k => k.split(',').map(Number);
+const place = k => k.split(',').map(Number), lireCle = k => { try { return localStorage.getItem(k); } catch { return null; } };
+const QUALITE = [[2, 2048], [1.5, 2048], [1.25, 1024], [1, 1024]]; // finesse de l'image, taille des ombres
 
 // ---------- surbrillance des cases : lue dans les classes de la page ----------
 // [classe, couleur, remplissage, contour] ; la dernière qui correspond gagne pour le remplissage
@@ -65,6 +66,8 @@ class Vue {
     this.marques = new Marques(); this.scene.add(this.marques.i);
     this.effets = new Effets(this);
     this.noms = document.createElement('div'); this.noms.className = 'reliefNoms'; this.noms.setAttribute('aria-hidden', 'true');
+    this.niveau = Math.min(2, +(lireCle('jb-qualite') || 0)); this.duree = 0; this.images = 0; this.pair = 0;
+    this.rendu.shadowMap.autoUpdate = false;
     this.but = { x: 8, z: 8, d: 30, el: 0.9 }; this.ici = null; this.tremble = 0; this.l = this.h = 0; this.avant = 0; this.sig = '';
     this.ecoute = new MutationObserver(() => (this.classes = true));
     requestAnimationFrame(t => this.image(t));
@@ -82,6 +85,7 @@ class Vue {
     const dt = Math.min(0.06, (t - this.avant) / 1000);
     // au repos, 30 images par seconde suffisent : la batterie dit merci
     if (board === this.board && !this.classes && !this.file.length && this.tranquille() && dt < 0.03) return;
+    this.mesurerVitesse(t - this.avant);
     this.avant = t;
     if (board !== this.board) this.accrocher(board, pane);
     else if (moving) this.suivreEtat();
@@ -89,7 +93,16 @@ class Vue {
     if (this.classes) { this.classes = false; this.marques.maj(board, (x, y) => this.sol(x, y)); }
     this.avancer(dt);
     this.cadrer(dt);
+    this.rendu.shadowMap.needsUpdate = !(this.pair ^= 1) || this.tout; this.tout = false; // ombres une image sur deux
     this.rendu.render(this.scene, this.cam);
+  }
+  // appareil trop lent pendant les animations : on baisse la finesse, et on s'en souvient
+  mesurerVitesse(ms) {
+    if (ms > 200 || this.tranquille() || this.niveau >= QUALITE.length - 1) { this.images = this.duree = 0; return; }
+    this.duree += ms;
+    if (++this.images < 45) return;
+    if (this.duree / this.images > 27) { this.niveau++; try { localStorage.setItem('jb-qualite', this.niveau); } catch {} this.dpr = 0; }
+    this.images = this.duree = 0;
   }
   tranquille() { for (const o of this.persos.values()) if (o.file.length || o.p.act || o.vol) return false; return !this.effets.vols.length && !this.effets.taches.length && !this.effets.feu.l.length && !this.tremble && this.calmeCam; }
   quitter() { this.board = null; this.ecoute.disconnect(); this.toile.remove(); this.noms.remove(); }
@@ -128,7 +141,7 @@ class Vue {
       this.decor = new Decor(carte);
       this.scene.add(this.decor.racine);
       this.scene.background = null;
-      this.soleil.viser(this.x0 + this.w / 2, this.y0 + this.H / 2, Math.max(this.w, this.H) * 0.62 + 1);
+      this.rayon = Math.hypot(this.w, this.H) * 0.5 + 1; this.soleil.viser(this.x0 + this.w / 2, this.y0 + this.H / 2, this.rayon); this.lumiere = '';
       this.toile.style.background = `linear-gradient(${this.decor.theme.ciel},#fff8e4)`;
       this.ici = null;
     } else for (const q of this.decor.maj(carte)) this.cassures.push(q);
@@ -173,6 +186,13 @@ class Vue {
     if (d <= 2) o.file.push({ x, y }); else if (!this.file.length) { o.file = []; o.x = x; o.y = y; o.p.racine.position.copy(this.pos({ x, y })); } else o.suite = { x, y };
   }
   marcher(id, p) { const o = this.persos.get(id); if (o && !o.parti) this.rejoindre(o, p.x, p.y); }
+  // replay : le trajet complet, depuis sa première case
+  chemin(id, path) {
+    const o = this.persos.get(id);
+    if (!o || o.parti || path.length < 2) return;
+    Object.assign(o, { x: path[0].x, y: path[0].y, vol: null, suite: null, file: path.slice(1).map(p => ({ x: p.x, y: p.y })) });
+    o.p.racine.position.copy(this.pos(o));
+  }
   suivreEtat() { if (s.mission) for (const v of s.units) { const o = this.persos.get(v.id); if (o && alive(v) && (v.x !== o.x || v.y !== o.y)) this.rejoindre(o, v.x, v.y); } }
   // jetpack : un arc au-dessus de tout ; lasso : traîné de case en case
   voler(id, a, b, ms) { const o = this.persos.get(id); if (!o) return; o.file = []; o.suite = null; o.vol = { pts: [this.pos(a), this.pos(b)], t: 0, d: ms / 1000, h: 1.7, allure: 'vol' }; o.x = b.x; o.y = b.y; o.p.capVoulu = Math.atan2(b.x - a.x, b.y - a.y); }
@@ -236,8 +256,12 @@ class Vue {
   choses() {
     const voulu = new Map(), met = (cle, k, x, y, o = {}) => voulu.set(cle, { k, x, y, ...o }), cache = ['pose', 'deploy'].includes(s.stage);
     if (!cache) (s.drops || []).forEach(o => met(`d${o.k}${o.x},${o.y}`, o.k, o.x, o.y, { sol: 1 }));
-    if (s.brief && !s.mission) met('mallette', 'Mallette', CASH.x, CASH.y, { sol: 1 });
+    if (s.test?.armure) { if (!s.armureMilieu) met('milieu', 'Lourde', CASH.x, CASH.y, { sol: 1, grand: 1.9 }); }
+    else if (s.brief && !s.mission) met('mallette', 'Mallette', CASH.x, CASH.y, { sol: 1 });
     for (const p of s.pieges || []) met(`p${p.k}${p.x},${p.y}${p.owner}`, p.k, p.x, p.y, { camp: p.owner, piege: 1, arme: p.arme });
+    for (const t of ['J', 'B']) { const d = s.drapeaux?.[t]; if (d && !d.p) met('drapeau' + t + d.x + ',' + d.y, 'Drapeau ' + t, d.x, d.y, { grand: 1.7 }); }
+    const f = this.board.querySelector('.cell.aPoser[data-objet]');
+    if (f) { const [x, y] = place(f.dataset.pos); met('fantome' + f.dataset.objet + x + ',' + y, f.dataset.objet, x, y, { piege: 1 }); }
     if (s.bomb) met('bombe', 'Bombe', s.bomb.x, s.bomb.y, { grand: 1.5 });
     for (const e of s.pending || []) met(`g${e.type}${e.x},${e.y}`, e.type, e.x, e.y, { attente: 1 });
     for (const [k, o] of this.objets) if (!voulu.has(k)) { this.scene.remove(o.g); this.objets.delete(k); }
@@ -268,7 +292,12 @@ class Vue {
       for (let i = 0; i < pvMax(v); i++) vie.append(Object.assign(document.createElement('u'), { className: i < v.hp - tmp ? 'plein' : '' }));
       for (let i = 0; i < tmp; i++) vie.append(Object.assign(document.createElement('u'), { className: 'bonus' }));
       for (let i = 0; i < v.armor; i++) vie.append(Object.assign(document.createElement('u'), { className: 'armure' }));
-      n.replaceChildren(b, vie, ...[...(pion?.querySelectorAll('.nomPion,.paPion,.alerteStress,.marqueCible,.dazzled,.stressPion,.watchArrow') || [])].map(e => e.cloneNode(true)), ...[...(pion?.parentNode.querySelectorAll(':scope>.prevision') || [])].map(e => e.cloneNode(true)));
+      const total = pvMax(v) + tmp + v.armor;
+      if (total > 6) vie.replaceChildren(Object.assign(document.createElement('s'), { textContent: v.hp }), ...[...vie.children].filter(e => e.className === 'plein').slice(0, 1), ...(v.armor ? [Object.assign(document.createElement('s'), { textContent: v.armor }), vie.lastChild] : []));
+      n.style.setProperty('--n', total > 6 ? 5 : total);
+      n.classList.toggle('epuise', !!v.epuise);
+      const etats = v.dope > 0 ? [Object.assign(document.createElement('em'), { textContent: Math.min(2, v.dope) })] : [];
+      n.replaceChildren(b, vie, ...etats, ...[...(pion?.querySelectorAll('.nomPion,.paPion,.alerteStress,.marqueCible,.dazzled,.stressPion,.watchArrow') || [])].map(e => e.cloneNode(true)), ...[...(pion?.parentNode.querySelectorAll(':scope>.prevision') || [])].map(e => e.cloneNode(true)));
       if (v.aTerre) n.append(Object.assign(document.createElement('em'), { textContent: v.aTerre.reste }));
       if (!n.isConnected) this.noms.append(n);
       garde.add(n);
@@ -276,11 +305,19 @@ class Vue {
     for (const n of [...this.noms.querySelectorAll('.reliefNom')]) if (!garde.has(n)) n.remove();
     // portes et repères de mission
     for (const n of this.noms.querySelectorAll('.reliefRepere')) n.remove();
-    for (const e of this.board.querySelectorAll('.cell>.porte,.cell>.marqueur')) {
-      const n = document.createElement('div'), [x, y] = place(e.parentNode.dataset.pos), c = e.cloneNode(true), cote = e.dataset.cote;
+    for (const e of this.board.querySelectorAll('.cell>.porte,.cell>.marqueur,.cell>.groundIcon .lootCount,.cell .retourArmure')) {
+      const n = document.createElement('div'), [x, y] = place(e.closest('.cell').dataset.pos), c = e.cloneNode(true), cote = e.dataset.cote;
       n.className = 'reliefRepere'; n.append(c);
       n.p = V3(x + (cote === 'est' ? 1.1 : cote === 'ouest' ? -0.1 : cote ? 1 : 0.5), 0.35, y + (cote === 'sud' ? 1.1 : cote === 'nord' ? -0.1 : cote ? 1 : 0.5));
       this.noms.append(n);
+    }
+    // feu et fumée : le nombre de tours qui restent, une fois par nuage
+    for (const e of s.effects || []) {
+      const l = e.cells.map(place).filter(([x, y]) => x >= this.x0 && y >= this.y0 && x < this.x0 + this.w && y < this.y0 + this.H);
+      if (!l.length) continue;
+      const n = document.createElement('div'), m = i => l.reduce((t, c) => t + c[i], 0) / l.length + 0.5;
+      n.className = 'reliefRepere'; n.append(Object.assign(document.createElement('span'), { className: 'effectCount', textContent: e.left }));
+      n.p = V3(m(0), 0.5, m(1)); this.noms.append(n);
     }
   }
   etiquette(p, lignes, classe) {
@@ -297,9 +334,9 @@ class Vue {
 
   // ---------- caméra ----------
   mesurer(force) {
-    const l = this.pane.clientWidth, h = this.pane.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2);
-    if (!force && l === this.l && h === this.h) return;
-    if (l !== this.l || h !== this.h || dpr !== this.dpr) { this.l = l; this.h = h; this.dpr = dpr; this.rendu.setPixelRatio(dpr); this.rendu.setSize(l, h, true); this.cam.aspect = l / h; this.cam.updateProjectionMatrix(); this.ici = null; }
+    const l = this.pane.clientWidth, h = this.pane.clientHeight, [fin, ombre] = QUALITE[this.niveau], dpr = Math.min(devicePixelRatio || 1, fin);
+    if (!force && l === this.l && h === this.h && this.dpr) return;
+    if (l !== this.l || h !== this.h || dpr !== this.dpr) { this.l = l; this.h = h; this.dpr = dpr; this.tout = true; this.rendu.setPixelRatio(dpr); this.soleil.finesse(ombre); this.rendu.setSize(l, h, true); this.cam.aspect = l / h; this.cam.updateProjectionMatrix(); this.ici = null; }
     this.noms.style.setProperty('--case', '0px');
     this.viser();
   }
@@ -334,7 +371,13 @@ class Vue {
     this.poserCam(this.cam, i);
     this.cam.near = Math.max(0.5, i.d - 40); this.cam.far = i.d + 60; this.cam.updateProjectionMatrix();
     this.projeter();
+    this.eclairerVue(i);
     if (this.tremble > 0.002) { const f = this.tremble; this.cam.position.x += (Math.random() - 0.5) * f; this.cam.position.y += (Math.random() - 0.5) * f; this.cam.updateMatrixWorld(); this.tremble *= Math.exp(-8 * dt); } else this.tremble = 0;
+  }
+  // sur une grande carte, les ombres ne sont calculées que là où l'on regarde
+  eclairerVue(i) {
+    const r = Math.ceil(i.d * Math.tan(FOV * Math.PI / 360) * Math.max(1.35, this.l / this.h) + 2), cle = r < this.rayon * 0.8 ? [Math.round(i.x / 2) * 2, Math.round(i.z / 2) * 2, r + 1] : [this.x0 + this.w / 2, this.y0 + this.H / 2, this.rayon];
+    if (cle.join() !== this.lumiere) { this.lumiere = cle.join(); this.soleil.viser(...cle); this.tout = true; }
   }
   // pose le plateau de la page exactement sur le sol : chaque bouton couvre sa case
   projeter() {
@@ -386,8 +429,8 @@ if (permis() && possible()) try {
     renvoi = true; try { vers.click(); } finally { renvoi = false; }
   }, true);
   vue.toile.addEventListener('webglcontextlost', e => { e.preventDefault(); });
-  window.Relief = { actif: true, vue, marcher: (id, p) => vue.marcher(id, p), regler };
+  window.Relief = { actif: true, vue, marcher: (id, p) => vue.marcher(id, p), chemin: (id, l) => requestAnimationFrame(() => vue.chemin(id, l)), regler };
   if (s?.units && document.querySelector('.board')) window.render?.();
 } catch (e) { console.warn('Vue en relief indisponible', e); document.body.classList.remove('enRelief'); }
-window.Relief ||= { actif: false, marcher() {}, regler };
+window.Relief ||= { actif: false, marcher() {}, chemin() {}, regler };
 function regler(v) { try { localStorage.setItem(CLE, v); } catch {} location.reload(); }

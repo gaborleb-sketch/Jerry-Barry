@@ -8,13 +8,15 @@
 .relief .board>:not(.cell){display:none!important}
 .relief .miniCarte{z-index:3}
 .reliefNoms{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2;font:700 clamp(9px,calc(var(--case)*.34),15px)/1 var(--texte,sans-serif)}
-.reliefNom{position:absolute;left:0;top:0;display:flex;align-items:center;gap:2px;white-space:nowrap;color:#fff}
+.reliefNom{position:absolute;left:0;top:0;display:grid;justify-items:center;gap:1px;white-space:nowrap;color:#fff}
 .reliefNom>b{padding:1px 3px;border-radius:3px;background:var(--bleu,#1567a5)}.reliefNom.B>b{background:var(--rouge,#b02b2b)}
 .reliefNom.choisi>b{background:#0b1319}
-.reliefNom>i{display:flex;gap:1px}.reliefNom u{width:.5em;height:.62em;border-radius:2px;background:#0b131966;box-shadow:0 0 0 1px #0b1319;text-decoration:none}
+.reliefNom>i{display:flex;align-items:center;gap:2px;font-size:.9em}.reliefNom u{width:clamp(3px,calc(var(--case)*.9/var(--n) - 2px),.62em);height:.52em;border-radius:1px;background:#0b131966;box-shadow:0 0 0 1px #0b1319;text-decoration:none}
 .reliefNom u.plein{background:#fff}.reliefNom u.armure{background:#7fd0ff}.reliefNom u.bonus{background:#ffcf5a}
+.reliefNom s,.reliefNom>em{text-decoration:none;font-style:normal;text-shadow:0 0 2px #0b1319,0 0 2px #0b1319,0 1px 2px #0b1319}.reliefNom>em{position:absolute;left:100%;top:0;margin-left:2px;padding:0 2px;border-radius:3px;background:#ffcf5a;color:#0b1319;text-shadow:none}.reliefNom.epuise{opacity:.6}
 .reliefNom .prevision{position:absolute;left:50%;top:-7em;translate:-50%;background:#fff;color:#0b1319;padding:2px 4px;border-radius:3px}
 .reliefTexte{position:absolute;display:grid;justify-items:center;margin:-1em 0 0;transform:translate(-50%,-100%);font:400 clamp(15px,calc(var(--case)*.62),30px)/1 var(--titre,sans-serif);paint-order:stroke;-webkit-text-stroke:5px #0b1319;white-space:nowrap}
 .reliefRepere{position:absolute;transform:translate(-50%,-50%)}
 .reliefRepere .porte{position:static;display:block;translate:none;rotate:none;writing-mode:horizontal-tb;min-width:0;min-height:0;width:auto;height:auto;padding:2px 6px;border-radius:3px;background:#0b1319b3;color:#fff}.reliefRepere .porte.ouverte{background:#fff;color:#0b1319}
+.reliefRepere :is(.effectCount,.lootCount,.retourArmure){position:static;display:grid;place-items:center;min-width:1.5em;height:1.5em;padding:0 .2em;border-radius:3px;background:#0b1319b3;color:#fff;font:inherit}
 .reliefRepere .marqueur{position:relative;display:grid;place-items:center;width:calc(var(--case)*.6);height:calc(var(--case)*.6);background:#ffcf5a;color:#0b1319;border-radius:4px}.reliefRepere .marqueur svg{width:80%;height:80%;fill:none;stroke:currentColor;stroke-width:2.5}

@@ -21,6 +21,7 @@ export function eclairer(scene, rayon = 10, finesse = 2048) {
     Object.assign(soleil.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 0.1, far: r * 5 });
     soleil.shadow.camera.updateProjectionMatrix(); soleil.target.updateMatrixWorld();
   };
+  soleil.finesse = n => { if (soleil.shadow.mapSize.x === n) return; soleil.shadow.mapSize.set(n, n); soleil.shadow.map?.dispose(); soleil.shadow.map = null; };
   soleil.viser(0, 0);
   scene.add(ciel, soleil, soleil.target);
   return soleil;

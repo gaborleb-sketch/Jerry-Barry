@@ -435,7 +435,7 @@ const Duel = (() => {
     if (!aMoiPose()) return;
     choixPose();
     if (caseDepart(s.shopTeam, objetPose, p)) b.classList.add('move');
-    if (vue && vue.x === p.x && vue.y === p.y) { b.classList.add('aPoser'); b.append(n('span.trapIcon', objetIcon(objetPose))); }
+    if (vue && vue.x === p.x && vue.y === p.y) { b.classList.add('aPoser'); b.dataset.objet = objetPose; b.append(n('span.trapIcon', objetIcon(objetPose))); }
   }
   function viserPose(p) {
     if (!aMoiPose() || net?.busy) return;
