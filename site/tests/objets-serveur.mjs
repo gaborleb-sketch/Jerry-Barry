@@ -15,6 +15,7 @@ g.apply('J', { op: 'buy', id: 'J2', k: 'Mine' });
 T('achat de deux objets', u('J2').inv.includes('Lasso') && u('J2').inv.includes('Mine'));
 T('objet inconnu refusé', refuse(() => g.apply('J', { op: 'buy', id: 'J3', k: 'Bazooka' })));
 g.apply('J', { op: 'shopDone' }); g.apply('B', { op: 'shopDone' });
+g.apply('J', { op: 'garder' }); // la mine reste dans le sac : elle est posée plus bas, pendant la manche
 g.apply('J', { op: 'deployDone' }); g.apply('B', { op: 'deployDone' });
 
 // Mise en scène au milieu de la carte, tour de Jerry

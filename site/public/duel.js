@@ -146,9 +146,10 @@ const Duel = (() => {
         'Poser ou désamorcer coûte 2 actions, sur le site ou sur la bombe.',
         'Tes alliés ne gênent pas tes tirs. Un ennemi arrête la balle.'),
       ...partie('Avant la manche',
-        'Pendant le placement, pose aussi tes mines, barbelés et caisses, sans dépenser d’action.',
-        'Ils vont dans ta moitié : les cases plus proches de tes départs que de ceux d’en face. L’adversaire les découvre au début de la manche.',
-        'Une mine placée là est déjà armée. Une caisse ne peut pas fermer le dernier passage.'),
+        'Après les achats, chaque camp pose à son tour une mine, des barbelés ou une caisse, sans dépenser d’action. L’attaque commence.',
+        'Chacun pose dans sa moitié : les cases plus proches de ses départs que de ceux d’en face. Les deux joueurs voient tout.',
+        'Une mine posée là est déjà armée. Une caisse ne peut pas fermer le dernier passage. Tu peux garder tes objets pour la manche.',
+        'Ensuite, chacun place ses agents en secret.'),
       ...partie('La bombe et le kit',
         'Seule l’attaque ramasse la bombe. Seule la défense ramasse le kit.',
         'Un kit tombé reste au sol. On ne peut pas désamorcer dans le feu.'),
@@ -404,6 +405,73 @@ const Duel = (() => {
     p.append(n('div.bilan', compte, n('section', n('h2', 'Ce qui s’est passé'), n('div.log', recit(s.logs.join('\n'))))));
   }
 
+  // ---------- pose des objets, à tour de rôle ----------
+  // Premier toucher : l'objet apparaît sur la case. « Poser ici », ou un second toucher, valide : rien ne se reprend ensuite.
+  let vue = null, objetPose = '';
+  const POSES = { Mine: 'une mine', 'Barbelés': 'des barbelés', Caisse: 'une caisse' };
+  const aMoiPose = () => !net || net.team === s.shopTeam;
+  function choixPose() {
+    const l = aPoser(s.shopTeam);
+    if (!l.includes(objetPose)) objetPose = l[0];
+    return l;
+  }
+  function casePose(b, p) {
+    const d = s.pose.derniere;
+    if (d && d.x === p.x && d.y === p.y) b.classList.add('posee');
+    if (!aMoiPose()) return;
+    choixPose();
+    if (caseDepart(s.shopTeam, objetPose, p)) b.classList.add('move');
+    if (vue && vue.x === p.x && vue.y === p.y) { b.classList.add('aPoser'); b.append(n('span.trapIcon', objetIcon(objetPose))); }
+  }
+  function viserPose(p) {
+    if (!aMoiPose() || net?.busy) return;
+    if (vue && vue.x === p.x && vue.y === p.y) return validerPose();
+    vue = caseDepart(s.shopTeam, objetPose, p) ? p : null;
+    render();
+  }
+  function validerPose() {
+    const p = vue;
+    vue = null;
+    if (net) return void sendNet({ op: 'poser', k: objetPose, x: p.x, y: p.y });
+    jouerPose(s.shopTeam, objetPose, p);
+    render();
+  }
+  function garder() {
+    vue = null;
+    if (net) return void sendNet({ op: 'garder' });
+    garderReste(s.shopTeam);
+    render();
+  }
+  function pose(app, plateau) {
+    const t = s.shopTeam, moi = aMoiPose(), autre = names[enemy(t)], d = s.pose.derniere, cote = plateau.querySelector('aside'), salon = app.querySelector('.netBanner');
+    const liste = moi ? choixPose() : [], tuiles = n('div.tuiles');
+    for (const k of new Set(liste)) tuiles.append(tuile(nomObjet(k), `reste ${liste.filter(x => x === k).length}`, objetIcon(k), () => { objetPose = k; vue = null; render(); }, false, k === objetPose ? 'on' : ''));
+    const vu = d ? `${names[d.t]} a posé ${POSES[d.k]} en ${nomCase(d.x, d.y)}.` : '';
+    const phrase = !moi ? `${names[t]} choisit sa case.` : vue ? `Poser ${POSES[objetPose]} en ${nomCase(vue.x, vue.y)} ?` : `Pose ${POSES[objetPose]}.`;
+    const detail = netError || (!moi ? vu || 'Tu verras ce qu’il pose.' : vue ? 'Tu ne pourras pas le reprendre.' : vu || 'Touche une case verte de ta moitié.');
+    const poser = moi && vue ? btn('Poser ici', validerPose, !!net?.busy, 'primary') : null, reste = moi ? btn('Garder le reste', garder, !!net?.busy, 'discret') : null;
+    const titre = net && moi ? 'À toi de poser' : `${names[t]} pose`;
+    cote.className = 'commande';
+    if (mobile.matches) {
+      app.querySelector('.topmsg')?.remove();
+      salon?.remove();
+      const menu = btn('', menuPartie, false, 'rond discret');
+      menu.append(trait('menu'));
+      menu.setAttribute('aria-label', 'Menu');
+      app.prepend(n('div.barre', menu, n('div.quiJoue', n('h1', titre), n('small', `Manche ${s.round}, chacun son tour`)), '', ''));
+      if (petitesCases(plateau)) tuiles.append(Camera.estToute() ? tuile('Zoom', 'de près', trait('zoom'), Camera.basculer) : tuile('Carte', 'tout voir', trait('carte'), Camera.basculer));
+      tuiles.style.setProperty('--n', 5);
+      cote.replaceChildren(n('div.zone', n('p.geste', n('b', phrase), n('small', detail)), poser || reste ? n('div.attendus', poser || reste) : ''), tuiles);
+      filmer(plateau, { u: null, t, jeu: false, pense: false, finie: false });
+    } else {
+      tuiles.className = 'actions';
+      for (const x of tuiles.children) x.classList.remove('tuile');
+      cote.replaceChildren(...[
+        n('section.tour', n('h1', titre), n('p', phrase), n('p', detail), n('p', `Chacun son tour, un objet à la fois. ${autre} voit aussi ce qui est posé. Les agents se placent après.`)),
+        n('section.elu', tuiles), n('section.cloture', ...[poser, reste].filter(Boolean)), salon].filter(Boolean));
+    }
+  }
+
   // ---------- combat et placement ----------
   const ouverts = {};
   function tiroir(cle, titre) {
@@ -422,8 +490,6 @@ const Duel = (() => {
     if (/ 1 cases$/.test(' ' + detail)) detail = '1 case';
     texte.replaceWith(n('b', m[1]), detail ? n('small', detail) : '');
   }
-  // reste-t-il des objets à placer, ou déjà placés, avant la manche ?
-  const aPlacer = t => !mission() && (humans(t).some(u => u.inv.some(k => POSABLES.includes(k))) || !!s.posesDepart?.some(o => o.t === t));
   function but(t) {
     if (mission()) return CombatRpg.objectif(mission());
     const adv = names[enemy(t)], d = s.drapeaux;
@@ -458,6 +524,8 @@ const Duel = (() => {
     const plateau = app.querySelector('.layout');
     if (!plateau || plateau.dataset.duel) return;
     plateau.dataset.duel = '1';
+    if (s.stage === 'pose') return pose(app, plateau);
+    vue = null;
     const M = mission(), jeu = s.stage !== 'deploy', t = jeu ? s.turn : s.shopTeam, moi = M ? M.camp : net?.team || (jeu && s.ai && !replayData ? 'J' : t),
       cote = plateau.querySelector('aside'), prendre = sel => cote.querySelector(sel);
     const tour = prendre('.turnPanel'), action = prendre('.actionPanel'), fin = prendre('.endTurn'), rendre = prendre('.surrender'),
@@ -499,7 +567,7 @@ const Duel = (() => {
         etat.append(marche);
       }
       if (paused && !net && !replayData) etat.append(n('p.etat', 'Partie en pause'));
-    } else etat.append(n('p', mode === 'pose' ? `Touche une case verte de ta moitié pour placer : ${nomObjet(item)}.` : aPlacer(t) ? 'Touche un agent, puis une case verte. Tu peux aussi placer tes mines, barbelés et caisses. Touche un objet placé pour le reprendre.' : `Touche un agent, puis une case verte.${M ? '' : ` ${names[enemy(t)]} ne voit rien.`}`), n('p', but(t)));
+    } else etat.append(n('p', `Touche un agent, puis une case verte.${M ? '' : ` ${names[enemy(t)]} ne voit pas tes agents.`}`), n('p', but(t)));
 
     // l'agent choisi et ce qu'il peut faire
     const u = current(), choisi = n('section.elu');
@@ -641,12 +709,6 @@ const Duel = (() => {
         continue;
       }
       if (/^Donner /.test(nom)) { dons.push(b); continue; }
-      if (b.matches('.boutonPose')) {
-        b.className = 'tuile' + (b.classList.contains('on') ? ' on' : '');
-        b.replaceChildren(b.querySelector('svg'), n('b', nom.replace('Placer ', '')), n('small', 'à placer'));
-        tuiles.append(b);
-        continue;
-      }
       if (b.matches('.boutonRpg')) {
         // relever, objectif, évacuer : le geste attendu ; aptitudes : une tuile de plus
         const precisions = [...b.querySelectorAll('small')].map(x => x.textContent);
@@ -700,8 +762,7 @@ const Duel = (() => {
     const dire = (a, b = '') => { phrase.textContent = a; detail.textContent = b; };
     const e = unit(inspected), but_ = but(t);
     if (!jeu) {
-      if (mode === 'pose') dire(`Place : ${nomObjet(item)}.`, 'Touche une case verte de ta moitié.');
-      else dire('Place tes agents.', s.posesDepart?.some(o => o.t === t) ? 'Touche un objet placé pour le reprendre.' : aPlacer(t) ? 'Tes mines, barbelés et caisses aussi : choisis leur agent.' : 'Un agent, puis une case verte.');
+      dire('Place tes agents.', 'Un agent, puis une case verte.');
       valider.className = 'primary';
       valider.textContent = 'Valider';
       boutons.append(valider);
@@ -912,7 +973,7 @@ const Duel = (() => {
       if (e.isTrusted && performance.now() < avaler) { e.stopPropagation(); e.preventDefault(); }
       avaler = 0;
     }, true);
-    mobile.addEventListener('change', () => document.body.classList.contains('duel') && s && ['play', 'deploy'].includes(s.stage) && !moving && render());
+    mobile.addEventListener('change', () => document.body.classList.contains('duel') && s && ['play', 'pose', 'deploy'].includes(s.stage) && !moving && render());
   }
 
   // Au début d'un tour, l'agent joué en dernier est déjà choisi : on peut glisser tout de suite.
@@ -969,7 +1030,7 @@ const Duel = (() => {
       const r = dessiner.apply(this, arguments);
       if (!duel || !s || s.stage === 'menu' || !app.firstChild) return r;
       if (mission()) peindre(s.stage === 'play' ? s.turn : s.stage === 'missionEnd' && !s.mission.resultat?.victoire ? s.mission.ia : s.mission.camp);
-      else peindre(net && !net.joined ? net.team : s.stage === 'play' ? s.turn : ['roundEnd', 'matchEnd'].includes(s.stage) ? s.roundWinner : net ? net.team : s.shopTeam);
+      else peindre(net && !net.joined ? net.team : s.stage === 'play' ? s.turn : ['roundEnd', 'matchEnd'].includes(s.stage) ? s.roundWinner : net && s.stage !== 'pose' ? net.team : s.shopTeam);
       combat(app);
       const triche = app.querySelector('.tricheBox:not(.tiroir)');
       if (triche) {
@@ -1000,5 +1061,5 @@ const Duel = (() => {
       return r;
     };
   }
-  return { brancher, boutique, relais, attente, fin, comptes, regles, demander, informer, saisir };
+  return { casePose, viserPose, brancher, boutique, relais, attente, fin, comptes, regles, demander, informer, saisir };
 })();

@@ -256,7 +256,8 @@ La rubrique Équipements regroupe visuellement les armures, les accessoires et l
 - **Décision de Gabin :** la partie normale reste avec la bombe et la mallette. Le drapeau sera peut-être une condition de victoire dans l'histoire, ou une possibilité dans les réglages du début de partie.
 - **Fait :** le réglage « Drapeaux » reste, coupé par défaut partout. L'armure n'est plus proposée. Son code reste inactif dans les règles, il ne change rien aux parties.
 
-## 26 décembre 2026 — Poser ses pièges pendant le placement (à l'essai)
+## 26 décembre 2026 — Poser ses objets avant la manche, à tour de rôle (à l'essai)
 
-- **Demande de Gabin :** pouvoir poser dans sa moitié du terrain, pendant le placement, tout ce qui se pose : mines, barbelés, caisses.
-- **Choix faits pour l'essai :** la pose est gratuite en actions, l'objet acheté est dépensé, on peut le reprendre avant de valider. L'adversaire découvre tout au début de la manche, comme pour les objets posés en jeu. La campagne n'est pas concernée.
+- **Demande de Gabin :** pouvoir poser dans sa moitié du terrain, avant la manche, tout ce qui se pose : mines, barbelés, caisses.
+- **Décision de Gabin, après un premier essai où la pose était cachée :** les camps posent chacun leur tour, et chacun voit ce que l'autre pose.
+- **Choix faits pour l'essai :** un objet à la fois, l'attaque commence, un objet posé ne se reprend pas, on peut garder le reste. Les agents se placent après, en secret. La pose ne coûte aucune action. La campagne n'est pas concernée.

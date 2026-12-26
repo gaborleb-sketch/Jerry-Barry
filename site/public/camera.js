@@ -156,7 +156,7 @@ const Camera = (() => {
       g.fillStyle = '#ffcf5a'; g.fillRect(p.x + 0.5 - 0.7 * gros, p.y + 0.5 - 0.7 * gros, 1.4 * gros, 1.4 * gros);
     }
     for (const v of s.units) {
-      if (!alive(v) || !inside(v.x, v.y) || (!e.c.jeu && v.t !== e.c.t)) continue;
+      if (s.stage === 'pose' || !alive(v) || !inside(v.x, v.y) || (!e.c.jeu && v.t !== e.c.t)) continue;
       if (v === e.c.u) rond(v, 1.15 * gros, '#0b1319');
       rond(v, (v === e.c.u ? 0.75 : 0.7) * gros, v.t === 'J' ? '#1567a5' : '#b02b2b');
     }
@@ -245,7 +245,7 @@ const Camera = (() => {
     pres = v === 'pres';
     try { localStorage.setItem(CLE, pres ? 'pres' : 'entiere'); } catch {}
     toute = null; taille = 0; k = 0; libre = false;
-    if (s && ['play', 'deploy'].includes(s.stage) && !moving) render();
+    if (s && ['play', 'pose', 'deploy'].includes(s.stage) && !moving) render();
   }
   // placement : passer d'une zone de départ à l'autre
   function autreZone(zones) {

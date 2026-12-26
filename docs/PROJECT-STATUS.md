@@ -4,13 +4,14 @@ Mis à jour le 26 décembre 2026.
 
 ## Maintenant
 
-- **Poser ses pièges pendant le placement (26 décembre, branche `claude/camera`, page d'essai, pas publié)** : en escarmouche, mines, barbelés et caisses achetés se posent aussi avant la manche, sans action, dans sa moitié du terrain. Toucher un objet posé le reprend. L'autre camp les découvre au début de la manche, en ligne aussi.
-  - Règles : « POSER AU PLACEMENT » dans `site/regles/regles.js` (`caseDepart`, `poserDepart`, `reprendreDepart`). Sa moitié = les cases plus proches de ses départs que de ceux d'en face. Une mine posée là est déjà armée. Une caisse ne peut pas fermer le dernier passage. `s.posesDepart` n'existe que pendant le placement.
-  - Serveur : opérations `poseDepart` et `reprendreDepart` (`site/gabarits/engine.js`) ; `site/api/room.js` retire de la réponse ce que l'autre a posé.
-  - Moteur Rust : rien à changer, l'état lui arrive avec les pièges déjà posés.
-  - Barry : en défense seulement, `poserDepartBot` met ses mines et barbelés sur les chemins de l'attaque vers les sites. Il achète peu de ces objets et garde ses caisses. Gain non démontré : 7 manches défendues sur 36 avec la pose, 4 sur 21 en gardant les objets dans le sac, réflexion réduite sur Terrain 1.
-  - Contrôles : `site/tests/placement.mjs` (toutes les cartes), `site/tests/salon-tours.mjs` (secret en ligne).
-  - Reste à faire : avis de Gabin, essai sur un vrai téléphone, apprendre à Barry à acheter pour cette phase.
+- **Pose des objets avant la manche (26 décembre, branche `claude/camera`, page d'essai, pas publié)** : en escarmouche, après les achats, chaque camp pose à tour de rôle une mine, des barbelés ou une caisse dans sa moitié du terrain. L'attaque commence, tout est visible des deux joueurs, rien ne se reprend, et on peut garder le reste. Ensuite chacun place ses agents en secret.
+  - Règles : étape `pose`, « POSE DES OBJETS » dans `site/regles/regles.js` (`ouvrirPose`, `jouerPose`, `garderReste`, `caseDepart`). Sa moitié = les cases plus proches de ses départs que de ceux d'en face, hors des départs. Une mine posée là est déjà armée. Une caisse ne peut pas fermer le dernier passage. L'étape est sautée si personne n'a rien à poser.
+  - Serveur : opérations `poser` et `garder` (`site/gabarits/engine.js`). Les agents et l'argent de l'autre restent cachés pendant cette étape.
+  - Écran : `pose` dans `site/public/duel.js`. Un premier toucher montre l'objet, un second le pose.
+  - Moteur Rust : rien à changer, l'état lui arrive avec les objets déjà posés.
+  - Barry : en défense seulement, `poserDepartBot` met ses mines et barbelés sur les chemins de l'attaque vers les sites. Il achète peu de ces objets, garde ses caisses, et choisit la place de ses agents avant la pose. Gain non démontré : 7 manches défendues sur 36 avec la pose, 4 sur 21 en gardant les objets dans le sac, réflexion réduite sur Terrain 1.
+  - Contrôles : `site/tests/placement.mjs` (toutes les cartes), `site/tests/salon-tours.mjs` (en ligne).
+  - Reste à faire : avis de Gabin, essai sur un vrai téléphone, apprendre à Barry à acheter et à poser pour cette étape.
 - **Drapeaux, une option (26 décembre, branche `claude/camera`, page d'essai, pas publié)** : réglage « Drapeaux » de l'escarmouche, coupé par défaut sur toutes les cartes, Terrain 1 comprise (la carte dessinée par Gabin, dernière de `CARTES`). La partie normale garde la bombe et la mallette. L'armure du milieu a été essayée puis retirée du menu par Gabin ; son code reste, inactif.
   - Règles : « DRAPEAUX ET ARMURE DU MILIEU » dans `site/regles/regles.js`. `s.test` = { drapeau, armure } ; absent, l'état et le jeu ne changent pas. Miroir dans `cerveau/src/engine.rs` (`entrer_drapeau`, `peut_prendre_milieu`).
   - Bot : le niveau difficile seulement (`valeur_test` et `DRAPEAUX` dans `cerveau/src/difficile/ai.rs`). Le menu impose ce niveau quand les drapeaux sont actifs. Sans eux, ses réponses sont identiques à avant (353 comparées sur la version finale).
