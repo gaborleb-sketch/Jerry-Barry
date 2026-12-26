@@ -1,0 +1,3 @@
+// node statique.cjs dossier port
+const http=require('http'),fs=require('fs'),path=require('path');const [,,D,P]=process.argv;const T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.png':'image/png','.wasm':'application/wasm','.woff2':'font/woff2'};
+http.createServer((q,r)=>{let u=decodeURIComponent(new URL(q.url,'http://x').pathname);if(u.endsWith('/'))u+='index.html';const f=path.join(D,path.normalize(u));fs.readFile(f,(e,d)=>{if(e){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':T[path.extname(f)]||'application/octet-stream','cache-control':'no-store'});r.end(d)})}).listen(+P);

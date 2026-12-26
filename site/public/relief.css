@@ -1,0 +1,20 @@
+/* Vue en relief (relief/jeu.js) : la toile 3D remplit la zone du plateau, le plateau de la page est posé dessus, transparent. */
+.duel #app.gameScreen .boardPane.relief{position:relative;overflow:hidden;display:block;padding:0;touch-action:none}
+.relief>.reliefToile{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
+.relief>:is(.hangarTitle,.netBanner){display:none}
+.duel #app.gameScreen .relief .boardShell{position:absolute!important;inset:0!important;width:auto!important;height:auto!important;margin:0!important;padding:0!important;transform:none!important;max-width:none;aspect-ratio:auto;border:0;background:none;box-shadow:none}
+.relief .boardShell :is(.boardCols,.boardRows){display:none!important}
+.duel #app.gameScreen .relief .board{position:absolute!important;left:0;top:0;border:0!important;margin:0;aspect-ratio:auto!important;transform-origin:0 0;opacity:0;background:none!important;box-shadow:none;max-width:none}
+.relief .board>:not(.cell){display:none!important}
+.relief .miniCarte{z-index:3}
+.reliefNoms{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2;font:700 clamp(9px,calc(var(--case)*.34),15px)/1 var(--texte,sans-serif)}
+.reliefNom{position:absolute;left:0;top:0;display:flex;align-items:center;gap:2px;white-space:nowrap;color:#fff}
+.reliefNom>b{padding:1px 3px;border-radius:3px;background:var(--bleu,#1567a5)}.reliefNom.B>b{background:var(--rouge,#b02b2b)}
+.reliefNom.choisi>b{background:#0b1319}
+.reliefNom>i{display:flex;gap:1px}.reliefNom u{width:.5em;height:.62em;border-radius:2px;background:#0b131966;box-shadow:0 0 0 1px #0b1319;text-decoration:none}
+.reliefNom u.plein{background:#fff}.reliefNom u.armure{background:#7fd0ff}.reliefNom u.bonus{background:#ffcf5a}
+.reliefNom .prevision{position:absolute;left:50%;top:-7em;translate:-50%;background:#fff;color:#0b1319;padding:2px 4px;border-radius:3px}
+.reliefTexte{position:absolute;display:grid;justify-items:center;margin:-1em 0 0;transform:translate(-50%,-100%);font:400 clamp(15px,calc(var(--case)*.62),30px)/1 var(--titre,sans-serif);paint-order:stroke;-webkit-text-stroke:5px #0b1319;white-space:nowrap}
+.reliefRepere{position:absolute;transform:translate(-50%,-50%)}
+.reliefRepere .porte{position:static;display:block;translate:none;rotate:none;writing-mode:horizontal-tb;min-width:0;min-height:0;width:auto;height:auto;padding:2px 6px;border-radius:3px;background:#0b1319b3;color:#fff}.reliefRepere .porte.ouverte{background:#fff;color:#0b1319}
+.reliefRepere .marqueur{position:relative;display:grid;place-items:center;width:calc(var(--case)*.6);height:calc(var(--case)*.6);background:#ffcf5a;color:#0b1319;border-radius:4px}.reliefRepere .marqueur svg{width:80%;height:80%;fill:none;stroke:currentColor;stroke-width:2.5}
