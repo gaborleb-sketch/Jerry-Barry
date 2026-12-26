@@ -1,7 +1,7 @@
 // VUE EN RELIEF DU PLATEAU. Lit l'état du jeu (`s`) et le plateau de la page, ne modifie jamais ni l'un ni l'autre.
 // Le plateau de la page (boutons .cell) reste là, transparent, exactement posé sur le sol en 3D : il reçoit les touchers
 // et reste lisible par les lecteurs d'écran. Si la 3D n'est pas possible, rien n'est branché et l'ancien dessin s'affiche.
-/* global s, fx, edge, key, live, alive, unit, bord, largeurCarte, hauteurCarte, vehiculesCarte, carteDuel, hallSegments, CASH, pvMax, combatFX, Camera, net, moving, W, nomObjet, selected, objetsPoses */
+/* global s, fx, deployZones, portesSalle, edge, key, live, alive, unit, bord, largeurCarte, hauteurCarte, vehiculesCarte, carteDuel, hallSegments, CASH, pvMax, combatFX, Camera, net, moving, W, nomObjet, selected, objetsPoses */
 import { T, C, M, piece, fondre, maille, ou, borne, mele, doux, calme } from './style.js';
 import { creerRendu, eclairer } from './moteur.js';
 import { creerPerso } from './personnages.js';
@@ -131,7 +131,8 @@ class Vue {
     }
     // un plan plus grand que le plateau : on ne garde que ce qui est dessus
     const dans = (v, a, n) => v >= a && v < a + n, murs = tous.filter(k => { const [o, x, y] = k.split(','); return o === 'v' ? dans(+y, this.y0, this.H) && dans(+x, this.x0, this.w + 1) : dans(+x, this.x0, this.w) && dans(+y, this.y0, this.H + 1); });
-    const carte = { nom: m?.nom || c?.nom || 'Hangar 17', cle: m ? 'mission' : s.carte?.startsWith?.('{') ? 'perso' : s.carte || 'hangar', theme: m ? m.theme || 'hangar' : s.carte || 'hangar', mission: m ? { id: m.id, type: m.type, ici: m.ici } : null,
+    const carte = { nom: m?.nom || c?.nom || 'Hangar 17', cle: m ? 'mission' : s.carte?.startsWith?.('{') ? 'perso' : s.carte || 'hangar', theme: m ? m.theme || 'hangar' : s.carte || 'hangar', zones: m ? null : { attack: deployZones.attack, defense: deployZones.defense },
+      mission: m ? { id: m.id, type: m.type, ici: m.ici, lieu: m.carteId, salle: m.salles?.[m.ici]?.nom, points: m.points, zone: m.zone, sortie: m.sortie, portes: portesSalle().map(d => ({ ...d, ouverte: !!this.board.querySelector(`[data-pos="${d.cases[0].x},${d.cases[0].y}"] .porte.ouverte, [data-pos="${d.cases[1].x},${d.cases[1].y}"] .porte.ouverte`) })) } : null,
       x0: this.x0, y0: this.y0, w: this.w, h: this.H, murs, caisses: s.crates.slice(), posees: s.posees || [], vehicules: vehiculesCarte().map(v => ({ nom: v.name, x: v.x, y: v.y, w: v.w, h: v.h, cells: v.cells })),
       hauteurs: c?.hauteurs, escaliers: c?.escaliers, trous: c?.trous, boues: c?.boues, sites: m ? null : c?.sites ?? this.sitesHangar() };
     const sig = JSON.stringify([carte.nom, carte.cle, m?.ici, this.x0, this.w, this.H, c?.segments, carte.vehicules.map(v => [v.x, v.y])]) + [...(c?.trous || [])] + [...(c?.hauteurs || [])];
@@ -251,17 +252,17 @@ class Vue {
       fin = Math.max(fin, duree);
       for (const [id, m] of morts) { const o = this.persos.get(id); if (o?.parti?.attendre) Object.assign(o.parti, m); else if (o && x.network) o.parti = { ...m, attendre: true, t: 0 }; }
     }
-    for (const q of this.cassures.splice(0)) this.effets.apres(fin, () => this.effets.debris(V3(q.x, 0.3, q.z), q.quoi === 'mur' ? ['#e9f0fb', '#5f86c9'] : q.quoi === 'vehicule' ? ['#36b9c9', '#2b3044'] : undefined, q.quoi === 'caisse' ? 14 : 24));
+    for (const q of this.cassures.splice(0)) this.effets.apres(fin, () => { q.tomber?.(); this.effets.debris(V3(q.x, 0.3, q.z), q.couleurs, q.quoi === 'caisse' ? 14 : 24); });
   }
 
   // ---------- objets au sol, pièges, bombe, feu, fumée ----------
   choses() {
     const voulu = new Map(), met = (cle, k, x, y, o = {}) => voulu.set(cle, { k, x, y, ...o }), cache = ['pose', 'deploy'].includes(s.stage);
     if (!cache) (s.drops || []).forEach(o => met(`d${o.k}${o.x},${o.y}`, o.k, o.x, o.y, { sol: 1 }));
-    if (s.test?.armure) { if (!s.armureMilieu) met('milieu', 'Lourde', CASH.x, CASH.y, { sol: 1, grand: 1.9 }); }
+    if (s.test?.armure) { if (!s.armureMilieu) met('milieu', 'Armure du milieu', CASH.x, CASH.y, { sol: 1, grand: 1 }); }
     else if (s.brief && !s.mission) met('mallette', 'Mallette', CASH.x, CASH.y, { sol: 1 });
     for (const p of s.pieges || []) met(`p${p.k}${p.x},${p.y}${p.owner}`, p.k, p.x, p.y, { camp: p.owner, piege: 1, arme: p.arme });
-    for (const t of ['J', 'B']) { const d = s.drapeaux?.[t]; if (d && !d.p) met('drapeau' + t + d.x + ',' + d.y, 'Drapeau ' + t, d.x, d.y, { grand: 1.7 }); }
+    for (const t of ['J', 'B']) { const d = s.drapeaux?.[t]; if (d && !d.p) met('drapeau' + t + d.x + ',' + d.y, 'Drapeau ' + t, d.x, d.y, { grand: 1 }); }
     const f = this.board.querySelector('.cell.aPoser[data-objet]');
     if (f) { const [x, y] = place(f.dataset.pos); met('fantome' + f.dataset.objet + x + ',' + y, f.dataset.objet, x, y, { piege: 1 }); }
     if (s.bomb) met('bombe', 'Bombe', s.bomb.x, s.bomb.y, { grand: 1.5 });
