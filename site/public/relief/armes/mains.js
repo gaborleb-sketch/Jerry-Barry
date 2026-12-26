@@ -2,7 +2,7 @@
 //   groupe : l'origine est la paume de la main droite, +z vers le bout des doigts, +y vers le haut ; userData.maj(dt) s'il bouge
 //   prise  : { appui } = où se pose la main gauche (null : une seule main), { pointe } = d'où part l'effet (lame, électrodes, aiguille…)
 import { T, C, M, piece as P, maille, ou, boule } from '../style.js';
-import { V, Q, K, geo, fil } from './outils.js';
+import { V, Q, geo, fil } from './outils.js';
 import { OBJETS, ALIAS, mettre, mat } from './objets.js';
 import { flamme, ARMES } from './modeles.js';
 import { creerObjet } from './etats.js';
@@ -14,7 +14,7 @@ export const OBJET_DU_GESTE = {
 };
 const MAIN = {
   Couteau: { m: ou(0, -0.06, 0.02), pointe: [0, 0.02, 0.48] }, Taser: { m: ou(0, -0.07, 0.02), pointe: [0, 0.12, 0.26] }, Télécommande: { m: ou(0, -0.08, 0.02, 0.2), pointe: [0.04, 0.32, 0] },
-  Dopant: { m: ou(0, 0.24, 0.02), pointe: [0, -0.22, 0.02] }, 'Trousse de soins': { m: ou(0, -0.28, 0.02), pointe: [0, -0.1, 0.1] }, Kit: { m: ou(0, -0.27, 0.02), pointe: [0, -0.1, 0.1] }, Pince: { m: ou(0, -0.03, 0.06), pointe: [0, 0, 0.26] },
+  Dopant: { m: ou(0, -0.2, 0.04), pointe: [0, -0.2, 0.04] }, 'Trousse de soins': { m: ou(0, -0.28, 0.02), pointe: [0, -0.1, 0.1] }, Kit: { m: ou(0, -0.27, 0.02), pointe: [0, -0.1, 0.1] }, Pince: { m: ou(0, -0.03, 0.06), pointe: [0, 0, 0.26] },
   'Outil de brèche': { m: ou(0, -0.12, 0.02), appui: [0.02, 0.14, 0.02], pointe: [0, 0.38, 0.05] },
   Explosive: { m: ou(0, -0.05, 0.07), pointe: [0, 0.1, 0.07] }, Fumigène: { m: ou(0, -0.08, 0.06), pointe: [0, 0.1, 0.06] }, Flashbang: { m: ou(0, -0.08, 0.06), pointe: [0, 0.1, 0.06] }, Molotov: { m: ou(0, -0.06, 0.05), pointe: [0, 0.27, 0.05] },
   Mine: { m: ou(0.13, -0.02, 0.05), appui: [0.26, 0, 0.03], pointe: [0.13, 0, 0.05] }, Barbelés: { m: ou(0.12, -0.165, 0.03), appui: [0.24, 0, 0.03], pointe: [0.12, 0, 0.1] },
@@ -45,4 +45,4 @@ export function accrocher(perso, objet) {
   o.retirer = () => { g.removeFromParent(); const i = perso.accessoires.indexOf(o); if (i >= 0) perso.accessoires.splice(i, 1); };
   return o;
 }
-export { K };
+
