@@ -125,3 +125,13 @@ node outils/graphismes/partie.cjs ip terrain1 /tmp/essai 8131 scenario.js
 - [ ] Surbrillance des cases, noms, vie, alertes ; toucher un personnage ; clavier et lecteur d'écran
 - [ ] Déplacements locaux, de l'ordinateur, en ligne, replays, salles de l'histoire, très grande carte
 - [ ] Tests, documents, mesures
+
+## 5. Reprendre le travail
+
+Tout est sur GitHub. Le socle est sur la branche `claude/graphismes`. Chaque lot a la sienne, partie du commit `11b81d8` :
+`claude/graphismes-personnages`, `-armes`, `-decors`, `-effets`, `-interface`. Rien n'est fusionné dans `main`.
+
+Pour assembler : fusionner les cinq branches dans `claude/graphismes`, puis
+`cd site && node construire.cjs && node tests/relief.mjs` (dit ce qui manque encore), puis une partie avec
+`outils/graphismes/partie.cjs`. À faire à ce moment-là : montrer les objets en main pendant les gestes (`creerMain`), agrandir
+un peu les personnages sur téléphone, ajouter `tests/relief.mjs` aux contrôles automatiques, ouvrir la demande de fusion.
