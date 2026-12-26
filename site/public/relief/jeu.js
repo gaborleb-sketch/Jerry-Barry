@@ -124,11 +124,13 @@ class Vue {
 
   // ---------- terrain ----------
   terrain() {
-    const m = s.mission, c = m?.carte ?? carteDuel(), murs = [], vivants = new Set(s.walls);
+    const m = s.mission, c = m?.carte ?? carteDuel(), tous = [], vivants = new Set(s.walls);
     for (const [x, y, a, b] of c?.segments ?? hallSegments) {
-      if (x === a) { for (let i = y; i < b; i++) if (vivants.has(edge(x - 1, i, x, i))) murs.push(`v,${x},${i}`); }
-      else for (let i = x; i < a; i++) if (vivants.has(edge(i, y - 1, i, y))) murs.push(`h,${i},${y}`);
+      if (x === a) { for (let i = y; i < b; i++) if (vivants.has(edge(x - 1, i, x, i))) tous.push(`v,${x},${i}`); }
+      else for (let i = x; i < a; i++) if (vivants.has(edge(i, y - 1, i, y))) tous.push(`h,${i},${y}`);
     }
+    // un plan plus grand que le plateau : on ne garde que ce qui est dessus
+    const dans = (v, a, n) => v >= a && v < a + n, murs = tous.filter(k => { const [o, x, y] = k.split(','); return o === 'v' ? dans(+y, this.y0, this.H) && dans(+x, this.x0, this.w + 1) : dans(+x, this.x0, this.w) && dans(+y, this.y0, this.H + 1); });
     const carte = { nom: m?.nom || c?.nom || 'Hangar 17', cle: m ? 'mission' : s.carte?.startsWith?.('{') ? 'perso' : s.carte || 'hangar', theme: m ? m.theme || 'hangar' : s.carte || 'hangar', mission: m ? { id: m.id, type: m.type, ici: m.ici } : null,
       x0: this.x0, y0: this.y0, w: this.w, h: this.H, murs, caisses: s.crates.slice(), posees: s.posees || [], vehicules: vehiculesCarte().map(v => ({ nom: v.name, x: v.x, y: v.y, w: v.w, h: v.h, cells: v.cells })),
       hauteurs: c?.hauteurs, escaliers: c?.escaliers, trous: c?.trous, boues: c?.boues, sites: m ? null : c?.sites ?? this.sitesHangar() };
