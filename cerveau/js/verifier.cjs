@@ -9,8 +9,11 @@ let ecart=false;
 const series=[...graines.map(g=>[g,'',parties]),...Object.keys(E.CARTES).map(c=>[graines[0],c,Math.ceil(parties/4)]),
  // et sur un terrain dessiné par un joueur, envoyé en entier avec chaque état
  [graines[0],JSON.stringify({nom:'Essai',taille:15,murs:[[4,4,8,4],[8,4,8,9],[3,9,3,12]],caisses:['5,6','9,3','2,8'],vehicules:[['camion',4,7],['voiture',10,8]],A:[11,2,3,3],B:[1,2,2,2],attaque:[[1,13,3,2],[10,12,2,3]],defense:[[4,0,3,2],[8,0,2,3]],mallette:[7,6]}),Math.ceil(parties/4)]];
+// le même genre de terrain avec des buttes, dont une contre le bord, en 17 x 17
+series.push([graines[0],JSON.stringify({nom:'Buttes',taille:17,murs:[[4,4,8,4]],caisses:['5,6','9,3'],vehicules:[['camion',4,12]],A:[12,2,3,3],B:[1,2,2,2],attaque:[[1,15,3,2],[12,14,2,3]],defense:[[4,0,3,2],[8,0,2,3]],mallette:[8,8],
+ buttes:['7,8','8,8','9,8','8,9','0,8','0,9','1,9','16,8','16,9'],escaliers:['8,7','6,8','8,10','2,9','16,10']}),Math.ceil(parties/3)]);
 // drapeaux et armure du milieu (en test), sur le Hangar, une carte et le terrain de joueur
-for(const c of ['','place13',series.at(-1)[1]])series.push([graines[0],c,Math.ceil(parties/3),'da']);
+for(const c of ['','place13',series.at(-2)[1]])series.push([graines[0],c,Math.ceil(parties/3),'da']);
 for(const [g,carte,parties,test=''] of series){
  const f=path.join(os.tmpdir(),`jb-verif-${g}${carte[0]==='{'?'terrain':carte}${test}.txt`);
  execFileSync(process.execPath,[path.join(__dirname,'gen.cjs'),2,E.W.Roquettes.p,parties,g,f],{maxBuffer:1e9,env:{...process.env,JB_CARTE:carte,JB_TEST:test}});

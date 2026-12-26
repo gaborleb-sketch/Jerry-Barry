@@ -160,24 +160,27 @@ const baseCrates = [...['0,3', '6,1', '9,1', '16,2', '5,9', '15,10', '10,14', '0
 //  Le cerveau Rust les lit ici, à la compilation (cerveau/js/regles-rust.cjs) : l'ordre des clés est leur numéro.
 //  Règles de dessin : docs/DECISIONS.md. Contrôle : cerveau/js/test-cartes.cjs.
 const VEHICULES = { camion: [3, 1, 'truck.svg', 'Camionnette de livraison'], fourgon: [3, 1, 'van.svg', 'Fourgon de maintenance'], voiture: [1, 2, 'car.svg', 'Voiture de service'] };
-// TERRAIN EN HAUTEUR (26 décembre, en test) : `butte` = { cases: [x, y, w, h], rampes: [[x, y], …] }.
-//  - On monte et on descend seulement par une rampe (une case basse, contre la butte). Le jetpack passe partout.
+// TERRAIN EN HAUTEUR (26 décembre, en test) : un plan peut avoir `buttes` et `escaliers`, deux listes de cases 'x,y'.
+//  - Une butte a la forme qu'on veut. On y monte et on en descend seulement par un escalier : une case basse contre la
+//    butte. Le jetpack passe partout.
 //  - D'en haut, les armes à feu portent une case plus loin (pas le lance-flammes, ni le corps à corps).
-//  - La butte arrête les tirs entre deux cases basses. D'en haut ou vers le haut, on tire normalement.
+//  - Une butte arrête les tirs entre deux cases basses. D'en haut ou vers le haut, on tire normalement.
 //  Miroir dans cerveau/src/engine.rs (`haut`, `passage_ferme`, `portee`). Seul le niveau difficile sait y jouer.
-function butteDepuis({ cases: [x, y, w, h], rampes }, bord) {
-  const hauteurs = new Set(Array.from({ length: w * h }, (_, i) => key(x + bord + (i % w), y + bord + ((i / w) | 0)))), pentes = new Set(rampes.map(([i, j]) => key(i + bord, j + bord))), rebords = new Set();
+// côtés d'une butte qu'on ne franchit pas à pied : ni voisin en haut, ni escalier
+function rebordsDe(hauteurs, escaliers) {
+  const out = new Set();
   for (const k of hauteurs) {
     const [i, j] = k.split(',').map(Number);
-    for (const [dx, dy] of orth) if (!hauteurs.has(key(i + dx, j + dy)) && !pentes.has(key(i + dx, j + dy))) rebords.add(edge(i, j, i + dx, j + dy));
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!hauteurs.has(key(i + dx, j + dy)) && !escaliers.has(key(i + dx, j + dy))) out.add(edge(i, j, i + dx, j + dy));
   }
-  return { hauteurs, rampes: pentes, rebords, butte: { x: x + bord, y: y + bord, w, h } };
+  return out;
 }
 const enHauteur = (x, y) => !!carteDuel()?.hauteurs?.has(key(x, y));
 // peut-on passer à pied d'une case à sa voisine ? ni mur, ni rebord de butte
 const passageFerme = (x, y, a, b) => blocked(x, y, a, b) || !!carteDuel()?.rebords?.has(edge(x, y, a, b));
 // les plans sont écrits à partir de 0 ; ils sont décalés ici
-function carteEssai(nom, taille, bord, { murs, caisses, vehicules = [], A, B, attaque, defense, mallette, butte }) {
+function carteEssai(nom, taille, bord, { murs, caisses, vehicules = [], A, B, attaque, defense, mallette, buttes = [], escaliers = [] }) {
+  const decale = l => l.map(k => key(...k.split(',').map(v => +v + bord))), hauteurs = new Set(decale(buttes)), marches = new Set(decale(escaliers));
   const z = ([x, y, w, h], site) => ({ x: x + bord, y: y + bord, w, h, ...(site ? { site } : {}) });
   return {
     nom, taille, bord,
@@ -186,11 +189,12 @@ function carteEssai(nom, taille, bord, { murs, caisses, vehicules = [], A, B, at
       const [w, h, asset, name] = VEHICULES[genre];
       return { x: x + bord, y: y + bord, w, h, asset, name, cells: Array.from({ length: w * h }, (_, i) => key(x + bord + (i % w), y + bord + ((i / w) | 0))) };
     }),
-    caisses: caisses.map(k => key(...k.split(',').map(v => +v + bord))),
+    caisses: decale(caisses),
     sites: { A: z(A), B: z(B) },
     zones: { attack: attaque.map(l => z(l, l[4])), defense: defense.map(l => z(l, l[4])) },
     mallette: { x: mallette[0] + bord, y: mallette[1] + bord },
-    ...(butte ? butteDepuis(butte, bord) : {})
+    // terrain en hauteur : absent d'une carte sans butte
+    ...(hauteurs.size ? { hauteurs, escaliers: marches, rebords: rebordsDe(hauteurs, marches) } : {})
   };
 }
 const CARTES = {
@@ -245,11 +249,12 @@ const CARTES = {
     caisses: ['5,2', '12,3', '0,4', '1,4', '1,8', '12,10', '13,10', '8,11', '8,12', '4,13'],
     vehicules: [['voiture', 10, 2], ['voiture', 4, 5], ['camion', 3, 9]], A: [11, 5, 3, 3], B: [1, 5, 3, 3], mallette: [7, 7],
     attaque: [[0, 13, 3, 2, 'B'], [12, 13, 3, 2, 'A']], defense: [[0, 0, 3, 2, 'B'], [12, 0, 3, 2, 'A']],
-    butte: { cases: [6, 6, 3, 3], rampes: [[7, 5], [7, 9]] }
+    buttes: ['6,6', '7,6', '8,6', '6,7', '7,7', '8,7', '6,8', '7,8', '8,8'], escaliers: ['7,5', '7,9', '5,7', '9,7']
   })
 };
 // TERRAINS DES JOUEURS (25 décembre) : l'éditeur (site/public/terrain.js) produit un plan écrit comme ceux de CARTES,
-//  { nom, taille, murs, caisses, vehicules, A, B, attaque: [z, z], defense: [z, z], mallette }, gardé en texte JSON dans
+//  { nom, taille, murs, caisses, vehicules, A, B, attaque: [z, z], defense: [z, z], mallette, buttes, escaliers }
+//  (les deux derniers facultatifs), gardé en texte JSON dans
 //  `s.carte`. Il est entièrement contrôlé ici, page et serveur : un plan mal formé ou injouable est refusé.
 const BORDS = { 17: 0, 15: 1, 13: 2, 12: 2, 11: 3, 10: 3 };
 const PIECES = [['A', p => p.A, 'Le site A'], ['B', p => p.B, 'Le site B'], ['attaque0', p => p.attaque[0], 'Un départ de l’attaque'], ['attaque1', p => p.attaque[1], 'Un départ de l’attaque'], ['defense0', p => p.defense[0], 'Un départ de la défense'], ['defense1', p => p.defense[1], 'Un départ de la défense'], ['mallette', p => [...p.mallette, 1, 1], 'La mallette']];
@@ -260,25 +265,30 @@ function terrainLisible(p) {
   return rect(p.A, 4, 9) && rect(p.B, 4, 9) && [p.attaque, p.defense].every(l => Array.isArray(l) && l.length === 2 && l.every(z => rect(z, 5, 8))) &&
     Array.isArray(p.mallette) && p.mallette.length === 2 && p.mallette.every(v => ent(v, 0, n - 1)) &&
     liste(p.murs, 300, m => Array.isArray(m) && m.length === 4 && m.every(v => ent(v, 0, n)) && ((m[0] === m[2] && m[1] < m[3] && m[0] > 0 && m[0] < n) || (m[1] === m[3] && m[0] < m[2] && m[1] > 0 && m[1] < n))) &&
-    liste(p.caisses, n * n, k => typeof k === 'string' && /^\d\d?,\d\d?$/.test(k) && k.split(',').every(v => String(+v) === v && +v < n)) && new Set(p.caisses).size === p.caisses.length &&
+    [p.caisses, p.buttes ?? [], p.escaliers ?? []].every(l => liste(l, n * n, k => typeof k === 'string' && /^\d\d?,\d\d?$/.test(k) && k.split(',').every(v => String(+v) === v && +v < n)) && new Set(l).size === l.length) &&
     liste(p.vehicules, 12, v => Array.isArray(v) && v.length === 3 && Object.hasOwn(VEHICULES, v[0]) && ent(v[1], 0, n - VEHICULES[v[0]][0]) && ent(v[2], 0, n - VEHICULES[v[0]][1]));
 }
 const casesDe = ([x, y, w, h]) => Array.from({ length: w * h }, (_, i) => [x + (i % w), y + ((i / w) | 0)]);
 const casesVehicule = ([genre, x, y]) => casesDe([x, y, ...VEHICULES[genre].slice(0, 2)]);
 // nombre de pas depuis des cases d'un plan (rien n'est encore joué : pas d'état `s` ici)
 function pasTerrain(p, depart) {
-  const n = p.taille, plein = new Set([...p.caisses, ...p.vehicules.flatMap(casesVehicule).map(c => key(...c))]), murs = new Set(mursDepuis(p.murs)), d = new Map(), file = [];
+  const n = p.taille, plein = new Set([...p.caisses, ...p.vehicules.flatMap(casesVehicule).map(c => key(...c))]), murs = new Set([...mursDepuis(p.murs), ...rebordsDe(new Set(p.buttes), new Set(p.escaliers))]), d = new Map(), file = [];
   const ajoute = (x, y, v) => { if (x >= 0 && y >= 0 && x < n && y < n && !plein.has(key(x, y)) && !d.has(key(x, y))) { d.set(key(x, y), v); file.push([x, y]); } };
   for (const c of depart) ajoute(...c, 0);
   for (const [x, y] of file) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!murs.has(edge(x, y, x + a, y + b))) ajoute(x + a, y + b, d.get(key(x, y)) + 1);
   return d;
 }
+// un escalier se pose sur une case basse qui touche une butte par un côté
+const contreButte = (p, x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => (p.buttes ?? []).includes(key(x + a, y + b)));
 // ce qui empêche de jouer un terrain, en phrases pour le joueur ; liste vide : on peut jouer
 function problemesTerrain(p) {
   if (!terrainLisible(p)) return ['Ce terrain est illisible.'];
   const out = [], pris = new Map(), pieces = PIECES.map(([, f, nom]) => [nom, casesDe(f(p)).map(c => key(...c))]);
   const vehicules = p.vehicules.flatMap(casesVehicule).map(c => key(...c)), obstacles = new Set([...p.caisses, ...vehicules]);
+  const buttes = p.buttes ?? [], escaliers = p.escaliers ?? [];
   if (obstacles.size < p.caisses.length + vehicules.length) out.push('Un véhicule est posé sur un autre obstacle.');
+  if (vehicules.some(k => buttes.includes(k) || escaliers.includes(k))) out.push('Un véhicule est posé sur une butte ou un escalier.');
+  if (escaliers.some(k => buttes.includes(k) || !contreButte(p, ...k.split(',').map(Number)))) out.push('Un escalier n’est pas contre une butte.');
   for (const [nom, cases] of pieces) {
     if (cases.some(k => obstacles.has(k))) out.push(nom + ' est sur un obstacle.');
     const autre = cases.map(k => pris.get(k)).find(Boolean);
@@ -287,7 +297,10 @@ function problemesTerrain(p) {
   }
   if (out.length) return [...new Set(out)];
   const d = pasTerrain(p, [p.mallette]);
-  for (const [nom, cases] of pieces) if (cases.some(k => !d.has(k))) out.push(`${nom} est coupé${nom === 'La mallette' ? 'e' : ''} du reste du terrain.`);
+  const coupes = pieces.filter(([, cases]) => cases.some(k => !d.has(k)));
+  // tout le reste est hors d'atteinte de la mallette : c'est elle qui est enfermée
+  if (coupes.length === pieces.length - 1) return ['La mallette est coupée du reste du terrain.'];
+  for (const [nom] of coupes) out.push(`${nom} est coupé du reste du terrain.`);
   return [...new Set(out)];
 }
 const terrainsConnus = new Map();

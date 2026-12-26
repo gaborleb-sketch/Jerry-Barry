@@ -94,7 +94,7 @@
       () => choix.rythme, r => { choix.rythme = r; choix.avant = choix.apres = RYTHMES[r].tours; }, true);
     const visee = reglage('Tir', [['classique', 'Classique', () => '8 directions'], ['realiste', 'Réaliste', () => 'à 360°']], () => (choix.realiste ? 'realiste' : 'classique'), k => { choix.realiste = k === 'realiste'; }, true);
     // drapeaux et butte : seul Barry difficile sait y jouer, on le choisit donc à l'écran
-    const auDifficile = () => { if (choix.drapeau || choix.plan === 'butte1') [...document.querySelectorAll('.precision button')].find(b => b.textContent === 'Difficile')?.click(); };
+    const auDifficile = () => { if (choix.drapeau || carteDe(choix.carte)?.hauteurs) [...document.querySelectorAll('.precision button')].find(b => b.textContent === 'Difficile')?.click(); };
     const redessiner = () => { appliquer(); document.querySelector('.menuMap')?.replaceWith(choix.plan === 'perso' ? previewMap(carteJoueur(Terrains.trouver(choix.perso).plan)) : previewMap()); const nom = document.querySelector('.prepa figcaption b'); if (nom) { nom.textContent = legendeCarte()[0]; nom.parentNode.lastChild.data = legendeCarte()[1]; } tailles(); };
     const carte = reglage('Carte', [['hangar', 'Hangar', () => 'd’origine'], ['terrain1', 'Terrain 1', () => 'ta carte'], ['butte1', 'La butte', () => 'en hauteur'], ['place', 'Place', () => 'ouverte'], ['carrefour', 'Carrefour', () => 'essai'], ['voies', 'Trois Voies', () => 'essai'], ['perso', 'Mes terrains', () => 'éditeur']], () => choix.plan, p => { if (p === 'perso' && !Terrains.liste().length) return Terrains.nouveau(); choix.plan = p; redessiner(); auDifficile(); });
     const grande = reglage('Taille', [[15, '15 × 15', () => 'cases plus grandes'], [17, '17 × 17', () => 'taille d’origine']], () => choix.taille, t => { choix.taille = t; redessiner(); });
@@ -104,7 +104,7 @@
     const lister = () => {
       const l = el('div', '', 'segs'), pb = choix.plan === 'perso' && !choix.carte;
       for (const t of Terrains.liste()) {
-        const b = btn(t.plan.nom, () => { choix.perso = t.id; redessiner(); });
+        const b = btn(t.plan.nom, () => { choix.perso = t.id; redessiner(); auDifficile(); });
         b.setAttribute('aria-pressed', String(t.id === choix.perso));
         l.append(b);
       }

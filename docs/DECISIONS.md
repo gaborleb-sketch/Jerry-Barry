@@ -268,3 +268,4 @@ La rubrique Équipements regroupe visuellement les armures, les accessoires et l
 - **Choix fait pour l'essai :** quand les départs adverses ne sont pas tous sur le même bord (haut ou bas), les 5 lignes n'ont pas de sens ; on interdit alors les cases proches de ses départs.
 - **Demande de Gabin :** regarder ce que donnerait un terrain en hauteur.
 - **Choix faits pour l'essai :** une carte à part, la butte, une case de portée en plus d'en haut, montée par deux rampes. À garder, changer ou retirer après essai.
+- **Décision de Gabin, le même jour :** des escaliers aussi sur les côtés de la butte, et des buttes et escaliers à poser dans l'éditeur de terrain.

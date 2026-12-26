@@ -53,7 +53,7 @@ impl Cells {
 #[inline] pub fn idx(x: i32, y: i32) -> usize { (y * N + x) as usize }
 /// Carte de la partie en cours (25 décembre) : une seule à la fois dans tout le programme, choisie par `choisir_carte`
 /// à la lecture d'un état. 0 = le Hangar. Voir CARTES dans site/regles/regles.js.
-pub struct Carte { pub b: i32, pub f: i32, pub cash: (i32, i32), pub zones_att: [Zone; 2], pub zones_def: [Zone; 2], pub sites: [Zone; 2], pub vehicles: &'static [&'static [(i32, i32)]], pub segments: &'static [[i32; 4]], pub caisses: &'static [(i32, i32)], pub hauteurs: &'static [(i32, i32)], pub rampes: &'static [(i32, i32)] }
+pub struct Carte { pub b: i32, pub f: i32, pub cash: (i32, i32), pub zones_att: [Zone; 2], pub zones_def: [Zone; 2], pub sites: [Zone; 2], pub vehicles: &'static [&'static [(i32, i32)]], pub segments: &'static [[i32; 4]], pub caisses: &'static [(i32, i32)], pub hauteurs: &'static [(i32, i32)], pub escaliers: &'static [(i32, i32)] }
 static NUMERO: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 /// Terrains dessinés par les joueurs, reçus avec l'état : numéro CARTES.len() + place ici, et les valeurs reçues.
 const MAX_TERRAINS: usize = 512;
@@ -83,7 +83,10 @@ fn lire_terrain(v: &[i32]) -> Option<Carte> {
   for _ in 0..g()? { let s = [g()?, g()?, g()?, g()?]; if s.iter().any(|&k| k < b || k > f) || (s[0] == s[2] && s[0] == b) || (s[1] == s[3] && s[1] == b) { return None } segments.push(s) }
   let mut caisses = vec![];
   for _ in 0..g()? { caisses.push(case(g()?, g()?)?) }
-  Some(Carte { b, f, cash, zones_att: [z[0], z[1]], zones_def: [z[2], z[3]], sites: [z[4], z[5]], vehicles: Box::leak(vehicles.into_boxed_slice()), segments: Box::leak(segments.into_boxed_slice()), caisses: Box::leak(caisses.into_boxed_slice()), hauteurs: &[], rampes: &[] })
+  // terrain en hauteur : ces deux listes ne sont envoyées que s'il y a une butte
+  let mut haut = vec![]; let mut escaliers = vec![];
+  if let Some(n) = g() { for _ in 0..n { haut.push(case(g()?, g()?)?) } for _ in 0..g()? { escaliers.push(case(g()?, g()?)?) } }
+  Some(Carte { b, f, cash, zones_att: [z[0], z[1]], zones_def: [z[2], z[3]], sites: [z[4], z[5]], vehicles: Box::leak(vehicles.into_boxed_slice()), segments: Box::leak(segments.into_boxed_slice()), caisses: Box::leak(caisses.into_boxed_slice()), hauteurs: Box::leak(haut.into_boxed_slice()), escaliers: Box::leak(escaliers.into_boxed_slice()) })
 }
 pub fn choisir_carte(n: usize) { NUMERO.store(n, std::sync::atomic::Ordering::Relaxed) }
 #[inline] pub fn inside(x: i32, y: i32) -> bool { let c = carte(); x >= c.b && y >= c.b && x < c.f && y < c.f }
@@ -117,7 +120,7 @@ pub fn map() -> &'static Map {
     for &(x, y) in carte().hauteurs { m.haut.set(idx(x, y)) }
     for &(x, y) in carte().hauteurs { for (dx, dy) in ORTH {
       let c = (x + dx, y + dy);
-      if carte().hauteurs.contains(&c) || carte().rampes.contains(&c) { continue }
+      if !inside(c.0, c.1) || carte().hauteurs.contains(&c) || carte().escaliers.contains(&c) { continue }
       if dx != 0 { m.ferme_right[idx(x.min(c.0), y)] = true } else { m.ferme_down[idx(x, y.min(c.1))] = true }
     } }
     m

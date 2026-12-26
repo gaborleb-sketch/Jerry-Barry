@@ -458,12 +458,26 @@ const QG = (() => {
   return { menu: menuCampagne, sauver, habiller, quitterCombat, texteNouveau, cadre, lancer, bouton, euros, pluriel, ouvrir, poser, entrerCombat, nettoyerCombat, entete, dire: x => void (avis = x || ''), get campagne() { return c; } };
 })();
 
+// terrain en hauteur : dessus clair, bord sombre, ombre du côté bas ; les marches s'éclaircissent vers le haut
+function dessinButtes(hauteurs, escaliers, b) {
+  const tous = [...hauteurs].map(k => k.split(',').map(Number)), haut = (x, y) => hauteurs.has(key(x, y)), carre = (x, y, w, h, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
+  const P = v => (v - b) * 100, bas = tous.filter(([x, y]) => !haut(x, y + 1));
+  const marches = [...escaliers].map(k => {
+    const [x, y] = k.split(',').map(Number), [dx, dy] = [[0, -1], [0, 1], [-1, 0], [1, 0]].find(([u, v]) => haut(x + u, y + v)) || [0, -1];
+    return ['#8a8f86', '#a3a89f', '#bcc1b7', '#d5d9cf'].map((c, i) => {
+      const r = dy ? [P(x) + 8, P(y) + (dy > 0 ? i : 3 - i) * 25, 84, 25] : [P(x) + (dx > 0 ? i : 3 - i) * 25, P(y) + 8, 25, 84];
+      return `<rect x="${r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}" fill="${c}" stroke="#0b1319" stroke-width="3"/>`;
+    }).join('');
+  }).join('');
+  const bords = tous.map(([x, y]) => [[!haut(x, y - 1), 0, 0, 100, 0], [!haut(x, y + 1), 0, 100, 100, 100], [!haut(x - 1, y), 0, 0, 0, 100], [!haut(x + 1, y), 100, 0, 100, 100]].filter(l => l[0]).map(([, u, v, w, z]) => `M${P(x) + u} ${P(y) + v}L${P(x) + w} ${P(y) + z}`).join('')).join('');
+  return `<g opacity=".33">${tous.map(([x, y]) => carre(P(x) + 14, P(y) + 26, 100, 100, '#0b1319')).join('')}</g>${bas.map(([x, y]) => carre(P(x), P(y) + 100, 100, 16, '#6f746c')).join('')}${marches}${tous.map(([x, y]) => carre(P(x) - 0.5, P(y) - 0.5, 101, 101, '#e4e7de')).join('')}<path d="${bords}" stroke="#0b1319" stroke-width="9" stroke-linecap="square"/>`;
+}
 // sol d'une carte de mission : dalles, sans image à charger. `sites` (cartes de l'escarmouche) : les lettres A et B peintes comme au Hangar
-function solMission({ w, h: haut, sites = {}, bord: b = 0 }) {
+function solMission({ w, h: haut, sites = {}, bord: b = 0, hauteurs, escaliers }) {
   const L = w * 100,
     H = haut * 100,
     peints = Object.entries(sites).map(([nom, z]) => { const x = (z.x - b + z.w / 2) * 100, y = (z.y - b + z.h / 2) * 100, r = Math.min(95, z.w * 40); return `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#ac3e2c" stroke-width="12" opacity=".85"/><text x="${x}" y="${y + r * 0.48}" fill="#a73728" font-family="Arial,sans-serif" font-size="${r * 1.42}" font-weight="900" text-anchor="middle" opacity=".9">${nom}</text>`; }).join(''),
-    svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${L} ${H}"><defs><linearGradient id="a" x2="1" y2="1"><stop stop-color="#9a9b91"/><stop offset="1" stop-color="#777e7a"/></linearGradient><pattern id="d" width="300" height="200" patternUnits="userSpaceOnUse"><path d="M0 0H300V200H0Z" fill="none" stroke="#333d3a" stroke-width="3" opacity=".3"/><path d="M4 4H296" stroke="#ddd9c6" opacity=".35"/></pattern><radialGradient id="l"><stop stop-color="#ffe3a2" stop-opacity=".3"/><stop offset="1" stop-color="#ffe3a2" stop-opacity="0"/></radialGradient></defs><rect width="${L}" height="${H}" fill="url(#a)"/><rect width="${L}" height="${H}" fill="url(#d)"/>${[0.2, 0.5, 0.8].map(x => `<circle cx="${L * x}" cy="${H / 2}" r="${H * 0.45}" fill="url(#l)"/>`).join('')}${peints}</svg>`;
+    svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${L} ${H}"><defs><linearGradient id="a" x2="1" y2="1"><stop stop-color="#9a9b91"/><stop offset="1" stop-color="#777e7a"/></linearGradient><pattern id="d" width="300" height="200" patternUnits="userSpaceOnUse"><path d="M0 0H300V200H0Z" fill="none" stroke="#333d3a" stroke-width="3" opacity=".3"/><path d="M4 4H296" stroke="#ddd9c6" opacity=".35"/></pattern><radialGradient id="l"><stop stop-color="#ffe3a2" stop-opacity=".3"/><stop offset="1" stop-color="#ffe3a2" stop-opacity="0"/></radialGradient></defs><rect width="${L}" height="${H}" fill="url(#a)"/><rect width="${L}" height="${H}" fill="url(#d)"/>${[0.2, 0.5, 0.8].map(x => `<circle cx="${L * x}" cy="${H / 2}" r="${H * 0.45}" fill="url(#l)"/>`).join('')}${hauteurs ? dessinButtes(hauteurs, escaliers, b) : ''}${peints}</svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 

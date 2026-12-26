@@ -4,12 +4,22 @@ Mis à jour le 26 décembre 2026.
 
 ## Maintenant
 
-- **La butte, un terrain en hauteur (26 décembre, branche `claude/camera`, en test, pas publié)** : carte `butte1` (« La butte » dans le menu), Terrain 1 avec une butte de 3 × 3 cases à la place de la maison du milieu. Le Terrain 1 de Gabin n'est pas modifié.
-  - Règles (« TERRAIN EN HAUTEUR » dans `site/regles/regles.js`, miroir dans `cerveau/src/engine.rs`) : on monte et on descend par deux rampes ; d'en haut les armes à feu portent une case plus loin (pas le lance-flammes ni le corps à corps) ; la butte arrête les tirs entre deux cases basses.
-  - Barry : niveau difficile seulement. Les niveaux normal et référence restent gelés et ne connaissent pas la butte.
-  - Mesure (difficile contre lui-même, réflexion réduite, 74 manches sur Terrain 1 et 88 sur la butte) : l'attaque gagne 59 % puis 50 %, écart trop petit pour conclure. Le milieu est occupé 31 % des tours sur Terrain 1 et 9 % sur la butte. Les morts causées depuis le milieu passent de 8 sur 243 à 23 sur 294. Barry prend rarement la mallette sur les deux cartes (11 et 2 fois).
-  - Contrôles : `cerveau/js/test-butte.cjs`, `verifier.cjs`, `test-cartes.cjs`. Pas de hauteur dans l'éditeur « Mes terrains ».
+- **Les buttes, terrain en hauteur (26 décembre, branche `claude/camera`, en test, pas publié)** : carte `butte1` (« La butte » dans le menu), Terrain 1 avec une butte de 3 × 3 cases à la place de la maison du milieu et un escalier sur chacun des quatre côtés. Le Terrain 1 de Gabin n'est pas modifié.
+  - Règles (« TERRAIN EN HAUTEUR » dans `site/regles/regles.js`, miroir dans `cerveau/src/engine.rs`) : on monte et on descend seulement par un escalier ; d'en haut les armes à feu portent une case plus loin (pas le lance-flammes ni le corps à corps) ; une butte arrête les tirs entre deux cases basses.
+  - Éditeur « Mes terrains » : outils « Butte » (forme libre, à la case) et « Escalier » (contre une butte), modèle « La butte ». Dans un plan, ce sont les listes facultatives `buttes` et `escaliers`. Refusés : véhicule sur une butte, escalier loin d'une butte, pièce inaccessible à pied. Une butte sans escalier est permise, l'éditeur prévient.
+  - Barry : niveau difficile seulement, sur toute carte avec une butte. Les niveaux normal et référence restent gelés et ne connaissent pas les hauteurs.
+  - Mesure (difficile contre lui-même, réflexion réduite) :
 
+    | | Terrain 1 | Butte, 2 escaliers | Butte, 4 escaliers |
+    |---|---|---|---|
+    | Manches | 74 | 88 | 75 |
+    | Manches gagnées par l'attaque | 59 % | 50 % | 67 % |
+    | Tours où le milieu est occupé | 31 % | 9 % | 42 % |
+    | Morts causées depuis le milieu | 8 sur 243 | 23 sur 294 | 34 sur 276 |
+    | Mallette prise | 11 | 2 | 20 |
+
+    Les escaliers des côtés font vraiment servir la butte, surtout à la défense. Les écarts de victoire sont trop petits pour conclure sur l'équilibre.
+  - Contrôles : `cerveau/js/test-butte.cjs`, `verifier.cjs` (avec un terrain de joueur à buttes), `test-cartes.cjs`.
 - **Pose des objets avant la manche (26 décembre, branche `claude/camera`, page d'essai, pas publié)** : en escarmouche, après les achats, chaque camp pose à tour de rôle une mine, des barbelés ou une caisse, partout sauf dans les départs et les 5 premières lignes de l'adversaire. L'attaque commence, tout est visible des deux joueurs, rien ne se reprend, et on peut garder le reste. Ensuite chacun place ses agents en secret.
   - Règles : étape `pose`, « POSE DES OBJETS » dans `site/regles/regles.js` (`ouvrirPose`, `jouerPose`, `garderReste`, `caseDepart`). Zone interdite (`chezLui`) : les 5 lignes du bord adverse quand ses départs sont tous en haut ou tous en bas ; sinon (Hangar, Place, Carrefour) les cases à 3 cases ou moins d'un départ adverse, 2 sur les cartes de 10 à 12 cases. Une mine posée là est déjà armée. Une caisse ne peut pas fermer le dernier passage. L'étape est sautée si personne n'a rien à poser.
   - Serveur : opérations `poser` et `garder` (`site/gabarits/engine.js`). Les agents et l'argent de l'autre restent cachés pendant cette étape.

@@ -109,7 +109,7 @@ body.duel>header{display:none}
 :where(.duel #app) .chantier .trait{position:absolute;z-index:10;height:8px;margin-top:-4px;background:var(--jaune);box-shadow:0 0 0 1px var(--encre)}
 :where(.duel #app) .chantier .trait.debout{width:8px;height:auto;margin:0 0 0 -4px}
 :where(.duel #app) .atelier .reglages{gap:14px}
-:where(.duel #app) .atelier .outils{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
+:where(.duel #app) .atelier .outils{display:grid;grid-template-columns:repeat(4,1fr);gap:3px}
 .duel #app .atelier .outils button{padding-inline:4px}
 .duel #app .atelier .outils button[aria-pressed=true]{background:var(--encre);color:var(--blanc)}
 .duel #app .atelier .aideOutil{min-height:2.8em}
@@ -657,6 +657,3 @@ body.mobile.gameScreen{height:100dvh;min-height:0;display:flex;flex-direction:co
 /* pose des objets : la case visée, et le dernier objet posé */
 .board>.cell.aPoser{background:var(--jaune)!important}
 .board>.cell.posee{outline:2px solid var(--blanc);outline-offset:-2px}
-/* terrain en hauteur : la butte est dessinée sous les cases */
-.board .butteLayer,.menuMap .butteLayer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
-.menuMap{isolation:isolate}

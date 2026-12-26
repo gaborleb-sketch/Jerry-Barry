@@ -33,7 +33,7 @@ const points = l => '&[' + l.map(([x, y]) => `(${x},${y})`).join(',') + ']';
 const carte = c => `Carte{b:${c.bord},f:${c.bord + c.taille},cash:(${c.mallette.x},${c.mallette.y}),zones_att:[${c.zones.attack.map(zone).join(', ')}],zones_def:[${c.zones.defense.map(zone).join(', ')}],sites:[${['A', 'B'].map(k => zone({ ...c.sites[k], site: k })).join(', ')}],
   vehicles:&[${c.vehicules.map(v => points(cellules(v.cells))).join(', ')}],
   segments:&[${c.segments.map(s => '[' + s.join(',') + ']').join(',')}],
-  caisses:${points(cellules(c.caisses))},hauteurs:${points(cellules([...(c.hauteurs || [])]))},rampes:${points(cellules([...(c.rampes || [])]))}}`;
+  caisses:${points(cellules(c.caisses))},hauteurs:${points(cellules([...(c.hauteurs || [])]))},escaliers:${points(cellules([...(c.escaliers || [])]))}}`;
 const cartes = [HANGAR, ...Object.values(R.CARTES)];
 const rs = `// FICHIER GÉNÉRÉ depuis site/regles/regles.js par cerveau/js/regles-rust.cjs : ne pas modifier.
 pub const WS: [Wp; 11] = [${ARMES.map(k => { const a = R.W[k]; return `Wp{d:${a.d},r:${a.r},m:${a.m},p:${a.p},reload:${!!a.reload}}`; }).join(', ')}];
