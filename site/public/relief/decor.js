@@ -1,7 +1,7 @@
 // DÉCOR : le plateau posé comme un jeu de société, son terrain, ses murs, caisses, véhicules, objectifs, et la table autour.
 // Aucune règle ici : `carte` décrit ce qu'il faut montrer. Les morceaux sont dans decors/ ; voir docs/GRAPHISMES.md.
 import { T, C, M, fondre, maille, ou, borne, doux, elan, calme } from './style.js';
-import { Lot, Contacts, Eclats, PARTAGE, hasard, lire } from './decors/outils.js';
+import { Lot, Contacts, Eclats, PARTAGE, reglage, hasard, lire } from './decors/outils.js';
 import { THEMES, themeDe, nomTheme } from './decors/themes.js';
 import { plateau, BORD } from './decors/sols.js';
 import { HAUT_BUTTE, trous, boues, buttes, escaliers, pente } from './decors/relief.js';
@@ -21,7 +21,7 @@ const SURSIS = 0.8; // sans nouvelles du tir, ce qui est détruit tombe au bout 
 //   finesse (taille de l'image du sol), nu (sans la table ni les objets), fige (aucune animation)
 export class Decor {
   constructor(carte) {
-    this.racine = new T.Group(); this.c = carte; this.theme = themeDe(carte); this.kit = kitMur(this.theme.mur);
+    this.racine = new T.Group(); this.c = carte; this.theme = themeDe(carte); reglage.leger = carte.w * carte.h > 340; this.kit = kitMur(this.theme.mur);
     this.temps = 0; this.anims = []; this.sursis = []; this.murs = new Set(); this.caisses = new Map(); this.vehicules = new Map(); this.objets = new Map(); this.tombes = new Set();
     this.lot = new Lot(this.racine); this.contacts = new Contacts(this.racine); this.fige = carte.fige || calme.matches;
     this.sol = plateau(carte, this.theme, carte.finesse); this.racine.add(this.sol);
@@ -39,7 +39,7 @@ export class Decor {
   // met à jour ce qui peut disparaître ou apparaître ; rend ce qui vient d'être détruit : { quoi, k, x, z, couleurs, tomber() }
   // `tomber()` fait voler la pièce en éclats : à appeler quand le coup touche. Sans appel, elle tombe seule un peu après.
   maj(c, neuf = false) {
-    this.c = c;
+    this.c = c; reglage.leger = c.w * c.h > 340;
     for (const f of this.sursis.splice(0)) f.tomber(true);
     const casse = [], neufs = [], perdu = (quoi, k, x, z, y, boite, couleurs, oter, n) => { let fait = false; const o = { quoi, k, x, z, couleurs, t: SURSIS, tomber: vite => { if (fait) return; fait = true; oter(); if (!vite && !this.fige) (this.eclats ||= new Eclats(this.racine)).jeter(x, y, z, boite, couleurs, n); this.sursis = this.sursis.filter(q => q !== o); this.finir(); } }; casse.push(o); this.sursis.push(o); };
     const mettre = (k, g, m, ombre) => { this.lot.mettre(k, g, m); if (ombre) this.contacts.mettre(k, ombre); if (!neuf) neufs.push({ k, g, m }); }, oter = k => { this.lot.oter(k); this.contacts.oter(k); };
@@ -79,6 +79,7 @@ export class Decor {
   finir() { this.lot.refaire(); this.contacts.refaire(); }
   // un panneau par côté de case ; aux nœuds : rien en ligne droite, un poteau aux coins et croisements, une borne au bout, des dents là où ça a cassé
   poserMurs() {
+    reglage.leger = this.c.w * this.c.h > 340;
     for (const k of [...this.lot.l.keys()]) if (/^[vhn],|^g[vh],/.test(k)) { this.lot.oter(k); this.contacts.oter(k); }
     const { x0, y0, w, h } = this.c, noeuds = new Map(), noter = (x, y, d, vrai) => { const k = x + ',' + y, n = noeuds.get(k) || noeuds.set(k, { x, y, v: [0, 0, 0, 0], t: [0, 0, 0, 0] }).get(k); n[vrai ? 'v' : 't'][d] = 1; };
     for (const [set, vrai] of [[this.murs, true], [this.tombes, false]]) for (const k of set) {

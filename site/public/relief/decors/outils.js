@@ -1,6 +1,7 @@
 // OUTILS DU DÉCOR : pièces légères, formes gardées en mémoire, pièces fondues en un seul dessin, ombres de contact, éclats.
 import { T, M, piece, fondre, maille, ou, rouleau, tour, borne } from '../style.js';
 
+const _m = new T.Matrix4(), _q = new T.Quaternion(), _e = new T.Euler(), _p = new T.Vector3(), _s = new T.Vector3(), _c = new T.Color();
 export const lire = k => k.split(',').map(Number);
 // bloc aux arêtes adoucies en 44 triangles : les normales font croire à un arrondi. `pince` : le dessus est plus étroit
 export function bloc(l, h, p, r = 0.035, pince = 1) {
@@ -35,7 +36,28 @@ export const hasard = (x, y, n = 1) => { const v = Math.sin(x * 127.1 + y * 311.
 // ---------- formes gardées : chacune n'est construite qu'une fois ----------
 const memo = new Map();
 export const PARTAGE = new Set();
-export function forme(cle, f) { let g = memo.get(cle); if (!g) { g = fondre(f()); memo.set(cle, g); PARTAGE.add(g); } return g; }
+// sur un très grand plateau (`leger`), les menus détails disparaissent : une case n'y fait que quelques pixels
+export const reglage = { leger: false };
+export function forme(cle, f) {
+  const c = cle + (reglage.leger ? '~' : ''); let g = memo.get(c);
+  if (!g) {
+    // les grosses pièces d'abord : elles seules font l'ombre (`gros` : leurs sommets)
+    const taille = q => { q.computeBoundingBox(); const t = q.boundingBox.getSize(_s); return [t.x, t.y, t.z].sort((a, b) => b - a); }, l = f().flat(Infinity).filter(Boolean).map(q => [q, taille(q)]).filter(([, v]) => !reglage.leger || (v[0] > 0.3 && v[1] > 0.09));
+    const min = reglage.leger ? 0.5 : 0.24, gros = l.filter(([, v]) => v[0] > min && v[1] > 0.1).map(q => q[0]), fin = l.filter(([, v]) => !(v[0] > min && v[1] > 0.1)).map(q => q[0]);
+    const u = alleger(fondre(gros)), w = alleger(fondre(fin)), n = u.attributes.position.count; g = n ? fondre([u, w]) : w; g.userData.gros = n; memo.set(c, g); PARTAGE.add(g);
+  }
+  return g;
+}
+// ôte les triangles plats (pointes des formes tournées) et ceux du dessous, posés au sol, que personne ne voit
+function alleger(g) {
+  const p = g.attributes.position.array, bon = [];
+  for (let i = 0; i < p.length; i += 9) {
+    const ux = p[i + 3] - p[i], uy = p[i + 4] - p[i + 1], uz = p[i + 5] - p[i + 2], vx = p[i + 6] - p[i], vy = p[i + 7] - p[i + 1], vz = p[i + 8] - p[i + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, a = Math.hypot(x, y, z);
+    if (a > 1e-7 && !(y < -0.9 * a && Math.max(p[i + 1], p[i + 4], p[i + 7]) < 0.1)) bon.push(i / 9);
+  }
+  for (const [nom, a] of Object.entries(g.attributes)) { const n = a.itemSize * 3, t = new Float32Array(bon.length * n); bon.forEach((b, i) => t.set(a.array.subarray(b * n, b * n + n), i * n)); g.setAttribute(nom, new T.BufferAttribute(t, a.itemSize)); }
+  return g;
+}
 
 // ---------- des dizaines de pièces, un seul dessin. Refait seulement quand une pièce arrive ou s'en va ----------
 export class Lot {
@@ -52,19 +74,24 @@ export class Lot {
       for (const [nom, k] of [['position', 3], ['normal', 3], ['color', 3], ['matiere', 2]]) g.setAttribute(nom, new T.BufferAttribute(new Float32Array(this.place * k), k));
       this.maille?.geometry.dispose(); this.maille?.removeFromParent();
       this.maille = maille(g); this.maille.frustumCulled = false; this.racine.add(this.maille);
+      this.maille.onBeforeShadow = () => g.setDrawRange(0, this.gros); this.maille.onAfterShadow = () => g.setDrawRange(0, this.n);
     }
     const a = this.maille.geometry.attributes, P = a.position.array, N = a.normal.array;
     let i = 0;
-    for (const { g, m } of this.l.values()) {
-      const e = m.elements, p = g.attributes.position.array, q = g.attributes.normal.array, c = g.attributes.position.count;
-      for (let j = 0, o = i * 3; j < c * 3; j += 3, o += 3) {
-        const x = p[j], y = p[j + 1], z = p[j + 2], u = q[j], v = q[j + 1], w = q[j + 2];
-        P[o] = e[0] * x + e[4] * y + e[8] * z + e[12]; P[o + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; P[o + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
-        N[o] = e[0] * u + e[4] * v + e[8] * w; N[o + 1] = e[1] * u + e[5] * v + e[9] * w; N[o + 2] = e[2] * u + e[6] * v + e[10] * w;
+    for (const fin of [false, true]) {
+      for (const { g, m } of this.l.values()) {
+        const e = m.elements, p = g.attributes.position.array, q = g.attributes.normal.array, G = g.userData.gros ?? g.attributes.position.count, de = fin ? G : 0, a2 = fin ? g.attributes.position.count : G;
+        for (let j = de * 3, o = i * 3; j < a2 * 3; j += 3, o += 3) {
+          const x = p[j], y = p[j + 1], z = p[j + 2], u = q[j], v = q[j + 1], w = q[j + 2];
+          P[o] = e[0] * x + e[4] * y + e[8] * z + e[12]; P[o + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; P[o + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+          N[o] = e[0] * u + e[4] * v + e[8] * w; N[o + 1] = e[1] * u + e[5] * v + e[9] * w; N[o + 2] = e[2] * u + e[6] * v + e[10] * w;
+        }
+        a.color.array.set(g.attributes.color.array.subarray(de * 3, a2 * 3), i * 3); a.matiere.array.set(g.attributes.matiere.array.subarray(de * 2, a2 * 2), i * 2);
+        i += a2 - de;
       }
-      a.color.array.set(g.attributes.color.array, i * 3); a.matiere.array.set(g.attributes.matiere.array, i * 2);
-      i += c;
+      if (!fin) this.gros = i;
     }
+    this.n = n;
     for (const x of Object.values(a)) x.needsUpdate = true;
     this.maille.geometry.setDrawRange(0, n); this.maille.visible = n > 0;
   }
@@ -107,7 +134,6 @@ export class Contacts {
 }
 
 // ---------- éclats : ce qui casse saute en gros morceaux, rebondit, puis s'efface ----------
-const _m = new T.Matrix4(), _q = new T.Quaternion(), _e = new T.Euler(), _p = new T.Vector3(), _s = new T.Vector3(), _c = new T.Color();
 export class Eclats {
   constructor(racine, max = 90) {
     this.max = max; this.l = [];
